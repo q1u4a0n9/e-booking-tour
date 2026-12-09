@@ -1,0 +1,82 @@
+# Quy trình CI/CD của E-Booking Tour
+
+Tóm tắt pipeline đã dựng ngày 09/12/2026 theo Phần 9 tài liệu "Xây dựng quy trình CI/CD với GitHub Actions".
+
+## Sơ đồ
+
+```
+Nhánh feature ──push──► CI (ci.yml): cài thư viện → ESLint → Jest
+      │
+      └── Pull Request vào main ──► CI chạy trên PR
+                                    Branch protection: CI chưa xanh thì nút Merge bị khóa
+                                          │ merge
+                                          ▼
+main ──push──► CD (cd.yml): job "ci" (gọi lại ci.yml) ──needs──► build image ──► Docker Hub
+                                                                  ngph0809/e-booking-tour:latest
+                                                                  ngph0809/e-booking-tour:<mã commit>
+```
+
+## Các thành phần và lý do
+
+| Thành phần | Làm gì | Vì sao |
+|---|---|---|
+| `Dockerfile` | Đóng gói app: `node:22-alpine`, `yarn install --frozen-lockfile --production`, chạy bằng user `node` | Máy nào cũng chạy giống nhau; image nhỏ (65 MB), không có thư viện dev, không chạy bằng root |
+| `.dockerignore` | Không chép `node_modules`, `.env`, `.git`, `tests` vào image | Không lộ bí mật khi image công khai trên Docker Hub; image gọn |
+| `docker-compose.yml` | Chạy `app` + `mongo` bằng một lệnh; Mongo chạy replica set `rs0`, có healthcheck | Thiết kế giữ chỗ dùng transaction, MongoDB chỉ cho transaction khi chạy replica set; app chỉ khởi động khi CSDL đã sẵn sàng |
+| `eslint.config.js` | Luật kiểm tra code tĩnh (recommended + `eqeqeq`, `no-var`, `prefer-const`) | Bắt lỗi mà không cần chạy code |
+| `tests/unit/` | 24 unit test Jest, mẫu AAA, tên `TenHam_DieuKien_KetQua`, `test.each` cho trường hợp biên, `jest.mock` thay CSDL | Kiểm tra quy tắc nghiệp vụ R15 (cọc 70%), R17 (phí hủy), số chỗ (em bé không chiếm chỗ) và controller `/health` |
+| `.github/workflows/ci.yml` | Chạy trên mọi push và Pull Request: `yarn install --frozen-lockfile`, `yarn lint`, `yarn test --ci --coverage` | Phát hiện lỗi ngay khi code thay đổi |
+| `.github/workflows/cd.yml` | Chỉ chạy trên `main`; job `ci` gọi lại `ci.yml`, job `build-and-push` có `needs: ci`, đăng nhập bằng Secrets rồi build và đẩy image | Image trên Docker Hub luôn là bản đã qua lint và test; tag theo mã commit để biết image từ commit nào và quay lại bản cũ được |
+| GitHub Secrets `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | Lưu tài khoản và Access Token Docker Hub | Token không nằm trong code công khai, bị che `***` trong log |
+| Branch protection cho `main` | Bắt buộc Pull Request và check "Lint + Unit test" phải xanh trước khi merge | Không ai đưa được code lỗi vào `main` |
+| Badge trong `README.md` | Hiện trạng thái CI, CD mới nhất | Thầy và người xem repo thấy ngay pipeline đang xanh hay đỏ |
+
+## Chạy trên máy
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build      # app ở http://localhost:3000, kiểm tra http://localhost:3000/health
+yarn install
+yarn lint
+yarn test
+yarn test:coverage
+```
+
+Luồng làm việc khi thêm chức năng:
+
+```powershell
+git switch -c feature/ten-chuc-nang
+# sửa code, chạy yarn lint và yarn test
+git add .
+git commit -m "Mô tả thay đổi"
+git push -u origin feature/ten-chuc-nang
+# mở Pull Request trên GitHub, chờ CI xanh rồi merge
+git switch main
+git pull
+```
+
+## Link và ảnh chụp cho báo cáo
+
+Link:
+- Repo: https://github.com/q1u4a0n9/e-booking-tour
+- Tab Actions: https://github.com/q1u4a0n9/e-booking-tour/actions
+- Lần CI xanh đầu tiên (commit 8192180): https://github.com/q1u4a0n9/e-booking-tour/actions/runs/48349365448
+- Lần CD đầu tiên (commit 92b1415): https://github.com/q1u4a0n9/e-booking-tour/actions/runs/48352776197
+- Image trên Docker Hub: https://hub.docker.com/r/ngph0809/e-booking-tour/tags
+- Pull Request thử luồng hoàn chỉnh: https://github.com/q1u4a0n9/e-booking-tour/pull/1
+
+Ảnh chụp nên có:
+1. `docker compose ps` với hai container `(healthy)` và trang `/health` trả `{"status":"ok","db":"connected"}`.
+2. `yarn test` với `Tests: 24 passed`, và ảnh test đỏ khi cố ý đổi mức cọc thành 30%.
+3. Tab Actions với CI xanh; log bước "Chạy unit test (Jest)".
+4. Sơ đồ của workflow CD: `CI → Build và push image` (thể hiện `needs`).
+5. Trang Tags trên Docker Hub (tag `latest` và tag mã commit).
+6. Màn hình Settings → Branches với quy tắc bảo vệ `main`.
+7. Pull Request: lúc CI đỏ (Merge bị khóa) và lúc CI xanh (được merge).
+8. README có badge CI, CD.
+
+## Hạn chế và hướng phát triển
+
+- CD hiện dừng ở Docker Hub (Continuous Delivery). Bước tiếp theo có thể là tự triển khai image lên server (Render hoặc VPS qua SSH, mục 6.3 tài liệu).
+- Mới có unit test; test API (Supertest + mongodb-memory-server gọi vào `app.js`) sẽ thêm khi có chức năng.
+- Push vào `main` thì CI chạy hai lần: một lần của `ci.yml` (dùng cho badge), một lần trong `cd.yml` (để `needs` chặn build).

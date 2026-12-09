@@ -1,5 +1,10 @@
 # E-Booking Tour
 
+[![CI](https://github.com/q1u4a0n9/e-booking-tour/actions/workflows/ci.yml/badge.svg)](https://github.com/q1u4a0n9/e-booking-tour/actions/workflows/ci.yml)
+[![CD](https://github.com/q1u4a0n9/e-booking-tour/actions/workflows/cd.yml/badge.svg)](https://github.com/q1u4a0n9/e-booking-tour/actions/workflows/cd.yml)
+
+Image Docker: [ngph0809/e-booking-tour](https://hub.docker.com/r/ngph0809/e-booking-tour) (tự build và đẩy lên mỗi khi nhánh `main` có code mới và đã qua CI).
+
 Website đặt tour du lịch: khách đặt không cần tài khoản, giữ chỗ nguyên tử, thanh toán VNPay/ZaloPay (sandbox), trang quản trị phân quyền theo vai trò nhân viên.
 
 Đồ án môn Chuyên đề tổng hợp – Trường Đại học Xây dựng Hà Nội. Sinh viên: Thái Anh Quân (68PM4). Giảng viên hướng dẫn: TS. Phạm Hữu Tùng.
