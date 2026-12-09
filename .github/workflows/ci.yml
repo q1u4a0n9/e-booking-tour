@@ -1,0 +1,49 @@
+# Workflow CI (Continuous Integration – tích hợp liên tục):
+# mỗi lần có code mới, GitHub tự cài thư viện, chạy ESLint và unit test.
+# Có bước nào lỗi thì cả lần chạy bị đánh dấu đỏ (failed).
+name: CI
+
+# Sự kiện kích hoạt workflow.
+on:
+  push:           # mọi lần push, trên mọi nhánh
+  pull_request:   # mọi Pull Request
+  workflow_call:  # cho phép workflow khác gọi lại workflow này (cd.yml dùng)
+
+# Quyền của token GitHub cấp cho workflow: CI chỉ cần đọc mã nguồn.
+permissions:
+  contents: read
+
+jobs:
+  lint-test:
+    # Tên hiển thị trên tab Actions và trong Pull Request; branch protection
+    # sẽ chọn đúng tên này làm "status check" bắt buộc.
+    name: Lint + Unit test
+    # Máy ảo Ubuntu do GitHub cấp, mỗi lần chạy là một máy mới tinh.
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Tải mã nguồn của commit đang được kiểm tra vào máy ảo.
+      - name: Lấy mã nguồn
+        uses: actions/checkout@v7
+
+      # 2. Cài Node.js 22 (giống Dockerfile) và bật cache thư viện yarn:
+      #    lần sau yarn.lock không đổi thì dùng lại, cài nhanh hơn.
+      - name: Cài Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: yarn
+
+      # 3. Cài thư viện, kể cả devDependencies (jest, eslint).
+      #    --frozen-lockfile: yarn.lock lệch package.json thì báo lỗi ngay.
+      - name: Cài thư viện
+        run: yarn install --frozen-lockfile
+
+      # 4. Kiểm tra code bằng ESLint (script "lint" trong package.json).
+      - name: Kiểm tra code (ESLint)
+        run: yarn lint
+
+      # 5. Chạy unit test bằng Jest; --ci: chế độ dành cho máy CI,
+      #    --coverage: in bảng độ phủ code vào log.
+      - name: Chạy unit test (Jest)
+        run: yarn test --ci --coverage
