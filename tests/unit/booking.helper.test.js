@@ -1,0 +1,140 @@
+// Unit test cho các quy tắc tính tiền và số chỗ (helpers/booking.helper.js).
+// Mỗi test theo mẫu AAA: Arrange (chuẩn bị) – Act (gọi hàm) – Assert (kiểm tra).
+// Tên test theo quy ước TenHam_DieuKienDauVao_KetQuaMongDoi.
+const booking = require("../../helpers/booking.helper");
+
+describe("lineTotal – thành tiền một dòng", () => {
+  test("lineTotal_2NguoiLon1TreEm1EmBe_TraVeTongDung", () => {
+    // Arrange
+    const item = {
+      quantityAdult: 2, priceAdult: 5000000,
+      quantityChildren: 1, priceChildren: 3500000,
+      quantityBaby: 1, priceBaby: 500000
+    };
+
+    // Act
+    const result = booking.lineTotal(item);
+
+    // Assert
+    expect(result).toBe(14000000);
+  });
+
+  test("lineTotal_SoKhachAm_NemLoi", () => {
+    // Arrange
+    const item = { quantityAdult: -1, priceAdult: 5000000 };
+
+    // Act + Assert: hàm phải ném lỗi thay vì trả về tiền âm
+    expect(() => booking.lineTotal(item)).toThrow("Số khách không hợp lệ");
+  });
+});
+
+describe("orderTotal – tổng tiền của đơn", () => {
+  test("orderTotal_HaiDong_TraVeTongCacDong", () => {
+    // Arrange
+    const items = [
+      { quantityAdult: 2, priceAdult: 5000000, priceChildren: 0, priceBaby: 0 },
+      { quantityAdult: 1, priceAdult: 7850000, priceChildren: 0, priceBaby: 0 }
+    ];
+
+    // Act
+    const result = booking.orderTotal(items);
+
+    // Assert
+    expect(result).toBe(17850000);
+  });
+
+  test("orderTotal_KhongCoDong_TraVe0", () => {
+    expect(booking.orderTotal([])).toBe(0);
+  });
+});
+
+describe("depositOf – tiền cọc 70% (R15)", () => {
+  test("depositOf_Tong17850000_TraVe12495000", () => {
+    // Arrange: đơn mẫu trong bản Phân tích
+    const total = 17850000;
+
+    // Act
+    const result = booking.depositOf(total);
+
+    // Assert
+    expect(result).toBe(12495000);
+  });
+
+  test("depositOf_KetQuaLe_LamTronDenHangNghin", () => {
+    // 1.234.567 x 70% = 864.196,9 → làm tròn 864.000
+    expect(booking.depositOf(1234567)).toBe(864000);
+  });
+});
+
+describe("canDeposit – được đặt cọc khi còn hơn 10 ngày (R15)", () => {
+  // test.each: một test chạy với nhiều bộ dữ liệu (giống [Theory] của xUnit)
+  test.each([
+    [11, true],
+    [10, false], // trường hợp biên: đúng 10 ngày thì phải trả đủ
+    [3, false]
+  ])("canDeposit_Con%iNgay_TraVe%s", (daysLeft, expected) => {
+    expect(booking.canDeposit(daysLeft)).toBe(expected);
+  });
+});
+
+describe("cancelFeePercent – phí hủy theo bảng R17", () => {
+  test.each([
+    [30, 10],
+    [15, 10], // biên dưới của mức 10%
+    [14, 30], // biên trên của mức 30%
+    [7, 30],
+    [6, 50],
+    [3, 50],
+    [2, 100],
+    [0, 100]  // hủy đúng ngày đi
+  ])("cancelFeePercent_Con%iNgay_Phi%i%%", (daysLeft, expected) => {
+    expect(booking.cancelFeePercent(daysLeft)).toBe(expected);
+  });
+});
+
+describe("cancelFee – phí hủy và tiền hoàn", () => {
+  test("cancelFee_DonDaCocConMuoiNgay_Phi5355000Hoan7140000", () => {
+    // Arrange: ví dụ trong bản Phân tích – đơn 17.850.000 đã cọc 12.495.000,
+    // quá hạn trả phần còn lại, hủy khi còn 10 ngày (phí 30%)
+    const total = 17850000;
+    const paidAmount = 12495000;
+
+    // Act
+    const result = booking.cancelFee(total, paidAmount, 10);
+
+    // Assert
+    expect(result).toEqual({ percent: 30, fee: 5355000, refund: 7140000 });
+  });
+
+  test("cancelFee_DaTraItHonPhi_HoanBang0", () => {
+    // Arrange: chưa trả đồng nào, hủy sát ngày đi
+    // Act
+    const result = booking.cancelFee(10000000, 0, 1);
+
+    // Assert: tiền hoàn không bao giờ âm
+    expect(result.refund).toBe(0);
+  });
+});
+
+describe("seatsOf và hasEnoughSeats – kiểm tra còn chỗ", () => {
+  test("seatsOf_CoEmBe_EmBeKhongChiemCho", () => {
+    // Arrange
+    const item = { quantityAdult: 2, quantityChildren: 1, quantityBaby: 2 };
+
+    // Act
+    const result = booking.seatsOf(item);
+
+    // Assert: 2 người lớn + 1 trẻ em = 3 chỗ
+    expect(result).toBe(3);
+  });
+
+  test("hasEnoughSeats_ConDungBangSoChoCan_TraVeTrue", () => {
+    const item = { quantityAdult: 2, quantityChildren: 1 };
+    expect(booking.hasEnoughSeats(3, item)).toBe(true);
+  });
+
+  test("hasEnoughSeats_ThieuMotCho_TraVeFalse", () => {
+    const item = { quantityAdult: 2, quantityChildren: 1 };
+    expect(booking.hasEnoughSeats(2, item)).toBe(false);
+  });
+});
