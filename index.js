@@ -21,6 +21,26 @@ const start = async () => {
   app.listen(port, () => {
     console.log(`Website đang chạy trên cổng ${port}`);
   });
+
+  keepAwakeOnRender();
+};
+
+// Gói Free của Render cho service ngủ sau 15 phút không có truy cập, và lúc ngủ
+// thì các job chạy nền cũng dừng. Render tự đặt biến RENDER_EXTERNAL_URL (địa chỉ
+// https://...onrender.com của service) nên đoạn này chỉ chạy trên Render:
+// cứ 10 phút app tự gọi /health của chính nó để không bị coi là "không có truy cập".
+const keepAwakeOnRender = () => {
+  const url = process.env.RENDER_EXTERNAL_URL;
+  if (!url) {
+    return;
+  }
+
+  const TEN_MINUTES = 10 * 60 * 1000;
+  setInterval(() => {
+    fetch(`${url}/health`).catch((error) => {
+      console.error("Tự gọi /health thất bại:", error.message);
+    });
+  }, TEN_MINUTES);
 };
 
 start();

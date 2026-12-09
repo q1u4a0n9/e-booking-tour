@@ -18,11 +18,14 @@ module.exports.index = (req, res) => {
 };
 
 // GET /health : trả JSON, mã 200 nếu CSDL đã kết nối, 503 nếu chưa.
+// version: mã commit của image đang chạy (Dockerfile ghi vào biến GIT_SHA),
+// chạy ngoài Docker thì là "dev". CD dựa vào đây để biết bản mới đã lên chưa.
 module.exports.health = (req, res) => {
   const connected = database.isConnected();
 
   res.status(connected ? 200 : 503).json({
     status: connected ? "ok" : "error",
-    db: connected ? "connected" : "disconnected"
+    db: connected ? "connected" : "disconnected",
+    version: process.env.GIT_SHA || "dev"
   });
 };
