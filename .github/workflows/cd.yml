@@ -1,6 +1,7 @@
-# Workflow CD (Continuous Delivery – bàn giao liên tục):
-# mỗi khi nhánh main có code mới, chạy lại CI; CI qua thì build Docker image
-# và đẩy lên Docker Hub. Image trên Docker Hub luôn là bản đã qua lint + test.
+# Workflow CD (Continuous Delivery/Deployment):
+# mỗi khi nhánh main có code mới, chạy lại CI; CI qua thì build Docker image,
+# đẩy lên Docker Hub, rồi deploy đúng image đó lên Render.
+# Chuỗi job: ci → build-and-push → deploy (nối bằng needs).
 name: CD
 
 # Chỉ chạy khi có push vào nhánh main (gồm cả lúc merge Pull Request vào main).
@@ -46,6 +47,52 @@ jobs:
         with:
           context: .
           push: true
+          # Ghi mã commit vào image (Dockerfile: ARG GIT_SHA), /health trả về nó.
+          build-args: |
+            GIT_SHA=${{ github.sha }}
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/e-booking-tour:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/e-booking-tour:${{ github.sha }}
+
+  # Job 3: báo Render kéo đúng image vừa đẩy về chạy, rồi kiểm tra bản mới đã lên.
+  deploy:
+    name: Deploy lên Render
+    # Chỉ deploy khi image đã được đẩy thành công (mà image chỉ có khi CI xanh).
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    # Ghi lần deploy vào mục "Deployments" của repo, kèm link trang web.
+    environment:
+      name: production
+      url: ${{ vars.RENDER_URL }}
+
+    steps:
+      # Deploy Hook: một URL bí mật của Render (Settings > Deploy Hook), lưu
+      # trong Secret RENDER_DEPLOY_HOOK_URL. Gọi URL này là Render deploy lại.
+      # imgURL: chỉ định đúng image của commit này (không dùng "latest"),
+      # phải mã hóa URL (/ thành %2F, : thành %3A) nên dùng jq @uri.
+      - name: Gọi Deploy Hook của Render
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          IMAGE: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/e-booking-tour:${{ github.sha }}
+        run: |
+          ENCODED=$(jq -rn --arg v "$IMAGE" '$v | @uri')
+          curl --fail --silent --show-error --request POST "${DEPLOY_HOOK}&imgURL=${ENCODED}"
+
+      # Smoke test: gọi /health 20 giây một lần, tối đa 10 phút, tới khi
+      # version trả về đúng mã commit này (tức bản mới đã chạy và kết nối được DB).
+      - name: Kiểm tra bản mới qua /health
+        env:
+          APP_URL: ${{ vars.RENDER_URL }}
+          SHA: ${{ github.sha }}
+        run: |
+          for i in $(seq 1 30); do
+            BODY=$(curl --silent --max-time 15 "$APP_URL/health" || true)
+            echo "Lần $i: $BODY"
+            if echo "$BODY" | grep -q "\"version\":\"$SHA\""; then
+              echo "Bản mới đã chạy trên Render."
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "Sau 10 phút bản mới vẫn chưa chạy, xem log trên Render."
+          exit 1

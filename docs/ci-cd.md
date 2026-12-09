@@ -14,6 +14,11 @@ Nhánh feature ──push──► CI (ci.yml): cài thư viện → ESLint → 
 main ──push──► CD (cd.yml): job "ci" (gọi lại ci.yml) ──needs──► build image ──► Docker Hub
                                                                   ngph0809/e-booking-tour:latest
                                                                   ngph0809/e-booking-tour:<mã commit>
+                                                                        │ needs
+                                                                        ▼
+                                              deploy: gọi Deploy Hook của Render với image <mã commit>
+                                                      → chờ /health trả về đúng <mã commit>
+                                                      → Render (Singapore) + MongoDB Atlas
 ```
 
 ## Các thành phần và lý do
@@ -30,6 +35,10 @@ main ──push──► CD (cd.yml): job "ci" (gọi lại ci.yml) ──needs�
 | GitHub Secrets `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | Lưu tài khoản và Access Token Docker Hub | Token không nằm trong code công khai, bị che `***` trong log |
 | Branch protection cho `main` | Bắt buộc Pull Request và check "Lint + Unit test" phải xanh trước khi merge | Không ai đưa được code lỗi vào `main` |
 | Badge trong `README.md` | Hiện trạng thái CI, CD mới nhất | Thầy và người xem repo thấy ngay pipeline đang xanh hay đỏ |
+| Render (Web Service từ image Docker Hub, vùng Singapore, gói Free) + MongoDB Atlas | Chạy đúng image do CD build; biến `DATABASE` nhập trên Render, health check path `/health` | Bản chạy thật chính là image đã qua CI; Atlas là replica set nên dùng được transaction; Render chỉ chuyển truy cập sang bản mới khi `/health` của nó trả 200 (deploy không gián đoạn) |
+| Job `deploy` trong `cd.yml` | `needs: build-and-push`; gọi Deploy Hook (Secret `RENDER_DEPLOY_HOOK_URL`) kèm `imgURL` là image của đúng commit; rồi gọi `/health` (biến `RENDER_URL`) tới khi `version` bằng mã commit | Deploy tự động sau khi có image; pipeline tự xác nhận bản mới đã chạy thật, không chỉ "đã gửi lệnh deploy" |
+| `GIT_SHA` (Dockerfile `ARG`, `build-args` trong CD) và trường `version` của `/health` | Ghi mã commit vào image | Biết server đang chạy bản nào; dùng cho bước kiểm tra sau deploy |
+| Tự gọi `/health` 10 phút một lần (`index.js`, chỉ khi có `RENDER_EXTERNAL_URL`) | Giữ service không bị ngủ | Gói Free cho service ngủ sau 15 phút không có truy cập, lúc ngủ job chạy nền dừng và lần mở sau phải chờ khoảng 1 phút |
 
 ## Chạy trên máy
 
@@ -74,9 +83,17 @@ Link:
 6. Màn hình Settings → Branches với quy tắc bảo vệ `main`.
 7. Pull Request: lúc CI đỏ (Merge bị khóa) và lúc CI xanh (được merge).
 8. README có badge CI, CD.
+9. Sơ đồ CD đủ 3 job `CI → Build và push image → Deploy lên Render` và log bước "Kiểm tra bản mới qua /health" (dòng "Bản mới đã chạy trên Render.").
+10. Trang Render: mục Events có lần deploy do Deploy Hook gọi; trang web thật mở `/health` thấy `version` là mã commit.
+11. Mục Deployments của repo GitHub (môi trường `production` kèm link).
+
+## Vì sao chọn Render mà không chọn Vercel
+
+Đã cân nhắc Vercel (10/12/2026). Vercel chạy Express dưới dạng serverless function nên: không chạy image Docker (tự build lại từ mã nguồn); gói Hobby chỉ cho cron một lần mỗi ngày nên không chạy được job trả chỗ quá hạn mỗi phút trong thiết kế; bộ nhớ không dùng chung giữa các lần chạy (session lưu trong RAM không ổn định); request tối đa 4,5 MB. Render chạy đúng image do CD build và là một tiến trình chạy liên tục, nên giữ nguyên thiết kế.
 
 ## Hạn chế và hướng phát triển
 
-- CD hiện dừng ở Docker Hub (Continuous Delivery). Bước tiếp theo có thể là tự triển khai image lên server (Render hoặc VPS qua SSH, mục 6.3 tài liệu).
+- Render gói Free: ngủ sau 15 phút không có truy cập (đã tự gọi `/health` để giữ thức); 750 giờ miễn phí mỗi tháng tính chung cho cả workspace (một service chạy 24/7 dùng khoảng 744 giờ, nên phải tắt các service Free khác); Render có thể khởi động lại service bất kỳ lúc nào; chỉ một instance, không có shell.
+- Render gói Free chặn kết nối ra cổng 465 và 587, nên gửi email qua Gmail SMTP sẽ không chạy trên server; chức năng gửi email cần dùng dịch vụ gửi mail qua HTTPS (API).
 - Mới có unit test; test API (Supertest + mongodb-memory-server gọi vào `app.js`) sẽ thêm khi có chức năng.
 - Push vào `main` thì CI chạy hai lần: một lần của `ci.yml` (dùng cho badge), một lần trong `cd.yml` (để `needs` chặn build).

@@ -29,7 +29,7 @@ describe("homeController.health", () => {
 
     // Assert: kiểm tra controller đã gọi đúng hàm với đúng tham số
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ status: "ok", db: "connected" });
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ status: "ok", db: "connected" }));
   });
 
   test("health_MatKetNoiDB_TraVe503", () => {
@@ -42,6 +42,45 @@ describe("homeController.health", () => {
 
     // Assert
     expect(res.status).toHaveBeenCalledWith(503);
-    expect(res.json).toHaveBeenCalledWith({ status: "error", db: "disconnected" });
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ status: "error", db: "disconnected" }));
+  });
+
+  test("health_CoBienGIT_SHA_TraVeMaCommitTrongVersion", () => {
+    // Arrange: giả lập image được build từ commit "abc1234"
+    const oldValue = process.env.GIT_SHA;
+    process.env.GIT_SHA = "abc1234";
+    database.isConnected.mockReturnValue(true);
+    const res = createResponse();
+
+    // Act
+    homeController.health({}, res);
+
+    // Assert
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ version: "abc1234" }));
+
+    // Trả lại biến môi trường như cũ để không ảnh hưởng test khác (Independent)
+    if (oldValue === undefined) {
+      delete process.env.GIT_SHA;
+    } else {
+      process.env.GIT_SHA = oldValue;
+    }
+  });
+
+  test("health_KhongCoBienGIT_SHA_TraVeVersionDev", () => {
+    // Arrange: chạy ngoài Docker, không có GIT_SHA
+    const oldValue = process.env.GIT_SHA;
+    delete process.env.GIT_SHA;
+    database.isConnected.mockReturnValue(true);
+    const res = createResponse();
+
+    // Act
+    homeController.health({}, res);
+
+    // Assert
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ version: "dev" }));
+
+    if (oldValue !== undefined) {
+      process.env.GIT_SHA = oldValue;
+    }
   });
 });

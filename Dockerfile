@@ -27,12 +27,18 @@ COPY . .
 # 6. Báo cho Express và thư viện biết đây là môi trường chạy thật.
 ENV NODE_ENV=production
 
-# 7. Không chạy bằng root: image node có sẵn user "node" ít quyền hơn,
+# 7. Ghi mã commit vào image. CD truyền vào qua build-args (GIT_SHA=mã commit),
+#    /health trả về giá trị này để biết bản nào đang chạy trên server.
+#    Đặt sau bước cài thư viện để không làm mất cache của các lớp phía trên.
+ARG GIT_SHA=dev
+ENV GIT_SHA=$GIT_SHA
+
+# 8. Không chạy bằng root: image node có sẵn user "node" ít quyền hơn,
 #    nếu app bị tấn công thì kẻ tấn công cũng không có quyền root.
 USER node
 
-# 8. Ghi chú app lắng nghe cổng 3000 (index.js: process.env.PORT || 3000).
+# 9. Ghi chú app lắng nghe cổng 3000 (index.js: process.env.PORT || 3000).
 EXPOSE 3000
 
-# 9. Lệnh chạy khi container khởi động (giống script "start").
+# 10. Lệnh chạy khi container khởi động (giống script "start").
 CMD ["node", "index.js"]
