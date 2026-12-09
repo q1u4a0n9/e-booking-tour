@@ -5,7 +5,7 @@
 
 Image Docker: [ngph0809/e-booking-tour](https://hub.docker.com/r/ngph0809/e-booking-tour) (tự build và đẩy lên mỗi khi nhánh `main` có code mới và đã qua CI).
 
-Bản chạy thật: https://TEN-SERVICE.onrender.com (Render, tự deploy sau mỗi lần merge vào `main`; gói Free nên lần đầu mở có thể phải chờ khoảng 1 phút).
+Bản chạy thật: https://e-booking-tour.onrender.com (Render, tự deploy sau mỗi lần merge vào `main`; gói Free nên lần đầu mở có thể phải chờ khoảng 1 phút).
 
 Website đặt tour du lịch: khách đặt không cần tài khoản, giữ chỗ nguyên tử, thanh toán VNPay/ZaloPay (sandbox), trang quản trị phân quyền theo vai trò nhân viên.
 

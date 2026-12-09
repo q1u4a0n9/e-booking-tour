@@ -72,7 +72,10 @@ Link:
 - Lần CI xanh đầu tiên (commit 8192180): https://github.com/q1u4a0n9/e-booking-tour/actions/runs/48349365448
 - Lần CD đầu tiên (commit 92b1415): https://github.com/q1u4a0n9/e-booking-tour/actions/runs/48352776197
 - Image trên Docker Hub: https://hub.docker.com/r/ngph0809/e-booking-tour/tags
-- Pull Request thử luồng hoàn chỉnh: https://github.com/q1u4a0n9/e-booking-tour/pull/1
+- Pull Request thử luồng hoàn chỉnh: https://github.com/q1u4a0n9/e-booking-tour/pull/1 (có lần CI đỏ cố ý: https://github.com/q1u4a0n9/e-booking-tour/actions/runs/48358327489)
+- Trang chạy thật trên Render: https://e-booking-tour.onrender.com (kiểm tra: https://e-booking-tour.onrender.com/health)
+- Pull Request thêm bước deploy: https://github.com/q1u4a0n9/e-booking-tour/pull/2
+- Lần CD đầu tiên có deploy lên Render (commit 51a892a, chạy lại lần 2 sau khi sửa biến `RENDER_URL`): https://github.com/q1u4a0n9/e-booking-tour/actions/runs/48370161953
 
 Ảnh chụp nên có:
 1. `docker compose ps` với hai container `(healthy)` và trang `/health` trả `{"status":"ok","db":"connected"}`.
@@ -86,6 +89,14 @@ Link:
 9. Sơ đồ CD đủ 3 job `CI → Build và push image → Deploy lên Render` và log bước "Kiểm tra bản mới qua /health" (dòng "Bản mới đã chạy trên Render.").
 10. Trang Render: mục Events có lần deploy do Deploy Hook gọi; trang web thật mở `/health` thấy `version` là mã commit.
 11. Mục Deployments của repo GitHub (môi trường `production` kèm link).
+
+## Sự cố gặp khi triển khai và cách xử lý
+
+| Sự cố | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| `git status` báo *dubious ownership* | Thư mục `.git` thuộc nhóm Administrators (tạo bằng PowerShell chạy quyền quản trị) | `git config --global --add safe.directory <thư mục>`; lần sau mở PowerShell thường |
+| Render: `SRV URI does not support directConnection`, app thoát mã 1 | Chuỗi `DATABASE` kiểu Atlas (`mongodb+srv://`) còn sót `directConnection=true` của MongoDB trong Docker | Xóa tham số đó trong biến `DATABASE` trên Render. App không kết nối được CSDL thì thoát, `/health` không qua nên Render không đưa bản lỗi vào chạy |
+| Job deploy: `Cannot GET //health` | Biến `RENDER_URL` thừa dấu `/` ở cuối nên ghép thành `//health` | Sửa biến rồi chạy lại job (Re-run failed jobs); sau đó sửa `cd.yml` tự bỏ dấu `/` thừa |
 
 ## Vì sao chọn Render mà không chọn Vercel
 

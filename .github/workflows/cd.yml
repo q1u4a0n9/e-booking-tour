@@ -85,6 +85,8 @@ jobs:
           APP_URL: ${{ vars.RENDER_URL }}
           SHA: ${{ github.sha }}
         run: |
+          # Bỏ dấu / ở cuối nếu biến RENDER_URL lỡ nhập thừa (tránh gọi "//health").
+          APP_URL="${APP_URL%/}"
           for i in $(seq 1 30); do
             BODY=$(curl --silent --max-time 15 "$APP_URL/health" || true)
             echo "Lần $i: $BODY"
