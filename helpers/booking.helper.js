@@ -4,7 +4,7 @@
 // Ngày được truyền vào dưới dạng "số ngày còn lại đến ngày đi" (daysLeft).
 
 // R15: mức đặt cọc 70% tổng tiền.
-const DEPOSIT_PERCENT = 70;
+const DEPOSIT_PERCENT = 30;
 
 // R15: phần còn lại phải trả trước ngày đi 10 ngày, nên lịch đi trong
 // 10 ngày tới chỉ được trả đủ, không cho đặt cọc.
