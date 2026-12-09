@@ -1,0 +1,79 @@
+# docker-compose.yml: chạy nhiều container cùng lúc bằng một lệnh
+#   docker compose up --build
+# Ở đây có 2 dịch vụ: "mongo" (CSDL) và "app" (web Node.js).
+# Compose tự tạo một mạng riêng; trong mạng đó các container gọi nhau bằng
+# TÊN DỊCH VỤ, nên app kết nối tới CSDL qua địa chỉ "mongo:27017".
+
+services:
+  mongo:
+    # Ảnh MongoDB chính thức, bản 8.0 (cùng dòng với MongoDB Atlas).
+    image: mongo:8.0
+    # Chạy MongoDB ở chế độ replica set tên "rs0" (một node).
+    # Lý do: thiết kế giữ chỗ dùng transaction (trừ chỗ nhiều lịch khởi hành
+    # trong một đơn, thiếu chỗ một dòng thì hủy cả đơn). MongoDB chỉ cho
+    # transaction khi chạy replica set; mongod chạy thường thì báo lỗi.
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    # Mở cổng 27018 ở máy thật để app chạy bằng "yarn dev" hoặc MongoDB Compass
+    # kết nối vào: mongodb://localhost:27018/?directConnection=true
+    # Không dùng 27017 vì máy đã có MongoDB cài sẵn chiếm cổng đó.
+    ports:
+      - "27018:27017"
+    # Volume: dữ liệu nằm ngoài container, xóa container không mất dữ liệu.
+    volumes:
+      - mongo-data:/data/db
+    # Kiểm tra sức khỏe, chạy 5 giây một lần:
+    #  - Lần đầu replica set chưa được khởi tạo: rs.status() báo lỗi,
+    #    nhánh catch gọi rs.initiate() để khởi tạo, rồi báo "chưa khỏe".
+    #  - Các lần sau: chỉ báo "khỏe" (thoát mã 0) khi node đã thành PRIMARY
+    #    (myState === 1), tức là đã sẵn sàng nhận ghi và transaction.
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - >-
+          let ok = false;
+          try { ok = rs.status().myState === 1 }
+          catch (e) { rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "mongo:27017" }] }) }
+          if (!ok) quit(1)
+      interval: 5s
+      timeout: 10s
+      retries: 12
+      start_period: 10s
+
+  app:
+    # Build image từ Dockerfile ở thư mục hiện tại.
+    build: .
+    # Đọc biến môi trường từ file .env ở máy thật (sau này có Cloudinary,
+    # email, VNPay, ZaloPay...). File .env không nằm trong image (xem
+    # .dockerignore). required: false: chưa có .env thì vẫn chạy được.
+    env_file:
+      - path: .env
+        required: false
+    # Biến ghi ở "environment" ĐÈ lên biến cùng tên trong .env:
+    # khi chạy bằng compose thì dùng CSDL trong container "mongo".
+    environment:
+      DATABASE: mongodb://mongo:27017/ebooking_tour?replicaSet=rs0
+      PORT: 3000
+    # Cổng máy thật : cổng trong container. Mở http://localhost:3000
+    ports:
+      - "3000:3000"
+    # Chỉ khởi động app sau khi mongo đã "khỏe" (đã là PRIMARY).
+    depends_on:
+      mongo:
+        condition: service_healthy
+    # Docker tự gọi /health; app trả 200 thì container được đánh dấu healthy.
+    # wget có sẵn trong ảnh Alpine.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    # Container tự khởi động lại nếu app dừng do lỗi (ví dụ mất kết nối CSDL).
+    restart: unless-stopped
+
+# Khai báo volume có tên; Docker quản lý nơi lưu thật.
+volumes:
+  mongo-data:

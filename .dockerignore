@@ -1,0 +1,29 @@
+# Những thứ KHÔNG chép vào image khi chạy "COPY . ." trong Dockerfile.
+
+# Thư viện cài trên Windows: image tự cài lại bản cho Linux ở bước yarn install.
+node_modules
+
+# Bí mật: không bao giờ đóng gói .env vào image (image có thể đẩy lên Docker Hub công khai).
+# Biến môi trường được truyền vào lúc chạy (docker-compose.yml: env_file).
+.env
+.env.*
+
+# Lịch sử git, cấu hình CI, cấu hình Claude: app chạy không cần.
+.git
+.github
+.claude
+
+# Test và tài liệu: chỉ dùng khi phát triển.
+tests
+coverage
+docs
+*.md
+
+# Chính các file cấu hình Docker.
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Log lỗi của yarn/npm.
+npm-debug.log*
+yarn-error.log

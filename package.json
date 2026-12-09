@@ -1,0 +1,19 @@
+{
+  "name": "e-booking-tour",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Website đặt tour du lịch E-Booking Tour (đồ án Chuyên đề tổng hợp, HUCE)",
+  "main": "index.js",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "mongoose": "^8.24.13"
+  }
+}

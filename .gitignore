@@ -1,0 +1,14 @@
+# Thư viện: cài lại bằng "yarn install" theo yarn.lock
+node_modules/
+
+# Bí mật
+.env
+
+# Báo cáo độ phủ của Jest
+coverage/
+
+# Log
+*.log
+
+# Cấu hình riêng của Claude Code trên máy
+.claude/
