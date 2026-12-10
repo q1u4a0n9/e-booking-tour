@@ -1,0 +1,27 @@
+@startuml ACT-03-huy-don-qua-han
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F7F7F7
+skinparam ActivityBorderColor #444444
+title ACT-03. Hủy đơn quá hạn giữ chỗ (UC09)
+
+|Bộ hẹn giờ|
+start
+:Đến chu kỳ chạy (mỗi phút);
+|Hệ thống|
+:Tìm các đơn "Chờ thanh toán"
+có hạn giữ chỗ < thời điểm hiện tại;
+while (Còn đơn chưa xử lý?) is (còn)
+  :Chuyển đơn sang "Hết hạn"
+  **chỉ khi vẫn đang "Chờ thanh toán"**;
+  if (Cập nhật được?) then (có)
+    :Cộng trả số chỗ (người lớn + trẻ em)
+    cho từng lịch khởi hành trong đơn;
+    :Ghi lịch sử trạng thái;
+    :Gửi email báo đơn hết hạn;
+  else (không, đơn vừa được thanh toán)
+    :Bỏ qua đơn này;
+  endif
+endwhile (hết)
+stop
+@enduml

@@ -1,0 +1,75 @@
+@startuml SEQ-03-thanh-toan
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam ParticipantBackgroundColor #F7F7F7
+skinparam ParticipantBorderColor #444444
+hide footbox
+autonumber
+title SEQ-03. Thanh toán trực tuyến (UC05)
+
+actor "Khách hàng" as KH
+boundary ":PaymentPage" as UI
+control ":PaymentController" as PC
+control ":PaymentService" as PS
+control ":PaymentGateway" as PG
+control ":DepartureService" as DS
+entity ":Order" as ORD
+entity ":Payment" as PAY
+control ":EmailService" as EM
+participant "VNPay / ZaloPay\n(hệ thống ngoài)" as CTT
+
+note over PG : VNPayGateway hoặc\nZaloPayGateway
+
+== Giai đoạn 1: Tạo yêu cầu thanh toán ==
+KH -> UI : pay()
+UI -> PC : createVNPay(code) / createZaloPay(code)
+PC -> PS : createPaymentUrl(code, gateway)
+PS -> ORD : findOne({ code })
+ORD --> PS : order
+PS -> ORD : amountDue()
+ORD --> PS : amount (70% / 100% / phần còn lại)
+PS -> PG : createUrl(order, amount)
+PG --> PS : paymentUrl (đã ký HMAC)
+PS --> PC : paymentUrl
+PC --> UI : redirect(paymentUrl)
+UI --> KH : Chuyển sang trang cổng thanh toán
+KH -> CTT : Quét QR / nhập thẻ, xác nhận
+CTT --> KH : Kết quả, quay về website
+
+== Giai đoạn 2: Cổng thanh toán báo kết quả (máy chủ với máy chủ) ==
+CTT -> PC : vnpayIpn() / zaloPayCallback()
+PC -> PS : handleResult(gateway, data)
+PS -> PG : verify(data)
+PG --> PS : true / false
+PS -> ORD : findOne({ code })
+ORD --> PS : order
+alt Chữ ký sai hoặc số tiền khác amountDue()
+  PS --> PC : InvalidPaymentError
+  PC --> CTT : Từ chối (không đổi đơn)
+else Hợp lệ
+  PS -> PAY : findOne({ transactionCode })
+  PAY --> PS : payment / null
+  alt Đã ghi nhận trước đó
+    PS --> PC : Bỏ qua (lần gửi lặp)
+    PC --> CTT : Xác nhận đã nhận
+  else Giao dịch mới, thành công
+    opt order.status = "expired"
+      PS -> DS : reserve(item, session)
+      DS --> PS : true / false
+      note right of DS : false: tạo yêu cầu hoàn tiền\nvà dừng ở đây (R16)
+    end
+    PS -> PAY : create(paymentData)
+    PS -> ORD : markPaid(amount)
+    note right of ORD : "deposit" / "paid"; lần đầu chuyển\n"pending_confirm", bỏ hạn giữ chỗ
+    PS -> EM : send(email, "Biên nhận thanh toán", html)
+    PS --> PC : OK
+    PC --> CTT : Xác nhận đã nhận
+  else Giao dịch mới, thất bại / khách hủy
+    PS -> PAY : create(failedData)
+    PS --> PC : OK
+    PC --> CTT : Xác nhận đã nhận
+    note right of PC : Đơn giữ nguyên, khách có thể\nthanh toán lại trong hạn giữ chỗ
+  end
+end
+@enduml

@@ -1,0 +1,39 @@
+@startuml SEQ-04-huy-don-qua-han
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam ParticipantBackgroundColor #F7F7F7
+skinparam ParticipantBorderColor #444444
+hide footbox
+autonumber
+title SEQ-04. Hủy đơn quá hạn giữ chỗ (UC09)
+
+participant "Bộ hẹn giờ" as TIME
+control ":ExpireHoldJob" as JOB
+control ":BookingService" as BS
+control ":DepartureService" as DS
+entity ":Order" as ORD
+entity ":Departure" as DEP
+control ":EmailService" as EM
+
+TIME -> JOB : run()
+note right of TIME : Mỗi phút
+JOB -> BS : expireHolds()
+BS -> ORD : find({ status: "pending_payment",\nholdExpiresAt < now })
+ORD --> BS : orders[]
+loop Mỗi đơn quá hạn
+  BS -> ORD : expire()
+  note right of ORD : updateOne có điều kiện\nstatus = "pending_payment";\nghi lịch sử trạng thái
+  ORD --> BS : true / false
+  alt true
+    loop Mỗi dòng đơn item
+      BS -> DS : release(item)
+      DS -> DEP : release(qty)
+    end
+    BS -> EM : send(email, "Đơn đã hết hạn", html)
+  else false
+    note over BS : Đơn vừa được thanh toán: bỏ qua
+  end
+end
+BS --> JOB : số đơn đã hủy
+@enduml

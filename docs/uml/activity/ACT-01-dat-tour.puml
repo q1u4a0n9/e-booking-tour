@@ -1,0 +1,83 @@
+@startuml ACT-01-dat-tour
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F7F7F7
+skinparam ActivityBorderColor #444444
+title ACT-01. Đặt tour (UC04)
+
+|Khách hàng|
+start
+if (Đặt từ đâu?) then (giỏ hàng)
+  :Mở giỏ hàng, chọn các lịch khởi hành
+  muốn đặt, bấm "Đặt tour";
+else (trang chi tiết tour)
+  :Chọn một lịch khởi hành, bấm "Đặt ngay";
+  :Chọn điểm khởi hành và số người lớn,
+  trẻ em, em bé trên trang đặt tour;
+endif
+:Nhập họ tên, SĐT, email,
+địa chỉ, yêu cầu thêm;
+if (Tự nhập thông tin hành khách?) then (có)
+  :Nhập họ tên, giới tính, ngày sinh
+  từng hành khách;
+else (không)
+  :Tích ô "Nhân viên liên hệ
+  lấy thông tin hành khách";
+endif
+:Chọn phương thức thanh toán
+và trả đủ / cọc 70%;
+:Tích đồng ý điều khoản, bấm "Đặt tour";
+|Hệ thống|
+:Kiểm tra dữ liệu nhập
+và tổng số khách <= 10;
+if (Dữ liệu hợp lệ?) then (không)
+  |Khách hàng|
+  :Xem lỗi tại ô nhập, sửa lại;
+  stop
+else (có)
+endif
+|Hệ thống|
+:Kiểm tra từng lịch khởi hành còn mở bán,
+còn hạn nhận đặt;
+if (Tất cả lịch hợp lệ?) then (không)
+  |Khách hàng|
+  :Nhận thông báo lịch không còn mở bán,
+  cập nhật lại giỏ;
+  stop
+else (có)
+endif
+|Hệ thống|
+:Lấy giá bán hiện tại của từng lịch khởi hành;
+repeat
+  :Giữ chỗ trên lịch khởi hành tiếp theo:
+  trừ số chỗ (người lớn + trẻ em)
+  **chỉ khi còn đủ chỗ**;
+repeat while (Giữ được và còn lịch?) is (còn lịch)
+->hết lịch hoặc thiếu chỗ;
+if (Tất cả lịch đã giữ được chỗ?) then (không)
+  :Trả lại các chỗ vừa giữ của đơn này;
+  |Khách hàng|
+  :Nhận thông báo "Lịch 17/10 chỉ còn N chỗ",
+  gợi ý lịch khác của tour;
+  stop
+else (có)
+endif
+|Hệ thống|
+:Tính tổng tiền và số tiền trả lần đầu;
+:Tạo đơn: mã đơn, "Chờ thanh toán",
+hạn giữ chỗ 15 phút / 24 giờ,
+lưu hành khách đã nhập (nếu có);
+:Gửi email xác nhận giữ chỗ;
+if (Đặt từ giỏ hàng?) then (có)
+  :Xóa các lịch đã đặt khỏi giỏ;
+else (không)
+endif
+if (Phương thức thanh toán?) then (VNPay / ZaloPay)
+  :Chuyển sang thanh toán trực tuyến (ACT-02);
+else (chuyển khoản / tiền mặt)
+  |Khách hàng|
+  :Xem trang đặt thành công,
+  thông tin chuyển khoản và hạn thanh toán;
+endif
+stop
+@enduml

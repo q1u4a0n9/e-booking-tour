@@ -1,0 +1,62 @@
+@startuml UC-00-tong-quat
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #F7F7F7
+  BorderColor #444444
+}
+left to right direction
+title Sơ đồ Use Case tổng quát – E-Booking Tour
+
+actor "Khách hàng" as KH
+actor "Nhân viên" as NV
+actor "Nhân viên\nđiều hành" as DH
+actor "Nhân viên\nbán hàng" as BH
+actor "Kế toán" as KT
+actor "Quản trị\nhệ thống" as QT
+actor "Giám đốc" as GD
+actor "Cổng thanh toán\n(VNPay, ZaloPay)" as CTT
+actor "Hệ thống email" as EM
+actor "Bộ hẹn giờ" as TIME
+
+DH --|> NV
+BH --|> NV
+KT --|> NV
+QT --|> NV
+GD --|> NV
+
+rectangle "Hệ thống E-Booking Tour" {
+  usecase "Tìm kiếm và xem tour" as G1
+  usecase "Quản lý giỏ hàng" as G2
+  usecase "Đặt tour" as G3
+  usecase "Thanh toán trực tuyến" as G4
+  usecase "Tra cứu và hủy đơn" as G5
+  usecase "Đăng nhập, quản lý hồ sơ" as G6
+  usecase "Quản lý danh mục, tour\nvà lịch khởi hành" as G7
+  usecase "Xử lý đơn đặt tour" as G8
+  usecase "Quản lý thanh toán,\nhoàn tiền, doanh thu" as G9
+  usecase "Quản lý tài khoản,\nnhóm quyền, website" as G10
+  usecase "Hủy đơn quá hạn giữ chỗ" as G11
+  usecase "Gửi email thông báo" as G12
+  usecase "Xem đơn hàng,\nthống kê doanh thu" as G13
+  usecase "Tự hoàn thành đơn\nđã qua ngày về" as G14
+}
+
+KH --> G1
+KH --> G2
+KH --> G3
+KH --> G4
+KH --> G5
+NV --> G6
+DH --> G7
+BH --> G8
+KT --> G9
+QT --> G10
+GD --> G13
+G4 <-- CTT
+G11 <-- TIME
+G14 <-- TIME
+G12 <-- EM
+@enduml

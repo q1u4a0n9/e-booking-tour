@@ -1,0 +1,82 @@
+# CLAUDE.md – E-Booking Tour
+
+Đồ án Chuyên đề tổng hợp (HUCE, 68PM4, SV Thái Anh Quân, GV TS. Phạm Hữu Tùng). Website đặt tour: một tour nhiều lịch khởi hành (`Departure`), số chỗ chung cho người lớn + trẻ em (em bé không chiếm chỗ), giữ chỗ nguyên tử bằng transaction (15 phút online, 24 giờ chuyển khoản/tiền mặt), cọc 70%, VNPay/ZaloPay sandbox, hủy và hoàn tiền theo R17, khách không cần tài khoản, trang quản trị RBAC 24 mã quyền.
+Node 22, Express 4, Pug, Mongoose 8 (MongoDB replica set), Jest, ESLint, Docker, GitHub Actions, Render (https://e-booking-tour.onrender.com).
+Thầy chấm buổi cuối (14–18/12/2026) theo **quy trình** hơn độ hoàn thiện: CI/CD, unit test, RBAC. Làm đúng, có test, có PR rõ ràng trước khi làm nhiều.
+
+## Lệnh
+
+```powershell
+docker compose up --build          # app + mongo replica set: http://localhost:3000, /health
+docker compose up -d mongo; yarn dev   # chạy app trên máy (DATABASE xem .env.example)
+yarn lint
+yarn test                          # hoặc yarn test:coverage
+```
+
+## Quy trình làm việc
+
+- Nhánh `feature/<ten>` tách từ `main` → commit nhỏ, message tiếng Việt → `yarn lint` + `yarn test` xanh → push nhánh → Pull Request → CI "Lint + Unit test" xanh → **Quân bấm merge**.
+- `main` có branch protection. Claude **không** push `main`, **không** merge, **không** đổi cài đặt GitHub/Render.
+- Quân tự gõ `git push` (chọn ngày 10/12/2026). Claude commit sẵn rồi đưa lệnh push và link mở PR `https://github.com/q1u4a0n9/e-booking-tour/compare/main...<nhánh>?expand=1` (máy không có `gh`).
+- Mô tả PR tiếng Việt, ngắn: làm gì, vì sao, file chính, cách kiểm tra.
+- Merge vào `main` → CD đẩy image lên Docker Hub → deploy Render → kiểm `/health` trả đúng mã commit (`docs/ci-cd.md`).
+- Quân phải tự trình bày được code: giải thích ngắn các đoạn quan trọng, comment tiếng Việt nói "vì sao".
+
+## Nguồn sự thật (ưu tiên từ trên xuống)
+
+Thư mục báo cáo: `D:\dowload COCCOC\Chuyen de tong hop-20261014T164234Z-1-001\Chuyen de tong hop\` (repo nằm trong đó, ký hiệu `..\`).
+
+1. Bản Phân tích https://claude.ai/code/artifact/2cee697e-ad70-4025-8e7e-0a7a527fc0e7 và bản Thiết kế https://claude.ai/code/artifact/3e5c62fc-6bfd-412a-a1ca-dfae1fc0993e (Claude Docs, đọc bằng công cụ docs). Bản chụp Markdown ngày 10/12/2026: `docs/phan-tich-he-thong.md`, `docs/thiet-ke-he-thong.md`. Quy tắc nghiệp vụ R01–R20 ở mục 1 bản Phân tích: đã chốt, không tự đổi.
+2. UML gốc `..\UML\` (bản chụp `docs/uml/`): class CLS-00..06 + CLS-PL, sequence SEQ-01..08, database DB-01, architecture ARC-01..03.
+3. Giao diện đã duyệt `..\FE-preview\` (đọc README trong đó; mỗi HTML ghi mã màn hình và lớp Boundary, JS ghi use case).
+4. Đánh giá code mẫu `docs/danh-gia-code-mau.md` (mục 6 bảng giữ/sửa/bỏ, 6.10 thứ tự làm).
+5. Code mẫu cũ, chỉ đọc, chép có chọn lọc: `D:\VIsual Studio Code\28TECHFULLSTACK\project5-mau\project-5-fs-10-24`.
+
+## Quy ước UML (thầy yêu cầu)
+
+- Tên lớp, phương thức trong code bám đúng sơ đồ lớp: Entity CLS-01/02 (model Mongoose, phương thức gắn vào `schema.methods`, ví dụ `Order.calcTotal()`, `Departure.reserve()`), Controller/Service CLS-04 (khách) và CLS-05 (quản trị), Boundary CLS-03 (trang Pug + JS trình duyệt), Enum CLS-06 (`enum` trong schema).
+- Sequence gọi phương thức nào thì code có phương thức đó, cùng tên, cùng chiều gọi (ví dụ SEQ-01: `OrderController.create` → `BookingService.createOrder` → `DepartureService.reserve(item, session)`).
+- File: `controllers/<phan-he>/<ten>.controller.js`, `services/<ten>.service.js`, `models/<ten>.model.js`, `jobs/<ten>.job.js`; mỗi file `module.exports` các phương thức đúng tên trong sơ đồ.
+- Khi bản Thiết kế và sơ đồ lớp lệch nhau về tên: code theo sơ đồ lớp, ghi lại vào `docs/de-xuat-sua-thiet-ke.md`.
+
+## Kiến trúc (ARC-01)
+
+`routes` → `middlewares` (xác thực JWT cookie, `requirePermission`, kiểm tra Joi, multer) → `controllers` (nhận request, gọi service, trả view hoặc JSON; không chứa nghiệp vụ) → `services` (nghiệp vụ, transaction, cổng thanh toán, email) → `models` (schema, index, plugin audit). `jobs`: node-cron chạy trong cùng tiến trình (ExpireHoldJob mỗi phút, DailyOrderJob 00:30).
+`app.js` tạo app Express, không listen (Supertest gọi thẳng); `index.js` nạp env, kết nối DB rồi listen.
+Thư mục: `config/`, `routes/`, `middlewares/`, `controllers/`, `services/`, `models/` (+ `plugins/`), `helpers/`, `validates/`, `jobs/`, `views/{client,admin}/{layouts,partials,mixins,pages}`, `public/assets/`, `scripts/`, `tests/{unit,api}`.
+
+## Quy ước code
+
+- GET trả trang Pug; POST/PUT/PATCH trả JSON `{ code: "success" | "error", message }` (bản Thiết kế mục 4).
+- Handler async bọc bằng `asyncHandler`; lỗi đi về middleware `errorHandler` cuối `app.js`. Không try/catch chỉ để log.
+- Dữ liệu vào: kiểm tra bằng Joi (middleware trong `validates/`), chỉ lấy trường cho phép bằng `pick` (`helpers/object.helper.js`), không `new Model(req.body)`. Ép kiểu chuỗi cho `req.query`/`req.body` trước khi đưa vào filter Mongo (chống NoSQL injection, Y4).
+- Tiền là số nguyên VND. Công thức tiền và chỗ nằm ở `helpers/booking.helper.js` (hàm thuần, đã có test): model và service gọi lại, không viết lại.
+- Model kế thừa AuditableEntity: `schema.plugin(auditPlugin)`; chỉ kế thừa BaseEntity: `{ timestamps: true }` (bản Thiết kế mục 2.6).
+- Test Jest mẫu AAA, tên `tenHam_DieuKien_KetQua`, mock model/module ngoài; mỗi service mới có unit test; test API bằng Supertest gọi `app.js`.
+- Comment tiếng Việt, ngắn. ESLint: `eqeqeq`, `prefer-const`, `no-var`.
+
+## Bảo mật và môi trường
+
+- Không đọc, in, commit `.env`. Biến mới thêm vào `.env.example` và nhắc Quân nhập trên Render.
+- Không để bí mật trong log, view, JS ở `public/`.
+- Render Free chặn cổng ra 465/587 nên Gmail SMTP không chạy trên server: email (OTP, xác nhận, nhắc) phải qua dịch vụ gửi mail bằng HTTPS API; dịch vụ cụ thể hỏi Quân trước khi chọn.
+- MongoDB phải là replica set (Docker `rs0` hoặc Atlas) mới dùng được transaction.
+
+## Phối hợp giữa các phiên
+
+- Thấy thiết kế thiếu, sai hoặc mâu thuẫn: dừng, hỏi Quân, ghi vào `docs/de-xuat-sua-thiet-ke.md`. **Không** tự sửa Claude Docs hay UML (một phiên khác đang sửa tài liệu).
+- Kết thúc phiên: cập nhật mục "Trạng thái" bên dưới (xong gì, PR nào, phiên sau bắt đầu từ đâu).
+
+## Kế hoạch giai đoạn (mỗi giai đoạn một phiên)
+
+1. **GĐ1 nền**: CLAUDE.md, docs; `asyncHandler`, `notFound`, `errorHandler`; plugin audit; model `City` + seed; layout Pug khách/quản trị từ FE-preview; unit test.
+2. **GĐ2 xác thực + RBAC**: `Role`, `AccountAdmin`, đăng nhập JWT cookie, `requirePermission` + 24 mã quyền (Thiết kế 4.3), quên mật khẩu OTP (vá Y6), seed 5 nhóm quyền + tài khoản quản trị đầu; test RBAC.
+3. **GĐ3 danh mục, tour, lịch khởi hành** (quản trị): `Category`, `Tour`, `Departure`, upload Cloudinary.
+4. **GĐ4 website khách**: trang chủ, danh sách, chi tiết tour + lịch theo tháng, giỏ hàng.
+5. **GĐ5 đặt tour**: `Order`, `BookingService.createOrder` giữ chỗ trong transaction (Thiết kế 2.5, SEQ-01) + test tranh chỗ cuối (SEQ-02).
+6. **GĐ6 thanh toán**: `PaymentService`, VNPay (IPN, `Payment.transactionCode` unique) rồi ZaloPay (SEQ-03).
+7. **GĐ7 đơn hàng quản trị**: xác nhận, hành khách, hủy, hoàn tiền, đổi lịch, ExpireHoldJob, DailyOrderJob, email (SEQ-04..08).
+
+## Trạng thái
+
+- 10/12/2026 – GĐ1 đang làm: PR tài liệu (CLAUDE.md, `docs/`).

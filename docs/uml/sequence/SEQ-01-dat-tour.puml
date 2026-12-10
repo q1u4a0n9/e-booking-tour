@@ -1,0 +1,74 @@
+@startuml SEQ-01-dat-tour
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam ParticipantBackgroundColor #F7F7F7
+skinparam ParticipantBorderColor #444444
+hide footbox
+autonumber
+title SEQ-01. Đặt tour (UC04)
+
+actor "Khách hàng" as KH
+boundary ":BookingForm" as UI
+control ":OrderController" as OC
+control ":BookingService" as BS
+control ":DepartureService" as DS
+entity ":Departure" as DEP
+entity ":Order" as ORD
+entity ":Passenger" as PAS
+control ":EmailService" as EM
+
+note over KH, UI
+  Khách mở form từ giỏ hàng (CartPage.checkout)
+  hoặc nút "Đặt ngay" (TourDetailPage.bookNow)
+end note
+opt Đặt ngay (chưa chọn số khách)
+  KH -> UI : selectQuantity(locationFrom, adult, children, baby)
+end
+KH -> UI : enterContact(contact)
+alt Khách tự nhập hành khách
+  KH -> UI : enterPassengers(list)
+else Để nhân viên liên hệ lấy thông tin
+  KH -> UI : tickPassengerInfoLater()
+end
+KH -> UI : submit(paymentMethod, paymentType)
+UI -> OC : create()
+note right of UI : req.body = orderData
+OC -> BS : createOrder(orderData)
+BS -> BS : validate(orderData)
+note right of BS : Tổng số khách <= 10;\nmở transaction (session)
+loop Mỗi dòng đơn item
+  BS -> DS : reserve(item, session)
+  DS -> DEP : findById(item.departureId)
+  DEP --> DS : departure
+  DS -> DEP : isBookable(now)
+  DEP --> DS : true / false
+  DS -> DEP : reserve(qty)
+  note right of DEP : updateOne có điều kiện\nstatus = "open", stock >= qty
+  DEP --> DS : true / false
+  DS --> BS : true / false
+end
+alt Có dòng không giữ được chỗ
+  BS -> BS : abortTransaction()
+  note right of BS : Các dòng đã trừ chỗ được hoàn lại
+  BS --> OC : SeatNotEnoughError(departure, stock)
+  OC --> UI : Lỗi "Lịch ... chỉ còn N chỗ"
+  UI --> KH : Hiển thị lỗi, gợi ý lịch khác của tour
+else Giữ được chỗ cho tất cả dòng
+  BS -> ORD : create(orderData)
+  ORD -> ORD : calcTotal()
+  ORD --> BS : order (mã đơn, "pending_payment",\nhạn giữ chỗ 15 phút / 24 giờ)
+  opt Khách đã nhập hành khách
+    BS -> PAS : create(passengers)
+  end
+  BS -> BS : commitTransaction()
+  BS -> EM : send(email, "Xác nhận giữ chỗ", html)
+  BS --> OC : order
+  OC --> UI : Đặt thành công (mã đơn, phương thức)
+  alt VNPay / ZaloPay
+    UI --> KH : Chuyển sang PaymentPage (SEQ-03)
+  else Chuyển khoản / tiền mặt
+    UI --> KH : Thông tin chuyển khoản và hạn thanh toán
+  end
+end
+@enduml

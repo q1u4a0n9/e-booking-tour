@@ -1,0 +1,597 @@
+@startuml CLS-PL-day-du
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFF9C4
+  BorderColor #444444
+}
+hide circle
+hide empty members
+title Phụ lục. Sơ đồ lớp đầy đủ – Entity, Controller, Service, Enum
+
+abstract class BaseEntity {
+  #id: ObjectId
+  #createdAt: Date
+  #updatedAt: Date
+  {static} +findById(id): BaseEntity
+  {static} +findOne(filter): BaseEntity
+  {static} +find(filter): BaseEntity[]
+  {static} +create(data): BaseEntity
+  +save(): void
+}
+abstract class AuditableEntity {
+  #createdBy: ObjectId
+  #updatedBy: ObjectId
+  #deleted: Boolean
+  #deletedBy: ObjectId
+  #deletedAt: Date
+  +softDelete(by): void
+  +restore(): void
+}
+class Category <<Entity>> #FFF9C4 {
+  -name: String
+  -parentId: ObjectId
+  -position: Number
+  -status: RecordStatus
+  -slug: String
+  +getChildren(): Category[]
+}
+class City {
+  -id: ObjectId
+  -name: String
+}
+class Tour <<Entity>> #FFF9C4 {
+  -code: String
+  -name: String
+  -avatar: String
+  -images: String[]
+  -time: String
+  -vehicle: String
+  -information: String
+  -status: RecordStatus
+  -slug: String
+  +isActive(): Boolean
+  +hasOrders(): Boolean
+}
+class ScheduleDay {
+  -day: Number
+  -title: String
+  -description: String
+}
+class TransportLeg {
+  -type: String
+  -code: String
+  -departTime: String
+  -arriveTime: String
+  -from: String
+  -to: String
+}
+class Departure <<Entity>> #FFF9C4 {
+  -code: String
+  -departureDate: Date
+  -returnDate: Date
+  -bookingDeadline: Date
+  -priceAdult / priceChildren / priceBaby: Number
+  -priceNewAdult / priceNewChildren / priceNewBaby: Number
+  -seats: Number
+  -stock: Number
+  -outbound: TransportLeg
+  -inbound: TransportLeg
+  -meetingPoint: String
+  -meetingTime: String
+  -note: String
+  -status: DepartureStatus
+  +isBookable(now: Date): Boolean
+  +reserve(qty): Boolean
+  +release(qty): void
+}
+class Order <<Entity>> #FFF9C4 {
+  -code: String
+  -fullName: String
+  -phone: String
+  -email: String
+  -address: String
+  -note: String
+  -subTotal: Number
+  -total: Number
+  -paymentMethod: PaymentMethod
+  -paymentType: PaymentType
+  -depositAmount: Number
+  -paidAmount: Number
+  -paymentStatus: PaymentStatus
+  -status: OrderStatus
+  -holdExpiresAt: Date
+  -remainingDueDate: Date
+  -remindEmailAt: Date
+  -agreedTerms: Boolean
+  -passengerInfoLater: Boolean
+  +calcTotal(): Number
+  +amountDue(): Number
+  +markPaid(amount): void
+  +confirm(by): void
+  +expire(): Boolean
+  +cancel(reason): void
+  +markRefunded(): void
+  +finalDueDate(): Date
+}
+class OrderItem {
+  -departureId: ObjectId
+  -tourName: String
+  -departureDate: Date
+  -locationFromId: ObjectId
+  -quantityAdult / quantityChildren / quantityBaby: Number
+  -priceAdult / priceChildren / priceBaby: Number
+  +subTotal(): Number
+}
+class StatusHistory {
+  -kind: HistoryKind
+  -fromStatus: OrderStatus
+  -toStatus: OrderStatus
+  -channel: RemindChannel
+  -result: RemindResult
+  -note: String
+  -actorId: ObjectId
+  -createdAt: Date
+}
+class Passenger <<Entity>> #FFF9C4 {
+  -fullName: String
+  -gender: Gender
+  -birthday: Date
+  -type: PassengerType
+  -idNumber: String
+  -passportNumber: String
+  -passportExpiry: Date
+  -nationality: String
+  +ageGroup(departureDate): PassengerType
+}
+class Payment <<Entity>> #FFF9C4 {
+  -gateway: PaymentMethod
+  -transactionCode: String
+  -kind: PaymentKind
+  -amount: Number
+  -status: TransactionStatus
+  -paidAt: Date
+  -recordedBy: ObjectId
+}
+class CancelRequest <<Entity>> #FFF9C4 {
+  -source: CancelSource
+  -reason: String
+  -feePercent: Number
+  -feeAmount: Number
+  -refundAmount: Number
+  -status: CancelRequestStatus
+  -handledBy: ObjectId
+  -handledAt: Date
+  +calcFee(now, departureDate): Number
+  +approve(by): void
+}
+class Refund <<Entity>> #FFF9C4 {
+  -amount: Number
+  -status: RefundStatus
+  -transactionCode: String
+  -refundedAt: Date
+  -handledBy: ObjectId
+  +markDone(txCode, refundedAt): void
+}
+class AccountAdmin <<Entity>> #FFF9C4 {
+  -fullName: String
+  -email: String
+  -phone: String
+  -password: String
+  -avatar: String
+  -positionCompany: String
+  -status: String
+  +checkPassword(raw): Boolean
+  +can(permission): Boolean
+}
+class Role <<Entity>> #FFF9C4 {
+  -name: String
+  -description: String
+  -permissions: String[]
+  +hasPermission(p): Boolean
+}
+class ForgotPassword <<Entity>> #FFF9C4 {
+  -email: String
+  -otp: String
+  -attempts: Number
+  -expireAt: Date
+}
+class SettingWebsiteInfo <<Entity>> #FFF9C4 {
+  -websiteName: String
+  -phone: String
+  -email: String
+  -address: String
+  -logo: String
+  -favicon: String
+  -sakuraEffect: Boolean
+  -bankName: String
+  -bankAccount: String
+  -bankOwner: String
+}
+class Contact <<Entity>> #FFF9C4 {
+  -email: String
+}
+class HomeController <<Controller>> #E6E0F8 {
+  +index(): void
+}
+class TourController <<Controller>> #E6E0F8 {
+  +listByCategory(slug): void
+  +search(filter): void
+  +detail(slug): void
+}
+class CartController <<Controller>> #E6E0F8 {
+  +view(): void
+  +detail(cart): void
+}
+class OrderController <<Controller>> #E6E0F8 {
+  +checkout(departureId?): void
+  +create(): void
+  +success(code, phone): void
+  +lookup(code, phone): void
+  +requestCancel(code): void
+}
+class PaymentController <<Controller>> #E6E0F8 {
+  +createVNPay(code): void
+  +vnpayReturn(): void
+  +vnpayIpn(): void
+  +createZaloPay(code): void
+  +zaloPayCallback(): void
+}
+class ContactController <<Controller>> #E6E0F8 {
+  +subscribe(email): void
+}
+class TourService <<Service>> #DFF0D8 {
+  +search(filter): Tour[]
+  +getDetail(slug): Tour
+}
+class DepartureService <<Service>> #DFF0D8 {
+  +listOpen(tourId): Departure[]
+  +reserve(item, session): Boolean
+  +release(item): void
+  +create(data): Departure
+  +createBulk(dates): Departure[]
+  +update(id, data): void
+  +close(id): void
+  +cancel(id): void
+}
+class BookingService <<Service>> #DFF0D8 {
+  +createOrder(orderData): Order
+  +lookup(code, phone): Order
+  +expireHolds(): Number
+  -validate(orderData): void
+}
+class PaymentService <<Service>> #DFF0D8 {
+  +createPaymentUrl(code, gateway): String
+  +handleResult(gateway, data): void
+  +recordOffline(orderId, amount): void
+}
+class CancelService <<Service>> #DFF0D8 {
+  +calcFee(order, now): Number
+  +requestCancel(code, phone, reason): CancelRequest
+  +approve(id, staff): void
+  +reject(id, reason): void
+  +cancelDeparture(id, reason): void
+  +cancelOverdue(orderId, staff): void
+}
+class EmailService <<Service>> #DFF0D8 {
+  +send(to, subject, html): void
+}
+class ContactService <<Service>> #DFF0D8 {
+  +subscribe(email): Contact
+}
+interface PaymentGateway #DFF0D8 {
+  +createUrl(order, amount): String
+  +verify(data): Boolean
+}
+class VNPayGateway #DFF0D8
+class ZaloPayGateway #DFF0D8
+class ExpireHoldJob <<Job>> #DFF0D8 {
+  +run(): void
+}
+class DailyOrderJob <<Job>> #DFF0D8 {
+  +run(): void
+  +sendReminders(): void
+  +completeFinishedOrders(): void
+}
+class AuthController <<Controller>> #E6E0F8 {
+  +login(): void
+  +logout(): void
+  +forgotPassword(): void
+  +verifyOtp(): void
+  +resetPassword(): void
+}
+class DashboardController <<Controller>> #E6E0F8 {
+  +overview(): void
+  +revenueChart(): void
+}
+class CategoryController <<Controller>> #E6E0F8 {
+  +list(): void
+  +create(): void
+  +update(): void
+  +softDelete(): void
+}
+class TourAdminController <<Controller>> #E6E0F8 {
+  +list(): void
+  +create(): void
+  +update(): void
+  +softDelete(): void
+  +restore(): void
+  +destroy(): void
+}
+class DepartureController <<Controller>> #E6E0F8 {
+  +listByTour(): void
+  +create(): void
+  +createBulk(): void
+  +update(): void
+  +close(): void
+}
+class OrderAdminController <<Controller>> #E6E0F8 {
+  +list(): void
+  +detail(): void
+  +confirm(): void
+  +savePassengers(): void
+  +createForCustomer(): void
+  +exportGroupList(): void
+  +remind(): void
+  +changeDeparture(): void
+  +reduceGuests(): void
+  +zaloMessage(): void
+}
+class CancelRequestController <<Controller>> #E6E0F8 {
+  +list(): void
+  +approve(): void
+  +reject(): void
+  +cancelDeparture(): void
+  +cancelOverdue(): void
+}
+class FinanceController <<Controller>> #E6E0F8 {
+  +recordPayment(): void
+  +listRefunds(): void
+  +markRefunded(): void
+}
+class AccountController <<Controller>> #E6E0F8 {
+  +list(): void
+  +create(): void
+  +update(): void
+}
+class RoleController <<Controller>> #E6E0F8 {
+  +list(): void
+  +create(): void
+  +update(): void
+}
+class ProfileController <<Controller>> #E6E0F8 {
+  +edit(): void
+  +changePassword(): void
+}
+class SettingController <<Controller>> #E6E0F8 {
+  +websiteInfo(): void
+  +update(): void
+}
+class AuthService <<Service>> #DFF0D8 {
+  +login(email, pass, remember): String
+  +sendOtp(email): void
+  +verifyOtp(email, otp): Boolean
+  +resetPassword(id, pass): void
+}
+class ReportService <<Service>> #DFF0D8 {
+  +overview(): Object
+  +revenueByDay(month, year): Number[]
+}
+class CatalogService <<Service>> #DFF0D8 {
+  +saveCategory(data): Category
+  +saveTour(data): Tour
+  +softDelete(id): void
+  +restore(id): void
+  +destroy(id): void
+}
+class OrderService <<Service>> #DFF0D8 {
+  +list(filter): Order[]
+  +getDetail(id): Order
+  +confirm(id, staff): void
+  +savePassengers(id, list): void
+  +exportGroupList(departureId): File
+  +changeDeparture(id, departureId, locationFrom, staff): Order
+  +reduceGuests(id, quantities, staff): Order
+  +buildZaloMessage(id, type, staff): String
+  +remind(id, channel, result, note, staff): void
+  +sendRemainingReminders(): Number
+  +sendTripReminders(): Number
+  +completeFinishedOrders(): Number
+  -validatePassengers(order, list): Error[]
+}
+class RefundService <<Service>> #DFF0D8 {
+  +create(order, amount): Refund
+  +markRefunded(id, txCode, refundedAt): void
+}
+class AccountService <<Service>> #DFF0D8 {
+  +saveAccount(data): AccountAdmin
+  +saveRole(data): Role
+  +updateProfile(id, data): void
+}
+class UploadService <<Service>> #DFF0D8 {
+  +upload(file): String
+}
+enum OrderStatus #CFE8F7 {
+  pending_payment
+  pending_confirm
+  confirmed
+  completed
+  expired
+  cancelled
+}
+enum PaymentStatus #CFE8F7 {
+  unpaid
+  deposit
+  paid
+  refunded
+}
+enum PaymentMethod #CFE8F7 {
+  vnpay
+  zalopay
+  bank
+  cash
+}
+enum PaymentType #CFE8F7 {
+  full
+  deposit
+}
+enum PaymentKind #CFE8F7 {
+  deposit
+  full
+  remaining
+}
+enum DepartureStatus #CFE8F7 {
+  open
+  full
+  closed
+  cancelled
+}
+enum PassengerType #CFE8F7 {
+  adult
+  child
+  baby
+}
+enum CancelSource #CFE8F7 {
+  customer
+  company
+}
+enum CancelRequestStatus #CFE8F7 {
+  pending
+  approved
+  rejected
+}
+enum RefundStatus #CFE8F7 {
+  pending
+  done
+}
+enum TransactionStatus #CFE8F7 {
+  success
+  failed
+}
+enum RecordStatus #CFE8F7 {
+  active
+  inactive
+}
+enum AccountStatus #CFE8F7 {
+  active
+  inactive
+}
+enum Gender #CFE8F7 {
+  male
+  female
+}
+enum HistoryKind #CFE8F7 {
+  status
+  note
+  email
+  remind
+  zalo
+}
+enum RemindChannel #CFE8F7 {
+  call
+  zalo
+  email
+  sms
+}
+enum RemindResult #CFE8F7 {
+  promise
+  noanswer
+  cancel
+  other
+}
+
+Category "0..1" -- "0..*" Category : danh mục cha >
+Category "1" -- "0..*" Tour : chứa >
+Tour "1" *-- "1..*" ScheduleDay : lịch trình >
+Tour "0..*" -- "1..*" City : điểm khởi hành >
+Tour "1" -- "0..*" Departure : có >
+Departure "1" *-- "2" TransportLeg : chiều đi / về >
+Departure "0..*" -- "1..*" City : điểm đón áp dụng >
+Order "1" *-- "1..*" OrderItem : gồm >
+Order "1" *-- "1..*" StatusHistory : lịch sử >
+OrderItem "0..*" -- "1" Departure : đặt chỗ trên >
+OrderItem "0..*" -- "1" City : khởi hành tại >
+Order "1" -- "0..*" Passenger : có >
+Passenger "0..*" -- "1" Departure : đi theo lịch >
+Order "1" -- "0..*" Payment : thanh toán bằng >
+Order "1" -- "0..*" CancelRequest : có >
+Order "1" -- "0..*" Refund : được hoàn >
+CancelRequest "0..1" -- "0..1" Refund : sinh ra >
+BaseEntity <|-- AuditableEntity
+AuditableEntity <|-- Category
+AuditableEntity <|-- Tour
+AuditableEntity <|-- Departure
+AuditableEntity <|-- Order
+BaseEntity <|-- Passenger
+BaseEntity <|-- Payment
+BaseEntity <|-- CancelRequest
+BaseEntity <|-- Refund
+AccountAdmin "0..*" -- "1" Role : thuộc nhóm >
+AccountAdmin "1" -- "0..1" ForgotPassword : yêu cầu OTP >
+AuditableEntity <|-- AccountAdmin
+AuditableEntity <|-- Role
+AuditableEntity <|-- Contact
+AuditableEntity ..> AccountAdmin : createdBy, updatedBy,\ndeletedBy >
+HomeController ..> TourService
+TourController ..> TourService
+TourController ..> DepartureService
+CartController ..> DepartureService
+OrderController ..> BookingService
+OrderController ..> CancelService
+PaymentController ..> PaymentService
+ContactController ..> ContactService
+ExpireHoldJob ..> BookingService
+BookingService ..> SettingWebsiteInfo
+BookingService ..> DepartureService
+BookingService ..> EmailService
+PaymentService ..> PaymentGateway
+PaymentService ..> DepartureService
+PaymentService ..> EmailService
+CancelService ..> EmailService
+CancelService ..> DepartureService
+VNPayGateway ..|> PaymentGateway
+ZaloPayGateway ..|> PaymentGateway
+TourService ..> Tour
+DepartureService ..> Departure
+BookingService ..> Order
+BookingService ..> Passenger
+PaymentService ..> Payment
+PaymentService ..> Order
+CancelService ..> CancelRequest
+CancelService ..> Order
+ContactService ..> Contact
+AuthController ..> AuthService
+ProfileController ..> AccountService
+AccountController ..> AccountService
+RoleController ..> AccountService
+DashboardController ..> ReportService
+CategoryController ..> CatalogService
+TourAdminController ..> CatalogService
+TourAdminController ..> UploadService
+DepartureController ..> DepartureService
+OrderAdminController ..> OrderService
+DailyOrderJob ..> OrderService
+CancelRequestController ..> CancelService
+FinanceController ..> PaymentService
+FinanceController ..> RefundService
+SettingController ..> UploadService
+AuthService ..> EmailService
+OrderService ..> EmailService
+CancelService ..> RefundService
+RefundService ..> EmailService
+AuthService ..> AccountAdmin
+AuthService ..> ForgotPassword
+AccountService ..> AccountAdmin
+AccountService ..> Role
+CatalogService ..> Category
+CatalogService ..> Tour
+OrderService ..> Order
+OrderService ..> Passenger
+RefundService ..> Refund
+RefundService ..> Order
+ReportService ..> Order
+OrderService ..> SettingWebsiteInfo
+SettingController ..> SettingWebsiteInfo
+@enduml

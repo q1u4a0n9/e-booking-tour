@@ -1,0 +1,42 @@
+@startuml UC-01-khach-hang
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam usecase {
+  BackgroundColor #F7F7F7
+  BorderColor #444444
+}
+left to right direction
+title Sơ đồ Use Case phân rã – Phân hệ Khách hàng
+
+actor "Khách hàng" as KH
+actor "Cổng thanh toán\n(VNPay, ZaloPay)" as CTT
+actor "Hệ thống email" as EM
+
+rectangle "Phân hệ Khách hàng" {
+  usecase "UC01 Tìm kiếm và lọc tour" as UC01
+  usecase "UC02 Xem chi tiết tour\nvà lịch khởi hành" as UC02
+  usecase "UC03 Quản lý giỏ hàng" as UC03
+  usecase "UC04 Đặt tour" as UC04
+  usecase "UC06 Tra cứu đơn đặt tour" as UC06
+  usecase "UC08 Đăng ký nhận tin" as UC08
+  usecase "UC05 Thanh toán trực tuyến" as UC05
+  usecase "UC07 Hủy đơn hoặc\ngửi yêu cầu hủy" as UC07
+  usecase "UC10 Gửi email thông báo" as UC10
+}
+
+KH --> UC01
+KH --> UC02
+KH --> UC03
+KH --> UC04
+KH --> UC06
+KH --> UC08
+UC04 ..> UC02 : <<extend>>\n(Đặt ngay)
+UC04 <.. UC05 : <<extend>>\n(chọn VNPay/ZaloPay)
+UC06 <.. UC05 : <<extend>>\n(trả phần còn lại)
+UC06 <.. UC07 : <<extend>>
+UC04 ..> UC10 : <<include>>
+UC07 ..> UC10 : <<include>>
+UC05 -- CTT
+UC10 -- EM
+@enduml

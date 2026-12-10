@@ -1,0 +1,70 @@
+@startuml CLS-00-tong-quat
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam class {
+  BackgroundColor #FFF9C4
+  BorderColor #444444
+}
+skinparam minClassWidth 130
+skinparam classFontSize 14
+skinparam nodesep 45
+skinparam ranksep 70
+left to right direction
+hide circle
+hide members
+title CLS-00. Sơ đồ lớp tổng quát – E-Booking Tour
+
+package "Tour và lịch khởi hành" {
+  class Category
+  class Tour
+  class ScheduleDay
+  class Departure
+  class TransportLeg
+  class City
+}
+
+package "Đơn đặt tour và tiền" {
+  class Order
+  class OrderItem
+  class StatusHistory
+  class Passenger
+  class Payment
+  class CancelRequest
+  class Refund
+}
+
+package "Tài khoản và hệ thống" {
+  class AccountAdmin
+  class Role
+  class ForgotPassword
+  class SettingWebsiteInfo
+  class Contact
+}
+
+Category "0..1" -- "0..*" Category : danh mục cha
+Category "1" -- "0..*" Tour : chứa
+Tour "1" *-- "1..*" ScheduleDay : lịch trình
+Tour "0..*" -- "1..*" City : điểm khởi hành
+Tour "1" -- "0..*" Departure : có
+Departure "1" *-- "2" TransportLeg : chiều đi / về
+Departure "0..*" -- "1..*" City : điểm đón
+
+Order "1" *-- "1..*" OrderItem : gồm
+Order "1" *-- "1..*" StatusHistory : lịch sử
+OrderItem "0..*" -- "1" Departure : đặt chỗ trên
+OrderItem "0..*" -- "1" City : khởi hành tại
+Order "1" -- "0..*" Passenger : có
+Passenger "0..*" -- "1" Departure : đi theo lịch
+Order "1" -- "0..*" Payment : thanh toán
+Order "1" -- "0..*" CancelRequest : yêu cầu hủy
+Order "1" -- "0..*" Refund : được hoàn
+CancelRequest "0..1" -- "0..1" Refund : sinh ra
+
+AccountAdmin "0..*" -- "1" Role : thuộc nhóm
+AccountAdmin "1" -- "0..1" ForgotPassword : OTP
+AccountAdmin "1" -- "0..*" Tour : tạo / sửa
+AccountAdmin "1" -- "0..*" Payment : ghi nhận
+AccountAdmin "1" -- "0..*" CancelRequest : duyệt
+AccountAdmin "1" -- "0..*" Refund : hoàn tiền
+@enduml

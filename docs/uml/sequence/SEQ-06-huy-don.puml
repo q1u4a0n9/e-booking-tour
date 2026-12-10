@@ -1,0 +1,46 @@
+@startuml SEQ-06-huy-don
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam ParticipantBackgroundColor #F7F7F7
+skinparam ParticipantBorderColor #444444
+hide footbox
+autonumber
+title SEQ-06. Hủy đơn hoặc gửi yêu cầu hủy (UC07)
+
+actor "Khách hàng" as KH
+boundary ":OrderLookupPage" as UI
+control ":OrderController" as OC
+control ":CancelService" as CS
+control ":DepartureService" as DS
+entity ":Order" as ORD
+entity ":CancelRequest" as CR
+control ":EmailService" as EM
+
+note over KH, UI
+  Khách đã tra cứu đơn bằng mã đơn và SĐT (UC06);
+  trang hiển thị phí hủy và số tiền dự kiến hoàn
+end note
+KH -> UI : requestCancel(reason)
+UI -> OC : requestCancel(code)
+OC -> CS : requestCancel(code, phone, reason)
+CS -> ORD : findOne({ code, phone })
+ORD --> CS : order
+alt Đơn chưa thanh toán ("unpaid")
+  CS -> ORD : cancel(reason)
+  loop Mỗi dòng đơn item
+    CS -> DS : release(item)
+  end
+  CS -> EM : send(email, "Đã hủy đơn", html)
+  CS --> OC : Đơn đã hủy
+  OC --> UI : Thông báo đã hủy
+else Đã cọc / đã thanh toán
+  CS -> CS : calcFee(order, now)
+  CS -> CR : create({ orderId, reason, feeAmount,\nrefundAmount, status: "pending" })
+  CR --> CS : cancelRequest
+  CS -> EM : send(email, "Đã nhận yêu cầu hủy", html)
+  CS --> OC : cancelRequest
+  OC --> UI : Đã gửi yêu cầu, chờ duyệt (SEQ-07)
+end
+UI --> KH : Hiển thị kết quả
+@enduml

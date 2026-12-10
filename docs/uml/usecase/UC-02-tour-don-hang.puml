@@ -1,0 +1,58 @@
+@startuml UC-02-tour-don-hang
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam usecase {
+  BackgroundColor #F7F7F7
+  BorderColor #444444
+}
+left to right direction
+title Sơ đồ Use Case phân rã – Quản lý tour và đơn hàng
+
+actor "Nhân viên\nđiều hành" as DH
+actor "Nhân viên\nbán hàng" as BH
+actor "Kế toán" as KT
+actor "Giám đốc" as GD
+actor "Bộ hẹn giờ" as TIME
+actor "Hệ thống email" as EM
+
+rectangle "Quản lý tour và đơn hàng" {
+  usecase "UC14 Quản lý danh mục tour" as UC14
+  usecase "UC15 Quản lý tour" as UC15
+  usecase "UC15.1 Quản lý lịch\nkhởi hành của tour" as UC151
+  usecase "UC16 Xem và lọc đơn hàng" as UC16
+  usecase "UC17 Xác nhận đơn và\ncập nhật hành khách" as UC17
+  usecase "UC18 Tạo đơn hộ khách" as UC18
+  usecase "UC19 Duyệt hủy đơn" as UC19
+  usecase "UC29 Đổi lịch hoặc\nbớt khách của đơn" as UC29
+  usecase "UC20 Xuất danh sách đoàn\ntheo lịch khởi hành" as UC20
+  usecase "UC21 Xác nhận thanh toán\nchuyển khoản, tiền mặt" as UC21
+  usecase "UC22 Hoàn tiền" as UC22
+  usecase "UC23 Thống kê doanh thu" as UC23
+  usecase "UC09 Hủy đơn quá hạn giữ chỗ" as UC09
+  usecase "UC28 Tự hoàn thành đơn\nđã qua ngày về" as UC28
+  usecase "UC10 Gửi email thông báo" as UC10
+}
+
+DH --> UC14
+DH --> UC15
+DH --> UC151
+DH --> UC20
+BH --> UC16
+BH --> UC18
+BH --> UC20
+UC16 <.. UC17 : <<extend>>
+UC16 <.. UC19 : <<extend>>
+UC16 <.. UC29 : <<extend>>
+KT --> UC21
+KT --> UC22
+KT --> UC23
+GD --> UC16
+GD --> UC23
+TIME --> UC09
+TIME --> UC28
+UC09 ..> UC10 : <<include>>
+UC19 ..> UC10 : <<include>>
+UC29 ..> UC10 : <<include>>
+UC10 -- EM
+@enduml

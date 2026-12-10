@@ -13,6 +13,18 @@ Website đặt tour du lịch: khách đặt không cần tài khoản, giữ ch
 
 Công nghệ: Node.js 22, Express, MongoDB (Mongoose), Docker, GitHub Actions.
 
+## Tài liệu
+
+| File | Nội dung |
+|---|---|
+| [docs/phan-tich-he-thong.md](docs/phan-tich-he-thong.md) | Bản Phân tích: quy tắc nghiệp vụ R01–R20, use case, activity, sequence (bản chụp 10/12/2026, bản gốc trên Claude Docs) |
+| [docs/thiet-ke-he-thong.md](docs/thiet-ke-he-thong.md) | Bản Thiết kế: sơ đồ lớp, CSDL, kiến trúc, API, mã quyền (bản chụp 10/12/2026) |
+| [docs/uml/](docs/uml/) | Ảnh và nguồn PlantUML của các sơ đồ |
+| [docs/danh-gia-code-mau.md](docs/danh-gia-code-mau.md) | Đọc hiểu, đánh giá code mẫu và bảng giữ / sửa / bỏ |
+| [docs/ci-cd.md](docs/ci-cd.md) | Quy trình CI/CD, Docker, deploy Render |
+| [docs/de-xuat-sua-thiet-ke.md](docs/de-xuat-sua-thiet-ke.md) | Chỗ thiết kế cần sửa phát hiện khi viết code |
+| [CLAUDE.md](CLAUDE.md) | Hướng dẫn ngắn cho mỗi phiên làm việc: lệnh, quy trình, quy ước, trạng thái |
+
 ## Chạy bằng Docker (khuyên dùng)
 
 Cần Docker Desktop đang chạy.

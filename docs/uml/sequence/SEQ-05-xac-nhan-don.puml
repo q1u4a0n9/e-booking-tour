@@ -1,0 +1,52 @@
+@startuml SEQ-05-xac-nhan-don
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam ParticipantBackgroundColor #F7F7F7
+skinparam ParticipantBorderColor #444444
+hide footbox
+autonumber
+title SEQ-05. Xác nhận đơn và cập nhật hành khách (UC17)
+
+actor "Nhân viên\nbán hàng" as NV
+boundary ":OrderAdminPage" as UI
+control ":OrderAdminController" as OAC
+control ":OrderService" as OS
+entity ":Order" as ORD
+entity ":Passenger" as PAS
+control ":EmailService" as EM
+
+NV -> UI : filter("pending_confirm")
+NV -> UI : openDetail(id)
+UI -> OAC : detail()
+OAC -> OS : getDetail(id)
+OS -> ORD : findById(id)
+ORD --> OS : order
+OS -> PAS : find({ orderId: id })
+PAS --> OS : passengers[]
+OS --> OAC : order, passengers
+OAC --> UI : Trang chi tiết đơn
+note over NV : Gọi điện / gửi email cho khách\n(ngoài hệ thống)
+NV -> UI : enterPassengers(list)
+NV -> UI : confirm()
+UI -> OAC : confirm()
+OAC -> OS : savePassengers(id, list)
+OS -> OS : validatePassengers(order, list)
+note right of OS : Số lượng từng loại, độ tuổi theo loại vé\n(Passenger.ageGroup), hộ chiếu tour nước ngoài
+alt Không hợp lệ
+  OS --> OAC : errors[]
+  OAC --> UI : Lỗi từng hành khách
+  UI --> NV : Hiển thị lỗi, sửa lại
+else Hợp lệ
+  OS -> PAS : create(list)
+  note right of PAS : Thay danh sách cũ của đơn
+  OS --> OAC : OK
+  OAC -> OS : confirm(id, staff)
+  OS -> ORD : confirm(staffId)
+  note right of ORD : status = "confirmed",\nghi lịch sử trạng thái
+  OS -> EM : send(email, "Xác nhận đơn", html)
+  OS --> OAC : OK
+  OAC --> UI : Xác nhận thành công
+  UI --> NV : Thông báo thành công
+end
+@enduml

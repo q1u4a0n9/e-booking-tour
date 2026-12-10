@@ -1,0 +1,99 @@
+@startuml CLS-06-enum
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam class {
+  BorderColor #444444
+}
+hide circle
+title CLS-06. Các kiểu liệt kê (Enum)
+
+enum OrderStatus #CFE8F7 {
+  pending_payment
+  pending_confirm
+  confirmed
+  completed
+  expired
+  cancelled
+}
+enum PaymentStatus #CFE8F7 {
+  unpaid
+  deposit
+  paid
+  refunded
+}
+enum PaymentMethod #CFE8F7 {
+  vnpay
+  zalopay
+  bank
+  cash
+}
+enum PaymentType #CFE8F7 {
+  full
+  deposit
+}
+enum PaymentKind #CFE8F7 {
+  deposit
+  full
+  remaining
+}
+enum DepartureStatus #CFE8F7 {
+  open
+  full
+  closed
+  cancelled
+}
+enum PassengerType #CFE8F7 {
+  adult
+  child
+  baby
+}
+enum CancelSource #CFE8F7 {
+  customer
+  company
+}
+enum CancelRequestStatus #CFE8F7 {
+  pending
+  approved
+  rejected
+}
+enum RefundStatus #CFE8F7 {
+  pending
+  done
+}
+enum TransactionStatus #CFE8F7 {
+  success
+  failed
+}
+enum RecordStatus #CFE8F7 {
+  active
+  inactive
+}
+enum AccountStatus #CFE8F7 {
+  active
+  inactive
+}
+enum Gender #CFE8F7 {
+  male
+  female
+}
+enum HistoryKind #CFE8F7 {
+  status
+  note
+  email
+  remind
+  zalo
+}
+enum RemindChannel #CFE8F7 {
+  call
+  zalo
+  email
+  sms
+}
+enum RemindResult #CFE8F7 {
+  promise
+  noanswer
+  cancel
+  other
+}
+@enduml

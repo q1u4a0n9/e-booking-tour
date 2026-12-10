@@ -1,0 +1,44 @@
+@startuml ACT-04-xac-nhan-don
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F7F7F7
+skinparam ActivityBorderColor #444444
+title ACT-04. Xác nhận đơn và cập nhật hành khách (UC17)
+
+|Nhân viên bán hàng|
+start
+:Lọc danh sách đơn "Chờ xác nhận";
+:Chọn một đơn;
+|Hệ thống|
+:Hiển thị chi tiết đơn và thông tin liên hệ;
+|Nhân viên bán hàng|
+:Gọi điện / gửi email cho khách;
+if (Liên lạc được khách?) then (không)
+  :Ghi chú "chưa liên lạc được";
+  |Hệ thống|
+  :Lưu ghi chú, đơn vẫn "Chờ xác nhận";
+  stop
+else (có)
+endif
+|Nhân viên bán hàng|
+if (Khách vẫn đi tour?) then (không)
+  :Chuyển sang duyệt hủy đơn (ACT-05);
+  stop
+else (có)
+endif
+repeat
+  :Nhập hoặc kiểm tra lại thông tin
+  từng hành khách (khách có thể đã nhập
+  khi đặt): họ tên, giới tính, ngày sinh,
+  CCCD, hộ chiếu nếu tour nước ngoài;
+  :Bấm "Xác nhận đơn";
+  |Hệ thống|
+  :Kiểm tra số hành khách từng loại,
+  độ tuổi theo loại vé, hộ chiếu;
+repeat while (Hợp lệ?) is (không, báo lỗi)
+->có;
+:Chuyển đơn sang "Đã xác nhận";
+:Lưu danh sách hành khách và lịch sử;
+:Gửi email xác nhận chính thức cho khách;
+stop
+@enduml

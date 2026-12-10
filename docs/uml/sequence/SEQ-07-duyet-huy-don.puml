@@ -1,0 +1,41 @@
+@startuml SEQ-07-duyet-huy-don
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam ParticipantBackgroundColor #F7F7F7
+skinparam ParticipantBorderColor #444444
+hide footbox
+autonumber
+title SEQ-07. Duyệt hủy đơn (UC19)
+
+actor "Nhân viên\nbán hàng" as NV
+boundary ":CancelRequestPage" as UI
+control ":CancelRequestController" as CRC
+control ":CancelService" as CS
+control ":DepartureService" as DS
+control ":RefundService" as RS
+entity ":CancelRequest" as CR
+entity ":Order" as ORD
+control ":EmailService" as EM
+
+NV -> UI : approve(id)
+UI -> CRC : approve()
+CRC -> CS : approve(id, staff)
+CS -> CR : findById(id)
+CR --> CS : cancelRequest
+CS -> CR : approve(staffId)
+CS -> ORD : findById(cancelRequest.orderId)
+ORD --> CS : order
+CS -> ORD : cancel(reason)
+loop Mỗi dòng đơn item
+  CS -> DS : release(item)
+end
+opt refundAmount > 0
+  CS -> RS : create(order, refundAmount)
+  RS --> CS : refund ("pending")
+end
+CS -> EM : send(email, "Kết quả duyệt hủy đơn", html)
+CS --> CRC : OK
+CRC --> UI : Duyệt thành công
+UI --> NV : Thông báo thành công
+@enduml

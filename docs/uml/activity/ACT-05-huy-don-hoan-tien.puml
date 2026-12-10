@@ -1,0 +1,61 @@
+@startuml ACT-05-huy-don-hoan-tien
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F7F7F7
+skinparam ActivityBorderColor #444444
+title ACT-05. Hủy đơn và hoàn tiền (UC07, UC19, UC22)
+
+|Khách hàng|
+start
+:Tra cứu đơn bằng mã đơn + SĐT;
+:Bấm "Hủy đơn", nhập lý do;
+|Hệ thống|
+if (Đơn còn được hủy?) then (không)
+  |Khách hàng|
+  :Thấy lý do không hủy được;
+  stop
+else (có)
+endif
+|Hệ thống|
+if (Đơn đã có thanh toán?) then (chưa)
+  :Hủy đơn, trả lại chỗ;
+  :Gửi email xác nhận hủy;
+  stop
+else (rồi)
+endif
+:Tính phí hủy theo số ngày còn lại
+và số tiền dự kiến hoàn;
+|Khách hàng|
+if (Đồng ý mức phí?) then (không)
+  stop
+else (có)
+endif
+:Gửi yêu cầu hủy;
+|Hệ thống|
+:Lưu yêu cầu "Chờ duyệt";
+|Nhân viên bán hàng|
+:Xem yêu cầu, số đã trả, phí hủy;
+if (Duyệt?) then (từ chối)
+  :Nhập lý do từ chối;
+  |Hệ thống|
+  :Giữ nguyên đơn, email báo khách;
+  stop
+else (duyệt)
+endif
+|Hệ thống|
+:Chuyển đơn sang "Đã hủy";
+:Cộng trả số chỗ cho từng lịch khởi hành;
+if (Số tiền hoàn > 0?) then (có)
+  :Tạo yêu cầu hoàn tiền "Chờ hoàn";
+  |Kế toán|
+  :Chuyển tiền hoàn cho khách
+  (ngoài hệ thống);
+  :Nhập ngày hoàn, mã giao dịch;
+  |Hệ thống|
+  :Cập nhật "Đã hoàn tiền",
+  trừ khỏi doanh thu;
+else (không)
+endif
+:Gửi email kết quả cho khách;
+stop
+@enduml
