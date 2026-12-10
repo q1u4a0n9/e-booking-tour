@@ -52,7 +52,8 @@ Thư mục: `config/`, `routes/`, `middlewares/`, `controllers/`, `services/`, `
 
 - GET trả trang Pug; POST/PUT/PATCH trả JSON `{ code: "success" | "error", message }` (bản Thiết kế mục 4).
 - Handler async bọc bằng `asyncHandler` (`helpers/async-handler.helper.js`); lỗi đi về `errorHandler` cuối `app.js` (`middlewares/error.middleware.js`). Lỗi nghiệp vụ: `throw new AppError("Lịch đã hết chỗ", 409)` (`helpers/app-error.helper.js`), chỉ câu của AppError được hiện cho người dùng, lỗi khác báo chung 500. Không try/catch chỉ để log.
-- Dữ liệu vào: kiểm tra bằng Joi (middleware trong `validates/`), chỉ lấy trường cho phép bằng `pick` (`helpers/object.helper.js`), không `new Model(req.body)`. Ép kiểu chuỗi cho `req.query`/`req.body` trước khi đưa vào filter Mongo (chống NoSQL injection, Y4).
+- Route `/admin` mới: ngay sau đường dẫn khai báo `requirePermission(...mã)` (có một mã là qua) hoặc `allowAnyStaff` (`middlewares/permission.middleware.js`), đặt trước multer và Joi; `tests/api/rbac.api.test.js` duyệt mọi route và đỏ nếu thiếu. Mã quyền chỉ lấy trong `config/permission.js`; kiểm quyền trong code dùng `req.account.can(mã)`. Xem `docs/phan-quyen-rbac.md`.
+- Dữ liệu vào: kiểm tra bằng Joi (`validate(schema)` trong `middlewares/validate.middleware.js`, schema trong `validates/`), chỉ lấy trường cho phép bằng `pick` (`helpers/object.helper.js`), không `new Model(req.body)`. Ép kiểu chuỗi cho `req.query`/`req.body` trước khi đưa vào filter Mongo (chống NoSQL injection, Y4).
 - Tiền là số nguyên VND. Công thức tiền và chỗ nằm ở `helpers/booking.helper.js` (hàm thuần, đã có test): model và service gọi lại, không viết lại.
 - Model kế thừa AuditableEntity: `schema.plugin(auditPlugin)`; chỉ kế thừa BaseEntity: `{ timestamps: true }` (bản Thiết kế mục 2.6).
 - Test Jest mẫu AAA, tên `tenHam_DieuKien_KetQua`, mock model/module ngoài; mỗi service mới có unit test; test API bằng Supertest gọi `app.js`.

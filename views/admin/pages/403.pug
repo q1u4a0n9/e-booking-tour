@@ -1,0 +1,14 @@
+//- A20 Không có quyền (chuyển từ FE-preview/admin/403.html + system.js).
+//- requirePermission render trang này với mã 403 khi nhân viên mở trang ngoài nhóm quyền.
+//- Biến: homeHref (mục menu đầu tiên nhóm được xem).
+extends ../layouts/default.pug
+
+block main
+  .card.page-403
+    img(src="/assets/images/error-404.svg" alt="")
+    h1.box-title(style="margin-bottom:10px") Bạn không có quyền
+    p.muted
+      | Nhóm quyền #[b= role ? role.name : ""] không được mở trang này.
+      | Mọi thao tác phía server cũng kiểm tra quyền như vậy.
+    .form-actions(style="justify-content:center")
+      a.btn.btn-primary(href=homeHref || "/admin") Về trang của tôi
