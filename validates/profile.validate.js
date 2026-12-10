@@ -6,7 +6,9 @@ const { newPasswordRule, confirmRule } = require("./auth.validate");
 
 module.exports.edit = Joi.object({
   fullName: rules.fullName.required(),
-  phone: rules.phone.default("")
+  phone: rules.phone.default(""),
+  // Đường dẫn ảnh đại diện đang giữ ("" là bấm xóa ảnh); file ảnh mới đi riêng ở ô "avatar".
+  avatar: Joi.string().trim().allow("").max(500)
 });
 
 module.exports.changePassword = Joi.object({
