@@ -5,6 +5,7 @@
 // tests/api/rbac.api.test.js duyệt toàn bộ route và báo đỏ nếu có route quên khai báo.
 const router = require("express").Router();
 const accountRoutes = require("./account.route");
+const settingRoutes = require("./setting.route");
 const authController = require("../../controllers/admin/auth.controller");
 const comingSoonController = require("../../controllers/admin/coming-soon.controller");
 const { verifyToken } = require("../../middlewares/auth.middleware");
@@ -17,16 +18,20 @@ router.use(verifyToken);
 
 router.get("/", allowAnyStaff, authController.home);
 
+// Chức năng đã làm.
+router.use("/setting", settingRoutes);
+
 // Trang tạm cho mục menu chưa làm, ghi giai đoạn sẽ làm (CLAUDE.md, kế hoạch giai đoạn).
+// Làm xong mục nào thì xóa mục đó khỏi STAGE.
 const STAGE = {
   dashboard: "GĐ7", category: "GĐ3", tour: "GĐ3", departure: "GĐ3", order: "GĐ7",
   receivable: "GĐ7", payment: "GĐ7", cancel: "GĐ7", refund: "GĐ7", contact: "GĐ7",
-  setting: "GĐ2", profile: "GĐ2"
+  profile: "GĐ2"
 };
 const registered = new Set();
 [...MAIN_MENU, ...SUB_MENU].forEach((item) => {
   const path = item.href.replace("/admin", "").split("?")[0];
-  if (registered.has(path)) {
+  if (!STAGE[item.key] || registered.has(path)) {
     return; // "Thu phần còn lại" dùng chung /order/list với "Đơn hàng"
   }
   registered.add(path);
