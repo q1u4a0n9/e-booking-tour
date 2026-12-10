@@ -123,3 +123,8 @@ window.AdminUI = (function () {
 
   return { toast, flash, fieldError, sendJson };
 })();
+
+// Bộ lọc trên thanh công cụ: chọn xong là lọc luôn (gửi form GET), không cần bấm nút.
+document.querySelectorAll("form.toolbar [data-auto-submit]").forEach((select) => {
+  select.addEventListener("change", () => select.form.submit());
+});

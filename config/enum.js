@@ -1,0 +1,6 @@
+// Giá trị enum dùng chung (sơ đồ CLS-06). Để ở config (không để trong model) để Joi,
+// service và test dùng được mà không phải nạp model Mongoose.
+module.exports = {
+  // AccountStatus: tài khoản nhân viên đang hoạt động hoặc đã khóa.
+  ACCOUNT_STATUS: ["active", "inactive"]
+};

@@ -1,0 +1,78 @@
+//- A15 Danh sách tài khoản nhân viên (UC24), chuyển từ FE-preview/admin/account-list.html + system.js.
+//- Biến: accounts (đã populate role), roles (cho bộ lọc), filter { keyword, role, status }, myId.
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+//- Chữ cái đầu của tên (khi chưa có ảnh đại diện), như FE-preview.
+mixin avatar(account)
+  if account.avatar
+    img(src=account.avatar alt="" style="width:38px;height:38px;border-radius:50%;object-fit:cover;display:block")
+  else
+    - const parts = account.fullName.trim().split(/\s+/)
+    span(style="display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#EEF3FF;color:#2F67E6;font-weight:800")= (parts[parts.length - 1] || "?").charAt(0).toUpperCase()
+
+block main
+  +page-head("Tài khoản nhân viên", [
+    { href: "/admin/setting/list", text: "← Cài đặt chung", cls: "btn-light" },
+    { href: "/admin/setting/account-admin/create", text: "Thêm tài khoản", icon: "fa-solid fa-plus" }
+  ])
+  p.page-sub Nhân viên không tự đăng ký; chỉ quản trị tạo tài khoản và gán nhóm quyền (R03).
+  +toolbar("Tìm tên, email, số điện thoại", filter.keyword)
+    .inner-item
+      select(name="role" aria-label="Nhóm quyền" data-auto-submit)
+        option(value="") Nhóm quyền
+        each role in roles
+          option(value=String(role._id) selected=(String(role._id) === filter.role))= role.name
+    .inner-item
+      select(name="status" aria-label="Trạng thái" data-auto-submit)
+        option(value="") Trạng thái
+        option(value="active" selected=(filter.status === "active")) Hoạt động
+        option(value="inactive" selected=(filter.status === "inactive")) Đã khóa
+    a.inner-item.inner-reset(href="/admin/setting/account-admin/list")
+      i.fa-solid.fa-rotate-left
+      |  Xóa bộ lọc
+  .section-6
+    .table-2
+      table
+        thead
+          tr
+            th
+            th Họ tên
+            th Email
+            th Số điện thoại
+            th Nhóm quyền
+            th Trạng thái
+            th Hành động
+        tbody#account-rows
+          if accounts.length
+            each account in accounts
+              - const isSelf = String(account._id) === myId
+              - const active = account.status === "active"
+              tr
+                td
+                  +avatar(account)
+                td
+                  b= account.fullName
+                  if isSelf
+                    |  #[span.badge.badge-blue Bạn]
+                td= account.email
+                td= account.phone
+                td= account.role ? account.role.name : "–"
+                td
+                  span(class=`badge ${active ? "badge-green" : "badge-red"}`)= active ? "Hoạt động" : "Đã khóa"
+                td
+                  .row-actions
+                    a.btn.btn-light.btn-sm(href=`/admin/setting/account-admin/edit/${account._id}`) Sửa
+                    //- Không có nút Khóa ở tài khoản của chính mình (UC24 luồng 4a).
+                    if !isSelf
+                      button(type="button" class=`btn btn-sm ${active ? "btn-danger" : "btn-outline"}`
+                        data-lock=String(account._id) data-name=account.fullName data-status=(active ? "inactive" : "active"))= active ? "Khóa" : "Mở khóa"
+          else
+            tr
+              td(colspan="7")
+                .empty
+                  i.fa-regular.fa-user
+                  | Không có tài khoản nào khớp tìm kiếm, bộ lọc.
+
+block scripts
+  script(src="/assets/js/admin/account-list.js")
