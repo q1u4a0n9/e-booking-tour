@@ -1,6 +1,8 @@
 // CatalogService (CLS-05): nghiệp vụ danh mục (UC14) và tour (UC15) của trang quản trị.
 // Controller chỉ nhận request, gọi các hàm ở đây, trả JSON hoặc trang.
 const Category = require("../models/category.model");
+const Tour = require("../models/tour.model");
+const City = require("../models/city.model");
 // Model tài khoản: populate("updatedBy") và ô lọc "Người tạo".
 const AccountAdmin = require("../models/account-admin.model");
 const AppError = require("../helpers/app-error.helper");
@@ -54,20 +56,30 @@ const buildListFilter = ({ keyword, status, createdBy, dateFrom, dateTo } = {}, 
 // có lọc, tìm kiếm và phân trang. Số danh mục ít nên lấy hết các bản ghi khớp bộ lọc,
 // xếp theo cây rồi cắt trang trong bộ nhớ (giữ được thứ tự cha – con).
 module.exports.listCategories = async (query = {}) => {
-  const categories = await Category.find(buildListFilter(query)).populate("updatedBy", "fullName");
-  const rows = flattenTree(categories);
+  const [categories, counts] = await Promise.all([
+    Category.find(buildListFilter(query)).populate("updatedBy", "fullName"),
+    // Số tour (chưa vào thùng rác) của từng danh mục: cột "Số tour", báo trước khi xóa (UC14 luồng 6a).
+    Tour.aggregate([
+      { $match: { deleted: false } },
+      { $group: { _id: "$categoryId", count: { $sum: 1 } } }
+    ])
+  ]);
+  const tourCount = new Map(counts.map((c) => [String(c._id), c.count]));
+  const rows = flattenTree(categories).map((row) => ({ ...row, tourCount: tourCount.get(String(row.category._id)) || 0 }));
   const pagination = paginate(rows.length, query.page, CATEGORY_PAGE_SIZE);
   return { rows: rows.slice(pagination.skip, pagination.skip + pagination.limit), pagination };
 };
 
-// Nhân viên đã tạo danh mục, cho ô lọc "Người tạo".
-module.exports.categoryCreators = async () => {
-  const ids = await Category.distinct("createdBy", { deleted: false });
+// Nhân viên đã tạo bản ghi (danh mục hoặc tour), cho ô lọc "Người tạo".
+const creatorsOf = async (Model) => {
+  const ids = await Model.distinct("createdBy", { deleted: false });
   if (ids.length === 0) {
     return [];
   }
   return AccountAdmin.find({ _id: { $in: ids } }).select("fullName").sort({ fullName: 1 });
 };
+
+module.exports.categoryCreators = () => creatorsOf(Category);
 
 // Đổi trạng thái hoặc xóa mềm nhiều danh mục một lần (PATCH /category/change-multi).
 // action: "active" | "inactive" | "delete"; ids đã qua Joi (mảng ObjectId).
@@ -190,4 +202,117 @@ module.exports.softDeleteCategory = async (id, actor) => {
     throw new AppError(`Danh mục đang có ${children} danh mục con, hãy chuyển hoặc xóa danh mục con trước!`, 409);
   }
   return category.softDelete(actor._id);
+};
+
+// ---------- Tour (UC15) ----------
+
+const TOUR_PAGE_SIZE = 10;
+const TOUR_CODE_TAKEN = "Mã tour đã tồn tại!";
+
+module.exports.tourCreators = () => creatorsOf(Tour);
+
+// Thành phố cho ô chọn điểm khởi hành (dữ liệu nạp bằng yarn seed).
+module.exports.cityOptions = () => City.find().sort({ name: 1 });
+
+// Danh sách tour (chưa vào thùng rác): lọc theo danh mục (gồm cả danh mục con), trạng thái,
+// người tạo, ngày tạo; tìm theo tên hoặc mã; phân trang bằng skip/limit của Mongo.
+module.exports.listTours = async (query = {}) => {
+  const filter = buildListFilter(query, ["name", "code"]);
+  if (isObjectId(query.categoryId)) {
+    const categories = await Category.find({ deleted: false }).select("parentId");
+    filter.categoryId = { $in: [...descendantIds(categories, query.categoryId)] };
+  }
+  const total = await Tour.countDocuments(filter);
+  const pagination = paginate(total, query.page, TOUR_PAGE_SIZE);
+  const tours = await Tour.find(filter)
+    .populate("categoryId", "name")
+    .populate("updatedBy", "fullName")
+    .sort({ position: 1, createdAt: -1 })
+    .skip(pagination.skip)
+    .limit(pagination.limit);
+  return { tours, pagination };
+};
+
+// Tour theo id (chưa vào thùng rác), không có thì báo 404.
+module.exports.getTour = async (id) => {
+  const tour = await Tour.findOne({ _id: id, deleted: false });
+  if (!tour) {
+    throw new AppError("Không tìm thấy tour!", 404);
+  }
+  return tour;
+};
+
+// Tạo (không có id) hoặc sửa (có id) tour (CLS-05: saveTour(data)).
+// data đã qua Joi (validates/tour.validate.js); files: { avatar: [file], images: [file...] } của multer.
+// Kiểm tra mã, danh mục, điểm khởi hành xong mới tải ảnh lên Cloudinary.
+module.exports.saveTour = async (data, actor, id = null, files = {}) => {
+  const tour = id ? await module.exports.getTour(id) : null;
+  const code = tour ? tour.code : data.code; // sửa thì giữ mã cũ (mã lịch khởi hành sinh theo mã tour)
+
+  if (!tour && await Tour.findOne({ code: code })) {
+    throw new AppError(TOUR_CODE_TAKEN, 409);
+  }
+  if (!(await Category.findOne({ _id: data.categoryId, deleted: false }))) {
+    throw new AppError("Danh mục không tồn tại!", 400);
+  }
+  if (await City.countDocuments({ _id: { $in: data.locations } }) !== data.locations.length) {
+    throw new AppError("Điểm khởi hành không tồn tại!", 400);
+  }
+
+  const images = await uploadService.resolveImages(files.images || [], data.images, tour ? tour.images : [], "tours");
+  const avatar = await uploadService.resolveImage((files.avatar || [])[0], data.avatar, tour ? tour.avatar : "", "tours");
+  const fields = {
+    name: data.name,
+    // Đường dẫn = tên không dấu + mã tour: luôn khác nhau vì mã tour không trùng.
+    slug: `${slugify(data.name) || "tour"}-${code.toLowerCase()}`,
+    categoryId: data.categoryId,
+    position: data.position,
+    status: data.status,
+    locations: data.locations,
+    destination: data.destination,
+    time: data.time,
+    vehicle: data.vehicle,
+    domestic: data.domestic,
+    // Không chọn ảnh đại diện thì lấy ảnh đầu của album (như FE-preview).
+    avatar: avatar || images[0] || "",
+    images: images,
+    information: cleanHtml(data.information),
+    schedules: data.schedules.map((day, index) => ({
+      day: index + 1,
+      title: day.title,
+      description: cleanHtml(day.description)
+    }))
+  };
+
+  try {
+    if (!tour) {
+      return await Tour.create({ ...fields, code: code, createdBy: actor._id, updatedBy: actor._id });
+    }
+    Object.assign(tour, fields, { updatedBy: actor._id });
+    return await tour.save();
+  } catch (error) {
+    if (error.code === DUPLICATE_KEY) {
+      throw new AppError(TOUR_CODE_TAKEN, 409);
+    }
+    throw error;
+  }
+};
+
+// Xóa mềm tour: chuyển vào thùng rác, lưu người xóa và thời điểm (UC15 bước 5–6, CLS-05: softDelete(id)).
+module.exports.softDelete = async (id, actor) => {
+  const tour = await module.exports.getTour(id);
+  return tour.softDelete(actor._id);
+};
+
+// Đổi trạng thái hoặc chuyển vào thùng rác nhiều tour (PATCH /tour/change-multi).
+module.exports.changeMultiTour = async (action, ids, actor) => {
+  const filter = { _id: { $in: ids }, deleted: false };
+  const update = action === "delete"
+    ? { deleted: true, deletedBy: actor._id, deletedAt: new Date() }
+    : { status: action, updatedBy: actor._id };
+  const result = await Tour.updateMany(filter, update);
+  if (result.matchedCount === 0) {
+    throw new AppError("Không tìm thấy tour nào trong các mục đã chọn!", 404);
+  }
+  return result.matchedCount;
 };

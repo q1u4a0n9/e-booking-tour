@@ -1,0 +1,87 @@
+//- A6 Thêm / sửa tour (UC15), chuyển từ FE-preview/admin/tour-form.html + catalog.js.
+//- Tour không còn giá, số chỗ, ngày đi: các trường đó nhập ở từng lịch khởi hành (UC15.1).
+//- Biến: tourData, categoryOptions [{ category, depth }], cities, formAction, formMethod (POST/PATCH), canDepartures.
+extends ../layouts/default.pug
+include ../mixins/list.pug
+include ../mixins/form-kit.pug
+
+block head
+  +form-kit-styles()
+
+block main
+  - const isCreate = formMethod === "POST"
+  - const categoryId = tourData.categoryId ? String(tourData.categoryId._id || tourData.categoryId) : ""
+  - const locations = (tourData.locations || []).map((id) => String(id._id || id))
+  +page-head(pageTitle, [{ href: "/admin/tour/list", text: "← Danh sách", cls: "btn-light" }])
+  .notice.notice-info(style="margin-bottom:20px") Ngày đi, giá theo người lớn / trẻ em / em bé và số chỗ không nhập ở đây mà ở từng #[b lịch khởi hành] của tour (UC15.1).
+  form.card#tour-form(novalidate data-action=formAction data-method=formMethod)
+    .form-grid
+      .form-group.is-full
+        label.form-label(for="t-name") Tên tour #[span.req *]
+        input.form-control#t-name(name="name" value=tourData.name maxlength="200")
+      .form-group
+        label.form-label(for="t-code") Mã tour #[span.req *]
+        input.form-control.mono#t-code(name="code" value=tourData.code maxlength="10" readonly=!isCreate placeholder=(isCreate ? "Ví dụ: HG001" : null))
+        span.form-hint Mã lịch khởi hành = mã tour + ngày đi#{isCreate ? "" : "; không đổi được sau khi tạo"}.
+      .form-group
+        label.form-label(for="t-cat") Danh mục #[span.req *]
+        select.form-control#t-cat(name="categoryId")
+          option(value="") -- Chọn danh mục --
+          each row in categoryOptions
+            option(value=String(row.category._id) selected=(String(row.category._id) === categoryId))= `${"— ".repeat(row.depth)}${row.category.name}`
+      .form-group
+        label.form-label(for="t-status") Trạng thái
+        select.form-control#t-status(name="status")
+          option(value="active" selected=(tourData.status === "active")) Hoạt động
+          option(value="inactive" selected=(tourData.status === "inactive")) Dừng hoạt động
+      .form-group
+        label.form-label(for="t-pos") Vị trí hiển thị
+        input.form-control#t-pos(name="position" type="number" min="0" value=tourData.position)
+      .form-group.is-full
+        span.form-label Điểm khởi hành #[span.req *]
+        .check-list#t-locs
+          each city in cities
+            label.check
+              input(type="checkbox" name="locations" value=String(city._id) checked=locations.includes(String(city._id)))
+              |  #{city.name}
+      .form-group
+        label.form-label(for="t-dest") Điểm đến
+        input.form-control#t-dest(name="destination" value=tourData.destination maxlength="200")
+      .form-group
+        label.form-label(for="t-time") Thời gian
+        input.form-control#t-time(name="time" value=tourData.time maxlength="100" placeholder="Ví dụ: 3 ngày 2 đêm")
+      .form-group
+        label.form-label(for="t-veh") Phương tiện chính
+        input.form-control#t-veh(name="vehicle" value=tourData.vehicle maxlength="100" placeholder="Ví dụ: Xe giường nằm, máy bay")
+      .form-group
+        span.form-label Loại tour
+        .check-list
+          label.check
+            input(type="radio" name="domestic" value="1" checked=tourData.domestic !== false)
+            |  Trong nước (nhận đặt đến trước ngày đi 3 ngày)
+          label.check
+            input(type="radio" name="domestic" value="0" checked=tourData.domestic === false)
+            |  Nước ngoài (trước 15 ngày, cần hộ chiếu)
+      .form-group
+        label.form-label(for="t-avatar") Ảnh đại diện
+        .inner-upload-image
+          input#t-avatar(type="file" accept="image/*" data-default=tourData.avatar)
+      .form-group.is-full
+        label.form-label(for="t-images") Danh sách ảnh
+        .inner-upload-image-multi
+          input#t-images(type="file" accept="image/*" multiple data-default=JSON.stringify(tourData.images || []))
+        span.form-hint Tối đa 10 ảnh, mỗi ảnh 5 MB; kéo thả để đổi thứ tự ảnh trong thư viện ảnh ở trang chi tiết tour.
+      .form-group.is-full
+        label.form-label(for="t-info") Thông tin tour
+        textarea.form-control#t-info(name="information" rows="6")= tourData.information
+      .form-group.is-full
+        span.form-label Lịch trình từng ngày #[span.req *]
+        //- Dữ liệu lịch trình đưa cho form-kit.js dựng các ô (kéo thả đổi thứ tự, TinyMCE từng ngày).
+        #t-sched(data-schedules=JSON.stringify((tourData.schedules || []).map((d) => ({ title: d.title, description: d.description }))))
+    .form-actions
+      button.btn.btn-primary(type="submit")= isCreate ? "Tạo tour" : "Lưu thay đổi"
+      a.btn.btn-light(href="/admin/tour/list") Quay lại
+
+block scripts
+  +form-kit-scripts({ editor: true, sortable: true })
+  script(src="/assets/js/admin/tour-form.js")

@@ -5,11 +5,13 @@ jest.mock("../../models/category.model", () => ({
   find: jest.fn(), findOne: jest.fn(), create: jest.fn(), countDocuments: jest.fn(), distinct: jest.fn(), updateMany: jest.fn()
 }));
 jest.mock("../../services/upload.service", () => ({ resolveImage: jest.fn() }));
+jest.mock("../../models/tour.model", () => ({ aggregate: jest.fn() }));
 
 const request = require("supertest");
 const app = require("../../app");
 const AccountAdmin = require("../../models/account-admin.model");
 const Category = require("../../models/category.model");
+const Tour = require("../../models/tour.model");
 const uploadService = require("../../services/upload.service");
 const { TEST_SECRET, makeAccount, mockFindOne, tokenCookie } = require("../helpers/admin-fixtures");
 const { chain, doc } = require("../helpers/model-mocks");
@@ -32,6 +34,7 @@ beforeEach(() => {
   process.env.JWT_SECRET = TEST_SECRET;
   Category.find.mockImplementation(() => chain(TREE));
   Category.distinct.mockResolvedValue([]);
+  Tour.aggregate.mockResolvedValue([{ _id: ID.bac, count: 3 }]);
   Category.create.mockImplementation(async (fields) => ({ _id: "moi", ...fields }));
   uploadService.resolveImage.mockResolvedValue("");
 });
@@ -48,7 +51,7 @@ describe("GET /admin/category/list", () => {
     expect(res.text).toContain("Nguyễn Hoàng Nam");
     expect(res.text).toContain("10/12/2026 10:00"); // giờ Việt Nam
     expect(res.text).toContain('href="/admin/category/create"');
-    expect(res.text).toContain(`data-delete="${ID.bac}"`);
+    expect(res.text).toContain(`data-delete="${ID.bac}" data-name="Miền Bắc" data-tours="3"`);
   });
 
   test("GET_NhomChiCoQuyenXem_KhongCoNutThemSuaXoa", async () => {

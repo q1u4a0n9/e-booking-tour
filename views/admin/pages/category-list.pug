@@ -1,5 +1,5 @@
 //- A4 Danh mục tour (UC14), chuyển từ FE-preview/admin/category-list.html + catalog.js.
-//- Biến: rows [{ category, depth }] theo thứ tự cây (trang hiện tại), pagination, filter
+//- Biến: rows [{ category, depth, tourCount }] theo thứ tự cây (trang hiện tại), pagination, filter
 //-       { keyword, status, createdBy, dateFrom, dateTo }, baseQuery, creators, can { create, edit, delete }.
 extends ../layouts/default.pug
 include ../mixins/list.pug
@@ -52,6 +52,7 @@ block main
             th Tên danh mục
             th Đường dẫn
             th.inner-center Vị trí
+            th.inner-center Số tour
             th Trạng thái
             th Cập nhật
             th Hành động
@@ -73,6 +74,7 @@ block main
                     b= c.name
                 td.mono= c.slug
                 td.inner-center= c.position
+                td.inner-center= row.tourCount
                 td
                   if c.status === "active"
                     span.badge.badge-green Hoạt động
@@ -86,10 +88,10 @@ block main
                     if can.edit
                       a.btn.btn-light.btn-sm(href=`/admin/category/edit/${c._id}`) Sửa
                     if can.delete
-                      button.btn.btn-danger.btn-sm(type="button" data-delete=String(c._id) data-name=c.name) Xóa
+                      button.btn.btn-danger.btn-sm(type="button" data-delete=String(c._id) data-name=c.name data-tours=row.tourCount) Xóa
           else
             tr
-              td(colspan="8")
+              td(colspan="9")
                 .empty
                   i.fa-regular.fa-folder-open
                   | Không có danh mục nào khớp tìm kiếm, bộ lọc.
