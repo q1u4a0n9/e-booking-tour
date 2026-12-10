@@ -8,6 +8,13 @@ const database = require("./config/database");
 
 const port = process.env.PORT || 3000;
 
+// Lưới an toàn cuối cùng: Promise bị từ chối mà không ai bắt (ví dụ trong job chạy nền)
+// thì chỉ ghi log, không để Node mặc định thoát tiến trình. Lỗi trong request
+// đã được asyncHandler + errorHandler xử lý trước đó.
+process.on("unhandledRejection", (reason) => {
+  console.error("Promise bị từ chối mà không được xử lý:", reason);
+});
+
 const start = async () => {
   try {
     await database.connect();

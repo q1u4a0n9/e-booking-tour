@@ -10,7 +10,8 @@ Thầy chấm buổi cuối (14–18/12/2026) theo **quy trình** hơn độ ho�
 docker compose up --build          # app + mongo replica set: http://localhost:3000, /health
 docker compose up -d mongo; yarn dev   # chạy app trên máy (DATABASE xem .env.example)
 yarn lint
-yarn test                          # hoặc yarn test:coverage
+yarn test                          # hoặc yarn test:coverage (tests/unit, tests/api)
+yarn seed                          # nạp dữ liệu ban đầu, chạy lại không trùng; Docker: docker compose exec app node scripts/seed.js
 ```
 
 ## Quy trình làm việc
@@ -48,7 +49,7 @@ Thư mục: `config/`, `routes/`, `middlewares/`, `controllers/`, `services/`, `
 ## Quy ước code
 
 - GET trả trang Pug; POST/PUT/PATCH trả JSON `{ code: "success" | "error", message }` (bản Thiết kế mục 4).
-- Handler async bọc bằng `asyncHandler`; lỗi đi về middleware `errorHandler` cuối `app.js`. Không try/catch chỉ để log.
+- Handler async bọc bằng `asyncHandler` (`helpers/async-handler.helper.js`); lỗi đi về `errorHandler` cuối `app.js` (`middlewares/error.middleware.js`). Lỗi nghiệp vụ: `throw new AppError("Lịch đã hết chỗ", 409)` (`helpers/app-error.helper.js`), chỉ câu của AppError được hiện cho người dùng, lỗi khác báo chung 500. Không try/catch chỉ để log.
 - Dữ liệu vào: kiểm tra bằng Joi (middleware trong `validates/`), chỉ lấy trường cho phép bằng `pick` (`helpers/object.helper.js`), không `new Model(req.body)`. Ép kiểu chuỗi cho `req.query`/`req.body` trước khi đưa vào filter Mongo (chống NoSQL injection, Y4).
 - Tiền là số nguyên VND. Công thức tiền và chỗ nằm ở `helpers/booking.helper.js` (hàm thuần, đã có test): model và service gọi lại, không viết lại.
 - Model kế thừa AuditableEntity: `schema.plugin(auditPlugin)`; chỉ kế thừa BaseEntity: `{ timestamps: true }` (bản Thiết kế mục 2.6).
