@@ -6,6 +6,7 @@
 const router = require("express").Router();
 const accountRoutes = require("./account.route");
 const settingRoutes = require("./setting.route");
+const profileRoutes = require("./profile.route");
 const authController = require("../../controllers/admin/auth.controller");
 const comingSoonController = require("../../controllers/admin/coming-soon.controller");
 const { verifyToken } = require("../../middlewares/auth.middleware");
@@ -20,13 +21,13 @@ router.get("/", allowAnyStaff, authController.home);
 
 // Chức năng đã làm.
 router.use("/setting", settingRoutes);
+router.use("/profile", profileRoutes);
 
 // Trang tạm cho mục menu chưa làm, ghi giai đoạn sẽ làm (CLAUDE.md, kế hoạch giai đoạn).
 // Làm xong mục nào thì xóa mục đó khỏi STAGE.
 const STAGE = {
   dashboard: "GĐ7", category: "GĐ3", tour: "GĐ3", departure: "GĐ3", order: "GĐ7",
-  receivable: "GĐ7", payment: "GĐ7", cancel: "GĐ7", refund: "GĐ7", contact: "GĐ7",
-  profile: "GĐ2"
+  receivable: "GĐ7", payment: "GĐ7", cancel: "GĐ7", refund: "GĐ7", contact: "GĐ7"
 };
 const registered = new Set();
 [...MAIN_MENU, ...SUB_MENU].forEach((item) => {

@@ -1,0 +1,49 @@
+//- A19 Thông tin cá nhân, đổi mật khẩu (UC13), chuyển từ FE-preview/admin/profile.html + system.js.
+//- Biến: profile (fullName, email, phone, status, avatar), roleName.
+//- Email, nhóm quyền, trạng thái chỉ để xem: quản trị đổi ở Tài khoản nhân viên (UC24).
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+block main
+  +page-head(pageTitle)
+  .grid-half
+    form.card#profile-form(novalidate)
+      .card-title Hồ sơ
+      .form-grid
+        .form-group.is-full
+          label.form-label(for="pf-name") Họ tên #[span.req *]
+          input.form-control#pf-name(name="fullName" value=profile.fullName maxlength="50" autocomplete="name")
+        .form-group
+          label.form-label(for="pf-phone") Số điện thoại
+          input.form-control#pf-phone(name="phone" value=profile.phone maxlength="10" inputmode="numeric" autocomplete="tel")
+        .form-group
+          label.form-label(for="pf-email") Email đăng nhập
+          input.form-control#pf-email(value=profile.email readonly)
+        .form-group
+          label.form-label(for="pf-role") Nhóm quyền
+          input.form-control#pf-role(value=roleName readonly)
+        .form-group
+          label.form-label(for="pf-status") Trạng thái
+          input.form-control#pf-status(value=(profile.status === "active" ? "Hoạt động" : "Đã khóa") readonly)
+      p.form-hint Email, nhóm quyền và trạng thái do quản trị đổi ở mục Tài khoản nhân viên.
+      .form-actions
+        button.btn.btn-primary(type="submit") Lưu hồ sơ
+    form.card#password-form(novalidate)
+      .card-title Đổi mật khẩu
+      //- Ô ẩn chứa email giúp trình quản lý mật khẩu của trình duyệt biết đang đổi cho tài khoản nào.
+      input(type="text" name="username" value=profile.email autocomplete="username" hidden)
+      .form-grid
+        .form-group.is-full
+          label.form-label(for="pw-old") Mật khẩu hiện tại #[span.req *]
+          input.form-control#pw-old(type="password" name="currentPassword" autocomplete="current-password")
+        .form-group
+          label.form-label(for="pw-new") Mật khẩu mới #[span.req *]
+          input.form-control#pw-new(type="password" name="newPassword" autocomplete="new-password")
+        .form-group
+          label.form-label(for="pw-new2") Nhập lại #[span.req *]
+          input.form-control#pw-new2(type="password" name="confirmPassword" autocomplete="new-password")
+      .form-actions
+        button.btn.btn-primary(type="submit") Đổi mật khẩu
+
+block scripts
+  script(src="/assets/js/admin/profile.js")

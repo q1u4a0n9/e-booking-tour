@@ -1,4 +1,5 @@
-// AccountService (CLS-05): nghiệp vụ nhóm quyền (UC25) và tài khoản nhân viên (UC24).
+// AccountService (CLS-05): nghiệp vụ nhóm quyền (UC25), tài khoản nhân viên (UC24)
+// và hồ sơ cá nhân, đổi mật khẩu (UC13).
 // Controller chỉ nhận request, gọi các hàm ở đây, trả JSON hoặc trang.
 const Role = require("../models/role.model");
 const AccountAdmin = require("../models/account-admin.model");
@@ -181,4 +182,28 @@ module.exports.saveAccount = async (data, actor, id = null) => {
     }
     throw error;
   }
+};
+
+// ---------- Hồ sơ cá nhân, đổi mật khẩu (UC13) ----------
+
+// Sửa hồ sơ của chính mình (CLS-05: updateProfile(id, data)). Chỉ chép họ tên, số điện thoại:
+// nhóm quyền, trạng thái, email gửi kèm cũng bị bỏ qua (UC13 luồng 3b; Joi đã lọc một lần).
+module.exports.updateProfile = async (id, data) => {
+  const account = await module.exports.getAccount(id);
+  account.fullName = data.fullName;
+  account.phone = data.phone;
+  account.updatedBy = account._id;
+  return account.save();
+};
+
+// Đổi mật khẩu của chính mình: phải đúng mật khẩu hiện tại (UC13 bước 5, luồng 5a),
+// để người khác ngồi vào máy đang đăng nhập sẵn cũng không đổi được mật khẩu.
+module.exports.changePassword = async (id, currentPassword, newPassword) => {
+  const account = await module.exports.getAccount(id);
+  if (!(await account.checkPassword(currentPassword))) {
+    throw new AppError("Mật khẩu hiện tại không đúng", 400);
+  }
+  account.password = await hashPassword(newPassword);
+  account.updatedBy = account._id;
+  return account.save();
 };

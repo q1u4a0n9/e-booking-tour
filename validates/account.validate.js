@@ -65,3 +65,6 @@ module.exports.update = Joi.object({
   role: role,
   status: status
 }).min(1).messages({ "object.min": "Không có thông tin nào để lưu!" });
+
+// Quy tắc họ tên, số điện thoại dùng lại cho hồ sơ cá nhân (validates/profile.validate.js).
+module.exports.rules = { fullName, phone };
