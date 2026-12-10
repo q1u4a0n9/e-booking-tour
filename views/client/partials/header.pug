@@ -1,0 +1,61 @@
+//- Header trang khách: dải liên hệ trên cùng, logo, menu danh mục, Tra cứu đơn, giỏ hàng.
+//- Menu: Trang chủ, các danh mục gốc (kèm danh mục con) rồi Tin tức, Liên hệ.
+- const menuCategories = typeof categoryTree !== "undefined" ? categoryTree : []
+- const active = typeof activeMenu !== "undefined" ? activeMenu : ""
+
+mixin logoMark(site)
+  if site.logo
+    img.inner-logo-img(src=site.logo alt="")
+  else
+    span.inner-logo-icon(aria-hidden="true")
+      i.fa-solid.fa-plane-departure
+
+.top-header
+  .container
+    .inner-wrap
+      .inner-item
+        i.fa-solid.fa-phone
+        | #{site.phone}
+      .inner-item
+        i.fa-solid.fa-envelope
+        | #{site.email}
+      .inner-item
+        i.fa-solid.fa-building
+        | #{site.address}
+
+header.header
+  .container
+    .inner-wrap
+      button.inner-menu-mobile(type="button" aria-label="Mở menu")
+        i.fa-solid.fa-bars
+      .inner-logo
+        a(href="/" style="display:inline-flex;align-items:center;gap:10px")
+          +logoMark(site)
+          span.inner-logo-text= site.websiteName
+      nav.inner-menu
+        ul
+          li
+            a(href="/" class=(active === "home" ? "active" : null)) Trang chủ
+          each category in menuCategories
+            li
+              a(href=`/category/${category.slug}`)= category.name
+              if category.children && category.children.length
+                i.fa-solid.fa-caret-down
+                ul
+                  each child in category.children
+                    li
+                      a(href=`/category/${child.slug}`)= child.name
+          li
+            a(href="/#tin-tuc") Tin Tức
+          li
+            a(href="#lien-he") Liên hệ
+        .inner-overlay
+      .inner-actions
+        .inner-lookup
+          a(href="/order/lookup" class=(active === "lookup" ? "active" : null))
+            i.fa-solid.fa-magnifying-glass
+            span Tra cứu đơn
+        .inner-cart
+          a(href="/cart" aria-label="Giỏ hàng")
+            img(src="/assets/images/icon-cart.svg" alt="")
+            span(data-mini-cart) 0

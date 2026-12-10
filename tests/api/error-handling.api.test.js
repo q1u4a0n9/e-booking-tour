@@ -44,6 +44,9 @@ describe("Route async ném lỗi không làm sập server", () => {
   // App nhỏ dựng riêng cho test, có một route cố ý lỗi giống lỗi Y1 của code mẫu
   // (đọc thuộc tính của bản ghi null sau khi truy vấn CSDL).
   const demo = express();
+  demo.set("views", app.get("views"));
+  demo.set("view engine", "pug");
+  demo.locals.settingWebsiteInfo = app.locals.settingWebsiteInfo;
   demo.get("/loi", asyncHandler(async () => {
     const category = await Promise.resolve(null);
     return category.name;

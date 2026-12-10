@@ -1,0 +1,32 @@
+//- Footer trang khách: đăng ký nhận tin (UC08, nối API POST /contact/create ở GĐ4), liên kết, mạng xã hội.
+footer.footer#lien-he
+  .container
+    .inner-top
+      h2.inner-title Đăng ký ngay để không bỏ lỡ các chương trình của chúng tôi
+      form.inner-form#email-form(novalidate)
+        input#email-input(placeholder="Nhập email của bạn..." type="email" name="email" aria-label="Email")
+        button(type="submit") Đăng Ký Ngay
+    .inner-middle
+      nav.inner-links
+        ul
+          li: a(href="/") Trang Chủ
+          li: a(href="/category/tour-trong-nuoc") Tour Trong Nước
+          li: a(href="/category/tour-nuoc-ngoai") Tour Nước Ngoài
+          li: a(href="/order/lookup") Tra Cứu Đơn
+          li: a(href="#lien-he") Liên Hệ
+      nav.inner-socials
+        ul
+          li: a(href="#" aria-label="Facebook"): i.fa-brands.fa-facebook
+          li: a(href="#" aria-label="X"): i.fa-brands.fa-x-twitter
+          li: a(href="#" aria-label="Instagram"): i.fa-brands.fa-instagram
+          li: a(href="#" aria-label="YouTube"): i.fa-brands.fa-youtube
+    .inner-bottom
+      .inner-copyright © #{new Date().getFullYear()} #{site.websiteName}
+      .inner-logo
+        a(href="/" style="display:inline-flex;align-items:center;gap:8px")
+          +logoMark(site)
+          span= site.websiteName
+      nav.inner-links
+        ul
+          li: a(href="#" data-policy) Chính sách hủy tour
+          li: a(href="/admin/account/login") Trang quản trị

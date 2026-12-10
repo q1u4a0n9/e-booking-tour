@@ -26,6 +26,15 @@ module.exports = [
     }
   },
 
+  // JS chạy trên trình duyệt (public/): có document, window...; nạp bằng thẻ <script> thường.
+  {
+    files: ["public/**/*.js"],
+    languageOptions: {
+      sourceType: "script",
+      globals: { ...globals.browser }
+    }
+  },
+
   // File test: cho phép các hàm toàn cục của Jest (describe, test, expect, jest).
   {
     files: ["tests/**/*.js"],

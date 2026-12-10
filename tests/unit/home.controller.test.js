@@ -18,6 +18,22 @@ const createResponse = () => {
   return res;
 };
 
+describe("homeController.index", () => {
+  test("index_KhachMoTrangChu_RenderViewHomeQuaLayoutKhach", () => {
+    // Arrange
+    const res = { render: jest.fn() };
+
+    // Act
+    homeController.index({}, res);
+
+    // Assert
+    expect(res.render).toHaveBeenCalledWith(
+      "client/pages/home",
+      expect.objectContaining({ pageTitle: "Trang chủ", activeMenu: "home" })
+    );
+  });
+});
+
 describe("homeController.health", () => {
   test("health_DaKetNoiDB_TraVe200VaStatusOk", () => {
     // Arrange: giả lập CSDL đang kết nối

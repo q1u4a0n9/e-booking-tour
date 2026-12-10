@@ -1,0 +1,26 @@
+//- Menu bên trái: chỉ hiện mục nhân viên có quyền (adminMenu = visibleMenu(permissions)).
+//- Đăng xuất là POST /admin/account/logout (bản Thiết kế mục 4.2), JS ở GĐ2 sẽ gọi.
+- const menu = typeof adminMenu !== "undefined" && adminMenu ? adminMenu : { main: [], sub: [] }
+- const current = typeof activeMenu !== "undefined" ? activeMenu : ""
+
+mixin menuItem(item)
+  li
+    a(href=item.href class=(item.key === current ? "active" : null))
+      i(class=`fa-solid ${item.icon}`)
+      |  #{item.label}
+      if counts[item.key]
+        span.inner-count= counts[item.key]
+
+nav.sider
+  ul.inner-menu
+    each item in menu.main
+      +menuItem(item)
+  hr
+  ul.inner-menu
+    each item in menu.sub
+      +menuItem(item)
+    li
+      a.inner-logout(href="#" data-logout)
+        i.fa-solid.fa-power-off
+        |  Đăng xuất
+.sider-overlay

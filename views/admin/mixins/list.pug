@@ -1,0 +1,40 @@
+//- Các khối dùng chung của trang danh sách quản trị (bố cục dựng lần đầu của FE-preview,
+//- chuyển từ AdminLayout.pageHead / toolbar / pager). Dùng: include ../mixins/list.pug
+
+//- Tiêu đề trang + nút bên phải.
+//- actions: [{ href, text, icon, cls }] (cls mặc định "btn-primary")
+mixin page-head(title, actions)
+  .page-head
+    h1.box-title= title
+    .inner-actions
+      each action in (actions || [])
+        a(class=`btn ${action.cls || "btn-primary"}` href=action.href)
+          if action.icon
+            i(class=action.icon)
+          | #{action.text}
+
+//- Thanh lọc + ô tìm kiếm trên một hàng; bộ lọc riêng của từng trang viết trong block của mixin.
+//- Mọi trang danh sách đều có ô tìm kiếm (quyết định của sinh viên, 25/11/2026).
+mixin toolbar(placeholder, keyword)
+  form.toolbar(method="GET")
+    if block
+      .section-4
+        .inner-wrap
+          .inner-item.inner-label
+            i.fa-solid.fa-filter
+            |  Bộ lọc
+          block
+    label.search-box
+      i.fa-solid.fa-magnifying-glass
+      input(name="keyword" value=keyword placeholder=placeholder aria-label=placeholder)
+
+//- Phân trang số. pagination: { page, totalPage, total, from, to }; link giữ nguyên query khác qua baseQuery.
+mixin pager(pagination, baseQuery)
+  - const p = pagination || { page: 1, totalPage: 1, total: 0, from: 0, to: 0 }
+  - const query = baseQuery ? baseQuery + "&" : ""
+  .pager
+    span.inner-label Hiển thị #{p.from} – #{p.to} của #{p.total}
+    .inner-pages
+      if p.totalPage > 1
+        - for (let i = 1; i <= p.totalPage; i++)
+          a(href=`?${query}page=${i}` class=(i === p.page ? "active" : null))= i
