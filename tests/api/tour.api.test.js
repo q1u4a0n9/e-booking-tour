@@ -2,12 +2,12 @@
 jest.mock("../../models/account-admin.model", () => ({ findOne: jest.fn(), find: jest.fn() }));
 jest.mock("../../models/tour.model", () => ({
   find: jest.fn(), findOne: jest.fn(), create: jest.fn(), countDocuments: jest.fn(),
-  updateMany: jest.fn(), distinct: jest.fn(), aggregate: jest.fn()
+  updateMany: jest.fn(), distinct: jest.fn(), aggregate: jest.fn(), deleteOne: jest.fn()
 }));
 jest.mock("../../models/category.model", () => ({ find: jest.fn(), findOne: jest.fn() }));
 jest.mock("../../models/city.model", () => ({ find: jest.fn(), countDocuments: jest.fn() }));
-jest.mock("../../services/upload.service", () => ({ resolveImage: jest.fn(), resolveImages: jest.fn() }));
-jest.mock("../../models/departure.model", () => ({ aggregate: jest.fn() }));
+jest.mock("../../services/upload.service", () => ({ resolveImage: jest.fn(), resolveImages: jest.fn(), upload: jest.fn() }));
+jest.mock("../../models/departure.model", () => ({ aggregate: jest.fn(), deleteMany: jest.fn() }));
 
 const request = require("supertest");
 const app = require("../../app");
@@ -204,5 +204,117 @@ describe("Xóa tour, đổi trạng thái nhiều", () => {
     // Assert
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("Đã chuyển sang Dừng hoạt động 1 tour.");
+  });
+});
+
+describe("Thùng rác: GET /admin/tour/trash, PATCH undo, delete-destroy", () => {
+  const trashed = () => ({ ...doc({ ...TOUR, deleted: true, deletedBy: { fullName: "Nguyễn Hoàng Nam" }, deletedAt: new Date("2026-12-10T03:00:00Z") }), hasOrders: jest.fn().mockResolvedValue(false) });
+
+  test("GET_DieuHanh_ThayTourDaXoaNguoiXoaVaNut", async () => {
+    // Arrange
+    Tour.find.mockImplementation(() => chain([trashed()]));
+
+    // Act
+    const res = await request(app).get("/admin/tour/trash").set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("Nguyễn Hoàng Nam");
+    expect(res.text).toContain("10/12/2026 10:00");
+    expect(res.text).toContain(`data-undo="${TOUR_ID}"`);
+    expect(res.text).toContain(`data-destroy="${TOUR_ID}"`);
+  });
+
+  test("GET_NhomKhongCoTourTrash_Tra403", async () => {
+    // Act
+    const res = await request(app).get("/admin/tour/trash").set("Cookie", as("Sửa tour", ["tour-view", "tour-edit", "tour-delete"]));
+
+    // Assert
+    expect(res.status).toBe(403);
+  });
+
+  test("PATCH_KhoiPhucVaDungHoatDong_ThanhCong", async () => {
+    // Arrange
+    const tour = trashed();
+    Tour.findOne.mockResolvedValue(tour);
+
+    // Act
+    const res = await request(app).patch(`/admin/tour/undo/${TOUR_ID}`).set("Cookie", as("Điều hành")).send({ status: "inactive" });
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe("Đã khôi phục tour HG001 và chuyển sang Dừng hoạt động.");
+    expect(tour.status).toBe("inactive");
+  });
+
+  test("PATCH_XoaVinhVienTourDaCoDon_Tra409R08", async () => {
+    // Arrange
+    const tour = trashed();
+    tour.hasOrders.mockResolvedValue(true);
+    Tour.findOne.mockResolvedValue(tour);
+
+    // Act
+    const res = await request(app).patch(`/admin/tour/delete-destroy/${TOUR_ID}`).set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.status).toBe(409);
+    expect(res.body.message).toContain("R08");
+    expect(Tour.deleteOne).not.toHaveBeenCalled();
+  });
+
+  test("PATCH_XoaVinhVienTourChuaCoDon_XoaLichVaTour", async () => {
+    // Arrange
+    Tour.findOne.mockResolvedValue(trashed());
+
+    // Act
+    const res = await request(app).patch(`/admin/tour/delete-destroy/${TOUR_ID}`).set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(Departure.deleteMany).toHaveBeenCalled();
+    expect(Tour.deleteOne).toHaveBeenCalled();
+  });
+});
+
+describe("POST /admin/upload/image (TinyMCE)", () => {
+  test.each([["Kế toán"], ["Điều hành"]])("POST_Nhom %s_CoAnh_TraLocation", async (roleName) => {
+    // Arrange: bản Thiết kế 4.2 ghi quyền "Nhân viên": ai đã đăng nhập cũng được
+    uploadService.upload.mockResolvedValue("https://res.cloudinary.com/demo/editor/a.jpg");
+
+    // Act
+    const res = await request(app).post("/admin/upload/image").set("Cookie", as(roleName))
+      .attach("file", PNG, { filename: "a.png", contentType: "image/png" });
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(res.body.location).toBe("https://res.cloudinary.com/demo/editor/a.jpg");
+    expect(uploadService.upload.mock.calls[0][1]).toBe("editor");
+  });
+
+  test("POST_KhongCoFile_Tra400", async () => {
+    // Act
+    const res = await request(app).post("/admin/upload/image").set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe("Chưa chọn ảnh để tải lên!");
+  });
+
+  test("POST_FileKhongPhaiAnh_Tra400", async () => {
+    // Act
+    const res = await request(app).post("/admin/upload/image").set("Cookie", as("Điều hành"))
+      .attach("file", Buffer.from("<svg onload=alert(1)>"), { filename: "x.svg", contentType: "image/svg+xml" });
+
+    // Assert
+    expect(res.status).toBe(400);
+    expect(uploadService.upload).not.toHaveBeenCalled();
+  });
+
+  test("POST_ChuaDangNhap_Tra401", async () => {
+    // Act
+    const res = await request(app).post("/admin/upload/image").attach("file", PNG, { filename: "a.png", contentType: "image/png" });
+
+    // Assert
+    expect(res.status).toBe(401);
   });
 });

@@ -1,6 +1,7 @@
 // Unit test model Tour + ScheduleDay (CLS-01). Không cần MongoDB.
 const mongoose = require("mongoose");
 const Tour = require("../../models/tour.model");
+const Departure = require("../../models/departure.model");
 
 const valid = () => ({
   code: "hg001",
@@ -66,5 +67,19 @@ describe("Tour", () => {
 
     // Act + Assert
     expect(tour.isActive()).toBe(expected);
+  });
+
+  test.each([[{ _id: "dep1" }, true], [null, false]])("hasOrders_LichCoNguoiGiuCho %p_Tra %s", async (found, expected) => {
+    // Arrange: tạm thời (chưa có Order) coi lịch có stock < seats là đã có đơn (R08)
+    const exists = jest.spyOn(Departure, "exists").mockResolvedValue(found);
+    const tour = new Tour(valid());
+
+    // Act
+    const result = await tour.hasOrders();
+
+    // Assert
+    expect(result).toBe(expected);
+    expect(exists).toHaveBeenCalledWith({ tourId: tour._id, $expr: { $lt: ["$stock", "$seats"] } });
+    exists.mockRestore();
   });
 });

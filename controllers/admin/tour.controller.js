@@ -1,6 +1,6 @@
 // TourAdminController (CLS-05): quản lý tour ở trang quản trị (UC15, màn hình A5, A6).
-// list/create/update/softDelete theo sơ đồ lớp; createPage/editPage là trang form (GET);
-// changeMulti là đổi trạng thái hoặc xóa nhiều (bản Thiết kế mục 4.2).
+// list/create/update/softDelete/restore/destroy theo sơ đồ lớp; createPage/editPage là trang form (GET);
+// changeMulti là đổi trạng thái hoặc xóa nhiều, trash là trang thùng rác (bản Thiết kế mục 4.2).
 const catalogService = require("../../services/catalog.service");
 const departureService = require("../../services/departure.service");
 const { queryString } = require("../../helpers/pagination.helper");
@@ -125,4 +125,33 @@ module.exports.changeMulti = async (req, res) => {
   const count = await catalogService.changeMultiTour(action, ids, req.account);
   const done = { active: "chuyển sang Hoạt động", inactive: "chuyển sang Dừng hoạt động", delete: "chuyển vào thùng rác" }[action];
   return res.json({ code: "success", message: `Đã ${done} ${count} tour.` });
+};
+
+// GET /admin/tour/trash?keyword=&page=: thùng rác (A7).
+module.exports.trash = async (req, res) => {
+  const keyword = str(req.query.keyword);
+  const { tours, pagination } = await catalogService.listTrash({ keyword, page: str(req.query.page) });
+  res.render("admin/pages/tour-trash", {
+    pageTitle: "Thùng rác tour",
+    activeMenu: "tour",
+    tours,
+    pagination,
+    keyword,
+    baseQuery: queryString({ keyword })
+  });
+};
+
+// PATCH /admin/tour/undo/:id { status?: "inactive" }: khôi phục (và dừng hoạt động nếu chọn).
+module.exports.restore = async (req, res) => {
+  const tour = await catalogService.restore(req.params.id, req.account, req.body.status);
+  const message = req.body.status === "inactive"
+    ? `Đã khôi phục tour ${tour.code} và chuyển sang Dừng hoạt động.`
+    : `Đã khôi phục tour ${tour.code}.`;
+  res.json({ code: "success", message });
+};
+
+// PATCH /admin/tour/delete-destroy/:id: xóa vĩnh viễn (R08: tour đã có đơn thì 409).
+module.exports.destroy = async (req, res) => {
+  const tour = await catalogService.destroy(req.params.id);
+  res.json({ code: "success", message: `Đã xóa vĩnh viễn tour ${tour.code} và các lịch khởi hành của tour.` });
 };

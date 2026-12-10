@@ -50,4 +50,15 @@ schema.methods.isActive = function () {
   return this.status === "active" && !this.deleted;
 };
 
+// Tour đã có đơn chưa (CLS-01: hasOrders()). R08: tour đã có đơn không được xóa vĩnh viễn.
+// TẠM THỜI (GĐ3, chưa có Order – làm ở GĐ5): coi là "đã có đơn" khi một lịch khởi hành của tour
+// đã có người giữ chỗ (stock < seats). GĐ5 thay bằng truy vấn Order theo items.departureId để tính
+// cả đơn đã hủy, đã hết hạn (xem docs/de-xuat-sua-thiet-ke.md, đề xuất #13).
+schema.methods.hasOrders = async function () {
+  // Lấy model Departure qua mongoose (không require ở đầu file vì departure.model cũng require tour.model).
+  const Departure = this.model("Departure");
+  const found = await Departure.exists({ tourId: this._id, $expr: { $lt: ["$stock", "$seats"] } });
+  return Boolean(found);
+};
+
 module.exports = mongoose.model("Tour", schema, "tours");

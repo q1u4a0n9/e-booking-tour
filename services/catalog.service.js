@@ -3,6 +3,7 @@
 const Category = require("../models/category.model");
 const Tour = require("../models/tour.model");
 const City = require("../models/city.model");
+const Departure = require("../models/departure.model");
 // Model tài khoản: populate("updatedBy") và ô lọc "Người tạo".
 const AccountAdmin = require("../models/account-admin.model");
 const AppError = require("../helpers/app-error.helper");
@@ -318,4 +319,57 @@ module.exports.changeMultiTour = async (action, ids, actor) => {
     throw new AppError("Không tìm thấy tour nào trong các mục đã chọn!", 404);
   }
   return result.matchedCount;
+};
+
+// ---------- Thùng rác tour (UC15 bước 7) ----------
+
+// Tour đã xóa mềm, tìm theo tên hoặc mã, mới xóa đứng trước.
+module.exports.listTrash = async (query = {}) => {
+  const filter = { deleted: true };
+  const q = typeof query.keyword === "string" ? query.keyword.trim() : "";
+  if (q) {
+    const regex = new RegExp(escapeRegex(q), "i");
+    filter.$or = [{ name: regex }, { code: regex }];
+  }
+  const total = await Tour.countDocuments(filter);
+  const pagination = paginate(total, query.page, TOUR_PAGE_SIZE);
+  const tours = await Tour.find(filter)
+    .populate("deletedBy", "fullName")
+    .sort({ deletedAt: -1 })
+    .skip(pagination.skip)
+    .limit(pagination.limit);
+  return { tours, pagination };
+};
+
+// Tour trong thùng rác theo id, không có thì báo 404.
+const getTrashedTour = async (id) => {
+  const tour = await Tour.findOne({ _id: id, deleted: true });
+  if (!tour) {
+    throw new AppError("Không tìm thấy tour trong thùng rác!", 404);
+  }
+  return tour;
+};
+
+// Khôi phục tour từ thùng rác (CLS-05: restore(id)). status "inactive": khôi phục và dừng hoạt động
+// luôn (gợi ý của R08 khi tour đã có đơn mà muốn ngừng bán).
+module.exports.restore = async (id, actor, status = undefined) => {
+  const tour = await getTrashedTour(id);
+  if (status) {
+    tour.status = status;
+  }
+  tour.updatedBy = actor._id;
+  return tour.restore();
+};
+
+// Xóa vĩnh viễn tour trong thùng rác cùng các lịch khởi hành của nó (CLS-05: destroy(id)).
+// R08, UC15 luồng 7a: tour đã có đơn thì từ chối, gợi ý khôi phục rồi chuyển "Dừng hoạt động".
+module.exports.destroy = async (id) => {
+  const tour = await getTrashedTour(id);
+  if (await tour.hasOrders()) {
+    throw new AppError(`Tour ${tour.code} đã có đơn đặt nên không được xóa vĩnh viễn (R08). Hãy khôi phục rồi chuyển sang Dừng hoạt động để ngừng bán.`, 409);
+  }
+  // Xóa lịch trước rồi mới xóa tour: lỗi giữa chừng thì tour vẫn còn trong thùng rác để xóa lại.
+  await Departure.deleteMany({ tourId: tour._id });
+  await Tour.deleteOne({ _id: tour._id });
+  return tour;
 };

@@ -103,6 +103,23 @@ window.FormKit = (function () {
     };
   };
 
+  // Tải một ảnh của TinyMCE lên server, trả về đường dẫn ảnh (TinyMCE 7: hàm trả Promise).
+  const uploadImage = async (blobInfo) => {
+    const formData = new FormData();
+    formData.append("file", blobInfo.blob(), blobInfo.filename());
+    let data;
+    try {
+      const response = await fetch("/admin/upload/image", { method: "POST", body: formData });
+      data = await response.json();
+    } catch {
+      throw { message: "Không kết nối được máy chủ, vui lòng thử lại.", remove: true };
+    }
+    if (!data.location) {
+      throw { message: data.message || "Không tải được ảnh lên.", remove: true };
+    }
+    return data.location;
+  };
+
   // editor(textarea, { height }): TinyMCE bản GPL, cấu hình như tinymce-config.js của code mẫu.
   // Không tải được TinyMCE thì giữ textarea thường (vẫn nhập được nội dung chữ).
   // Không có nút chèn video như code mẫu: server bỏ thẻ iframe, video khi làm sạch HTML (cleanHtml).
@@ -125,7 +142,12 @@ window.FormKit = (function () {
       entity_encoding: "raw",
       plugins: "charmap emoticons help image link lists advlist preview searchreplace table wordcount",
       toolbar: "undo redo | styles | bold italic | alignleft aligncenter alignright alignjustify | outdent indent | numlist bullist | link image table | charmap emoticons | preview searchreplace | help",
-      content_style: "body{font-family:'Nunito Sans',Arial,sans-serif;font-size:14px;line-height:1.6}"
+      content_style: "body{font-family:'Nunito Sans',Arial,sans-serif;font-size:14px;line-height:1.6}",
+      // Ảnh chèn trong nội dung (nút ảnh, kéo thả, dán): gửi lên POST /admin/upload/image (Cloudinary),
+      // nội dung chỉ lưu đường dẫn https. Code mẫu dùng images_upload_url; ở đây tự gửi để hiện
+      // đúng câu lỗi tiếng Việt của server (ảnh quá 5 MB, chưa cấu hình Cloudinary...).
+      images_file_types: "jpg,jpeg,png,webp,gif",
+      images_upload_handler: uploadImage
     });
     return textarea.id;
   };

@@ -32,6 +32,11 @@ router.patch("/delete/:id", requirePermission("tour-delete"), asyncHandler(tourC
 router.patch("/change-multi", requirePermission("tour-edit", "tour-delete"),
   validate(changeMulti), asyncHandler(tourController.changeMulti));
 
+// Thùng rác (UC15 bước 7): xem, khôi phục, xóa vĩnh viễn đều cần tour-trash.
+router.get("/trash", requirePermission("tour-trash"), asyncHandler(tourController.trash));
+router.patch("/undo/:id", requirePermission("tour-trash"), validate(tourValidate.restore), asyncHandler(tourController.restore));
+router.patch("/delete-destroy/:id", requirePermission("tour-trash"), asyncHandler(tourController.destroy));
+
 // Lịch khởi hành của một tour (UC15.1). Một đường dẫn POST thêm một lịch, hoặc nhiều lịch khi
 // có repeatUntil (lặp lại mỗi tuần): gọi DepartureController.create hoặc createBulk.
 router.get("/:tourId/departures", requirePermission("departure-view"), asyncHandler(departureController.listByTour));

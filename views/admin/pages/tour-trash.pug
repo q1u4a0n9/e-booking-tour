@@ -1,0 +1,44 @@
+//- A7 Thùng rác tour (UC15 bước 7), chuyển từ FE-preview/admin/tour-trash.html + catalog.js.
+//- Biến: tours (đã xóa mềm, populate deletedBy), pagination, keyword, baseQuery.
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+block main
+  +page-head("Thùng rác tour", [{ href: "/admin/tour/list", text: "← Danh sách tour", cls: "btn-light" }])
+  p.page-sub Khôi phục để bán lại, hoặc xóa vĩnh viễn cùng các lịch khởi hành. Tour đã có đơn không được xóa vĩnh viễn (R08).
+  +toolbar("Tìm tên hoặc mã tour", keyword)
+  .section-6
+    .table-2
+      table
+        thead
+          tr
+            th Ảnh
+            th Tên tour
+            th Người xóa
+            th Thời gian xóa
+            th Hành động
+        tbody#trash-rows
+          if tours.length
+            each tour in tours
+              tr
+                td
+                  img.inner-thumb(src=(tour.avatar || "/assets/images/banner-8.jpg") alt="")
+                td
+                  b= tour.name
+                  .inner-sub.mono= tour.code
+                td= tour.deletedBy ? tour.deletedBy.fullName : "–"
+                td.inner-nowrap= fmt.dateTime(tour.deletedAt)
+                td
+                  .row-actions
+                    button.btn.btn-outline.btn-sm(type="button" data-undo=String(tour._id) data-name=tour.name) Khôi phục
+                    button.btn.btn-danger.btn-sm(type="button" data-destroy=String(tour._id) data-name=tour.name) Xóa vĩnh viễn
+          else
+            tr
+              td(colspan="5")
+                .empty
+                  i.fa-regular.fa-trash-can
+                  | #{keyword ? "Không có tour nào khớp ô tìm kiếm." : "Thùng rác trống."}
+  +pager(pagination, baseQuery)
+
+block scripts
+  script(src="/assets/js/admin/tour-trash.js")
