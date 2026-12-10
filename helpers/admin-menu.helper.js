@@ -36,5 +36,14 @@ module.exports.visibleMenu = (permissions = []) => ({
   sub: SUB_MENU.filter((item) => canSee(item, permissions))
 });
 
+// Trang mở đầu sau đăng nhập: mục menu đầu tiên nhóm được xem (UC11 bước 4).
+// Thứ tự MAIN_MENU cho đúng kết quả của bản Phân tích: Kế toán, Quản trị, Giám đốc vào
+// Tổng quan; Điều hành vào Danh mục; Bán hàng vào Lịch khởi hành. Nhóm không có mục nào
+// thì vào Thông tin cá nhân (ai đăng nhập cũng xem được).
+module.exports.firstMenuHref = (permissions = []) => {
+  const menu = module.exports.visibleMenu(permissions);
+  return [...menu.main, ...menu.sub][0].href;
+};
+
 module.exports.MAIN_MENU = MAIN_MENU;
 module.exports.SUB_MENU = SUB_MENU;
