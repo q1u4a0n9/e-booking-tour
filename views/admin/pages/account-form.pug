@@ -1,0 +1,46 @@
+//- A15 Thêm / sửa tài khoản nhân viên (UC24), chuyển từ FE-preview/admin/account-form.html + system.js.
+//- Biến: accountData, roles, formAction, formMethod (POST tạo, PATCH sửa),
+//-       isSelf (đang sửa chính mình: khóa ô nhóm quyền, trạng thái theo UC24 luồng 4a).
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+block main
+  - const isCreate = formMethod === "POST"
+  +page-head(pageTitle, [{ href: "/admin/setting/account-admin/list", text: "← Danh sách", cls: "btn-light" }])
+  form.card#account-form(novalidate style="max-width:900px" data-action=formAction data-method=formMethod data-self=(isSelf ? "1" : ""))
+    .form-grid
+      .form-group
+        label.form-label(for="a-name") Họ tên #[span.req *]
+        input.form-control#a-name(name="fullName" value=accountData.fullName maxlength="50")
+      .form-group
+        label.form-label(for="a-email") Email đăng nhập #[span.req *]
+        input.form-control#a-email(name="email" type="email" value=accountData.email maxlength="100")
+      .form-group
+        label.form-label(for="a-phone") Số điện thoại
+        input.form-control#a-phone(name="phone" value=accountData.phone maxlength="10" inputmode="numeric")
+      .form-group
+        label.form-label(for="a-role") Nhóm quyền #[span.req *]
+        select.form-control#a-role(name="role" disabled=isSelf)
+          if isCreate
+            option(value="") -- Chọn nhóm quyền --
+          each role in roles
+            option(value=String(role._id) selected=(String(role._id) === String(accountData.role)))= role.name
+        if isSelf
+          span.form-hint Không tự đổi nhóm quyền của chính mình.
+      .form-group
+        label.form-label(for="a-status") Trạng thái
+        select.form-control#a-status(name="status" disabled=isSelf)
+          option(value="active" selected=(accountData.status === "active")) Hoạt động
+          option(value="inactive" selected=(accountData.status === "inactive")) Đã khóa
+        if isSelf
+          span.form-hint Không tự khóa tài khoản của chính mình.
+      if isCreate
+        .form-group
+          label.form-label(for="a-pass") Mật khẩu ban đầu #[span.req *]
+          input.form-control#a-pass(name="password" type="password" autocomplete="new-password")
+          span.form-hint Ít nhất 6 ký tự, nhân viên đổi sau khi đăng nhập.
+    .form-actions
+      button.btn.btn-primary(type="submit")= isCreate ? "Tạo tài khoản" : "Lưu thay đổi"
+
+block scripts
+  script(src="/assets/js/admin/account-form.js")
