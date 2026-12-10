@@ -1,0 +1,121 @@
+@startuml CLS-04-controller-service-khach-hang
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class {
+  BorderColor #444444
+}
+hide circle
+hide empty members
+title CLS-04. Sơ đồ lớp thiết kế – Phân hệ khách hàng (Controller – Service – Entity)
+
+class HomeController <<Controller>> #E6E0F8 {
+  +index(): void
+}
+class TourController <<Controller>> #E6E0F8 {
+  +listByCategory(slug): void
+  +search(filter): void
+  +detail(slug): void
+}
+class CartController <<Controller>> #E6E0F8 {
+  +view(): void
+  +detail(cart): void
+}
+class OrderController <<Controller>> #E6E0F8 {
+  +checkout(departureId?): void
+  +create(): void
+  +success(code, phone): void
+  +lookup(code, phone): void
+  +requestCancel(code): void
+}
+class PaymentController <<Controller>> #E6E0F8 {
+  +createVNPay(code): void
+  +vnpayReturn(): void
+  +vnpayIpn(): void
+  +createZaloPay(code): void
+  +zaloPayCallback(): void
+}
+class ContactController <<Controller>> #E6E0F8 {
+  +subscribe(email): void
+}
+
+class TourService <<Service>> #DFF0D8 {
+  +search(filter): Tour[]
+  +getDetail(slug): Tour
+}
+class DepartureService <<Service>> #DFF0D8 {
+  +listOpen(tourId): Departure[]
+  +reserve(item, session): Boolean
+  +release(item): void
+}
+class BookingService <<Service>> #DFF0D8 {
+  +createOrder(orderData): Order
+  +lookup(code, phone): Order
+  +expireHolds(): Number
+  -validate(orderData): void
+}
+class PaymentService <<Service>> #DFF0D8 {
+  +createPaymentUrl(code, gateway): String
+  +handleResult(gateway, data): void
+}
+class CancelService <<Service>> #DFF0D8 {
+  +calcFee(order, now): Number
+  +requestCancel(code, phone, reason): CancelRequest
+}
+class EmailService <<Service>> #DFF0D8 {
+  +send(to, subject, html): void
+}
+class ContactService <<Service>> #DFF0D8 {
+  +subscribe(email): Contact
+}
+interface PaymentGateway #DFF0D8 {
+  +createUrl(order, amount): String
+  +verify(data): Boolean
+}
+class VNPayGateway #DFF0D8
+class ZaloPayGateway #DFF0D8
+class ExpireHoldJob <<Job>> #DFF0D8 {
+  +run(): void
+}
+
+class Tour <<Entity>> #FFF9C4
+class Departure <<Entity>> #FFF9C4
+class Order <<Entity>> #FFF9C4
+class Passenger <<Entity>> #FFF9C4
+class Payment <<Entity>> #FFF9C4
+class CancelRequest <<Entity>> #FFF9C4
+class Contact <<Entity>> #FFF9C4
+class SettingWebsiteInfo <<Entity>> #FFF9C4
+
+HomeController ..> TourService
+TourController ..> TourService
+TourController ..> DepartureService
+CartController ..> DepartureService
+OrderController ..> BookingService
+OrderController ..> CancelService
+PaymentController ..> PaymentService
+ContactController ..> ContactService
+ExpireHoldJob ..> BookingService
+BookingService ..> SettingWebsiteInfo
+
+BookingService ..> DepartureService
+BookingService ..> EmailService
+PaymentService ..> PaymentGateway
+PaymentService ..> DepartureService
+PaymentService ..> EmailService
+CancelService ..> EmailService
+CancelService ..> DepartureService
+VNPayGateway ..|> PaymentGateway
+ZaloPayGateway ..|> PaymentGateway
+
+TourService ..> Tour
+DepartureService ..> Departure
+BookingService ..> Order
+BookingService ..> Passenger
+PaymentService ..> Payment
+PaymentService ..> Order
+CancelService ..> CancelRequest
+CancelService ..> Order
+ContactService ..> Contact
+@enduml

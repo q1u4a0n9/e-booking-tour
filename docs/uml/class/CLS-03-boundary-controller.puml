@@ -1,0 +1,86 @@
+@startuml CLS-03-boundary-controller
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class {
+  BorderColor #444444
+}
+hide circle
+hide empty members
+title CLS-03. Sơ đồ lớp giao diện (Boundary) và Controller dùng trong sequence diagram
+
+package "Phân hệ khách hàng" {
+  class TourDetailPage <<Boundary>> #CFE8F7 {
+    +selectDeparture(departureId): void
+    +addToCart(): void
+    +bookNow(departureId): void
+  }
+  class CartPage <<Boundary>> #CFE8F7 {
+    +updateQuantity(item): void
+    +checkout(): void
+  }
+  class BookingForm <<Boundary>> #CFE8F7 {
+    +selectQuantity(locationFrom, adult, children, baby): void
+    +enterContact(contact): void
+    +enterPassengers(list): void
+    +tickPassengerInfoLater(): void
+    +submit(paymentMethod, paymentType): void
+  }
+  class PaymentPage <<Boundary>> #CFE8F7 {
+    +pay(): void
+    +showResult(): void
+  }
+  class OrderLookupPage <<Boundary>> #CFE8F7 {
+    +lookup(code, phone): void
+    +requestCancel(reason): void
+  }
+  class OrderController <<Controller>> #E6E0F8
+  class PaymentController <<Controller>> #E6E0F8
+}
+
+package "Phân hệ quản trị" {
+  class OrderAdminPage <<Boundary>> #CFE8F7 {
+    +filter(status): void
+    +openDetail(id): void
+    +enterPassengers(list): void
+    +confirm(): void
+    +remind(channel, result, note): void
+    +cancelOverdue(): void
+    +changeDeparture(departureId, locationFrom): void
+    +reduceGuests(quantities): void
+    +copyZaloMessage(type): void
+  }
+  class ReceivablePage <<Boundary>> #CFE8F7 {
+    +filterDue(group): void
+    +remind(orderId, channel, result, note): void
+    +cancelOverdue(orderId): void
+  }
+  class CancelRequestPage <<Boundary>> #CFE8F7 {
+    +approve(id): void
+    +reject(id, reason): void
+  }
+  class RefundPage <<Boundary>> #CFE8F7 {
+    +markRefunded(id, txCode, refundedAt): void
+  }
+  class OrderAdminController <<Controller>> #E6E0F8
+  class CancelRequestController <<Controller>> #E6E0F8
+  class FinanceController <<Controller>> #E6E0F8
+}
+
+TourDetailPage --> CartPage : addToCart
+TourDetailPage --> BookingForm : bookNow
+CartPage --> BookingForm : checkout
+BookingForm --> OrderController : create()
+BookingForm ..> PaymentPage : VNPay / ZaloPay
+PaymentPage --> PaymentController : createVNPay()\ncreateZaloPay()
+OrderLookupPage --> OrderController : lookup()\nrequestCancel()
+OrderAdminPage --> OrderAdminController : detail()\nconfirm()\nremind()\nchangeDeparture()\nreduceGuests()\nzaloMessage()
+OrderAdminPage --> CancelRequestController : cancelOverdue()
+ReceivablePage --> OrderAdminController : list()\nremind()
+ReceivablePage --> CancelRequestController : cancelOverdue()
+CancelRequestPage --> CancelRequestController : approve()\nreject()
+RefundPage --> FinanceController : markRefunded()
+
+note "Phương thức của Controller, Service xem CLS-04, CLS-05;\nphương thức của Entity xem CLS-01, CLS-02." as N1
+@enduml

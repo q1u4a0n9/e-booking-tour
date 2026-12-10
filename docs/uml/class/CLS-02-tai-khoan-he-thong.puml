@@ -1,0 +1,85 @@
+@startuml CLS-02-tai-khoan-he-thong
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F7F7F7
+  BorderColor #444444
+}
+hide circle
+title CLS-02. Sơ đồ lớp thực thể – Tài khoản, phân quyền, cấu hình
+
+class AccountAdmin {
+  -fullName: String
+  -email: String
+  -phone: String
+  -password: String
+  -avatar: String
+  -positionCompany: String
+  -status: String
+  +checkPassword(raw): Boolean
+  +can(permission): Boolean
+}
+
+class Role {
+  -name: String
+  -description: String
+  -permissions: String[]
+  +hasPermission(p): Boolean
+}
+
+class ForgotPassword {
+  -email: String
+  -otp: String
+  -attempts: Number
+  -expireAt: Date
+}
+
+class SettingWebsiteInfo {
+  -websiteName: String
+  -phone: String
+  -email: String
+  -address: String
+  -logo: String
+  -favicon: String
+  -sakuraEffect: Boolean
+  -bankName: String
+  -bankAccount: String
+  -bankOwner: String
+}
+
+class Contact {
+  -email: String
+}
+
+abstract class BaseEntity {
+  #id: ObjectId
+  #createdAt: Date
+  #updatedAt: Date
+  {static} +findById(id): BaseEntity
+  {static} +findOne(filter): BaseEntity
+  {static} +find(filter): BaseEntity[]
+  {static} +create(data): BaseEntity
+  +save(): void
+}
+
+abstract class AuditableEntity {
+  #createdBy: ObjectId
+  #updatedBy: ObjectId
+  #deleted: Boolean
+  #deletedBy: ObjectId
+  #deletedAt: Date
+  +softDelete(by): void
+  +restore(): void
+}
+
+
+AccountAdmin "0..*" -- "1" Role : thuộc nhóm >
+AccountAdmin "1" -- "0..1" ForgotPassword : yêu cầu OTP >
+BaseEntity <|-- AuditableEntity
+AuditableEntity <|-- AccountAdmin
+AuditableEntity <|-- Role
+AuditableEntity <|-- Contact
+AuditableEntity ..> AccountAdmin : createdBy, updatedBy,\ndeletedBy >
+@enduml

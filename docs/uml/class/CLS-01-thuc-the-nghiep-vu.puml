@@ -1,0 +1,219 @@
+@startuml CLS-01-thuc-the-nghiep-vu
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F7F7F7
+  BorderColor #444444
+}
+hide circle
+
+abstract class BaseEntity {
+  #id: ObjectId
+  #createdAt: Date
+  #updatedAt: Date
+  {static} +findById(id): BaseEntity
+  {static} +findOne(filter): BaseEntity
+  {static} +find(filter): BaseEntity[]
+  {static} +create(data): BaseEntity
+  +save(): void
+}
+
+abstract class AuditableEntity {
+  #createdBy: ObjectId
+  #updatedBy: ObjectId
+  #deleted: Boolean
+  #deletedBy: ObjectId
+  #deletedAt: Date
+  +softDelete(by): void
+  +restore(): void
+}
+
+title CLS-01. Sơ đồ lớp thực thể – Tour, lịch khởi hành, đơn đặt tour
+
+class Category {
+  -name: String
+  -parentId: ObjectId
+  -position: Number
+  -status: RecordStatus
+  -slug: String
+  +getChildren(): Category[]
+}
+
+class City {
+  -id: ObjectId
+  -name: String
+}
+
+class Tour {
+  -code: String
+  -name: String
+  -avatar: String
+  -images: String[]
+  -time: String
+  -vehicle: String
+  -information: String
+  -status: RecordStatus
+  -slug: String
+  +isActive(): Boolean
+  +hasOrders(): Boolean
+}
+
+class ScheduleDay {
+  -day: Number
+  -title: String
+  -description: String
+}
+
+class TransportLeg {
+  -type: String
+  -code: String
+  -departTime: String
+  -arriveTime: String
+  -from: String
+  -to: String
+}
+
+class Departure {
+  -code: String
+  -departureDate: Date
+  -returnDate: Date
+  -bookingDeadline: Date
+  -priceAdult / priceChildren / priceBaby: Number
+  -priceNewAdult / priceNewChildren / priceNewBaby: Number
+  -seats: Number
+  -stock: Number
+  -outbound: TransportLeg
+  -inbound: TransportLeg
+  -meetingPoint: String
+  -meetingTime: String
+  -note: String
+  -status: DepartureStatus
+  +isBookable(now: Date): Boolean
+  +reserve(qty): Boolean
+  +release(qty): void
+}
+
+class Order {
+  -code: String
+  -fullName: String
+  -phone: String
+  -email: String
+  -address: String
+  -note: String
+  -subTotal: Number
+  -total: Number
+  -paymentMethod: PaymentMethod
+  -paymentType: PaymentType
+  -depositAmount: Number
+  -paidAmount: Number
+  -paymentStatus: PaymentStatus
+  -status: OrderStatus
+  -holdExpiresAt: Date
+  -remainingDueDate: Date
+  -remindEmailAt: Date
+  -agreedTerms: Boolean
+  -passengerInfoLater: Boolean
+  +calcTotal(): Number
+  +amountDue(): Number
+  +markPaid(amount): void
+  +confirm(by): void
+  +expire(): Boolean
+  +cancel(reason): void
+  +markRefunded(): void
+  +finalDueDate(): Date
+}
+
+class OrderItem {
+  -departureId: ObjectId
+  -tourName: String
+  -departureDate: Date
+  -locationFromId: ObjectId
+  -quantityAdult / quantityChildren / quantityBaby: Number
+  -priceAdult / priceChildren / priceBaby: Number
+  +subTotal(): Number
+}
+
+class StatusHistory {
+  -kind: HistoryKind
+  -fromStatus: OrderStatus
+  -toStatus: OrderStatus
+  -channel: RemindChannel
+  -result: RemindResult
+  -note: String
+  -actorId: ObjectId
+  -createdAt: Date
+}
+
+class Passenger {
+  -fullName: String
+  -gender: Gender
+  -birthday: Date
+  -type: PassengerType
+  -idNumber: String
+  -passportNumber: String
+  -passportExpiry: Date
+  -nationality: String
+  +ageGroup(departureDate): PassengerType
+}
+
+class Payment {
+  -gateway: PaymentMethod
+  -transactionCode: String
+  -kind: PaymentKind
+  -amount: Number
+  -status: TransactionStatus
+  -paidAt: Date
+  -recordedBy: ObjectId
+}
+
+class CancelRequest {
+  -source: CancelSource
+  -reason: String
+  -feePercent: Number
+  -feeAmount: Number
+  -refundAmount: Number
+  -status: CancelRequestStatus
+  -handledBy: ObjectId
+  -handledAt: Date
+  +calcFee(now, departureDate): Number
+  +approve(by): void
+}
+
+class Refund {
+  -amount: Number
+  -status: RefundStatus
+  -transactionCode: String
+  -refundedAt: Date
+  -handledBy: ObjectId
+  +markDone(txCode, refundedAt): void
+}
+
+Category "0..1" -- "0..*" Category : danh mục cha >
+Category "1" -- "0..*" Tour : chứa >
+Tour "1" *-- "1..*" ScheduleDay : lịch trình >
+Tour "0..*" -- "1..*" City : điểm khởi hành >
+Tour "1" -- "0..*" Departure : có >
+Departure "1" *-- "2" TransportLeg : chiều đi / về >
+Departure "0..*" -- "1..*" City : điểm đón áp dụng >
+Order "1" *-- "1..*" OrderItem : gồm >
+Order "1" *-- "1..*" StatusHistory : lịch sử >
+OrderItem "0..*" -- "1" Departure : đặt chỗ trên >
+OrderItem "0..*" -- "1" City : khởi hành tại >
+Order "1" -- "0..*" Passenger : có >
+Passenger "0..*" -- "1" Departure : đi theo lịch >
+Order "1" -- "0..*" Payment : thanh toán bằng >
+Order "1" -- "0..*" CancelRequest : có >
+Order "1" -- "0..*" Refund : được hoàn >
+CancelRequest "0..1" -- "0..1" Refund : sinh ra >
+BaseEntity <|-- AuditableEntity
+AuditableEntity <|-- Category
+AuditableEntity <|-- Tour
+AuditableEntity <|-- Departure
+AuditableEntity <|-- Order
+BaseEntity <|-- Passenger
+BaseEntity <|-- Payment
+BaseEntity <|-- CancelRequest
+BaseEntity <|-- Refund
+@enduml

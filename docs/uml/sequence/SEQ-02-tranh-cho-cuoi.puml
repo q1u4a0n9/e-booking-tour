@@ -1,0 +1,51 @@
+@startuml SEQ-02-tranh-cho-cuoi
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam ParticipantBackgroundColor #F7F7F7
+skinparam ParticipantBorderColor #444444
+hide footbox
+autonumber
+title SEQ-02. Hai khách cùng đặt chỗ cuối cùng của một lịch khởi hành
+
+actor "Khách A" as A
+actor "Khách B" as B
+control ":OrderController" as OC
+control ":BookingService" as BS
+control ":DepartureService" as DS
+entity "d1710 : Departure\n(còn 1 chỗ)" as DEP
+entity ":Order" as ORD
+
+par Gửi cùng lúc (qua BookingForm, xem SEQ-01)
+  A -> OC : create() – 1 người lớn, lịch 17/10
+else
+  B -> OC : create() – 1 người lớn, lịch 17/10
+end
+OC -> BS : createOrder(orderA)
+OC -> BS : createOrder(orderB)
+BS -> DS : reserve(itemA, sessionA)
+DS -> DEP : reserve(1)
+note right of DEP
+  updateOne({ _id, status: "open", stock: { $gte: 1 } },
+            { $inc: { stock: -1 } })
+  Mỗi lệnh "kiểm tra + trừ" chạy trọn vẹn
+  trong một bước của CSDL (nguyên tử).
+  Lệnh thứ hai chỉ chạy sau khi lệnh thứ nhất xong.
+end note
+DEP --> DS : true (còn 0 chỗ)
+DS --> BS : true
+BS -> DS : reserve(itemB, sessionB)
+DS -> DEP : reserve(1)
+DEP --> DS : false (stock = 0, không khớp điều kiện)
+DS --> BS : false
+BS -> ORD : create(orderA)
+ORD --> BS : orderA ("pending_payment", giữ 15 phút)
+BS --> OC : orderA
+BS --> OC : SeatNotEnoughError (đơn của B)
+OC --> A : Đặt thành công, chuyển sang thanh toán
+OC --> B : "Lịch 17/10 đã hết chỗ",\ngợi ý lịch 24/10, 29/10 của tour
+note over A, DEP
+  Nếu A không thanh toán trong 15 phút, đơn của A bị hủy (SEQ-04)
+  và chỗ được trả lại để khách khác (kể cả B) đặt.
+end note
+@enduml

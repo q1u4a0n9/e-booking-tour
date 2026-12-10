@@ -1,0 +1,71 @@
+@startuml ARC-03-trien-khai
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam node {
+  BackgroundColor #F7F7F7
+  BorderColor #444444
+}
+skinparam note {
+  BackgroundColor #FFFBE6
+  BorderColor #999999
+}
+left to right direction
+title ARC-03. Sơ đồ triển khai và CI/CD
+
+actor "Lập trình viên" as DEV
+
+node "Máy lập trình viên" as PC {
+  artifact "Mã nguồn\n+ Dockerfile\n+ docker-compose.yml" as SRC
+  node "docker compose up" as COMPOSE {
+    component "app\n(Node 22, cổng 3000)" as LAPP
+    database "mongo:8.0\n(replica set rs0)" as LDB
+  }
+}
+
+node "GitHub" as GH {
+  artifact "Repository\nq1u4a0n9/e-booking-tour\n(main có branch protection)" as REPO
+  node "GitHub Actions" as GHA {
+    component "CI – ci.yml\nESLint + unit test Jest\n(mọi push, mọi Pull Request)" as CI
+    component "CD – cd.yml (chỉ main)\nchạy lại CI → build image\n→ push → deploy → kiểm tra /health" as CD
+  }
+}
+
+node "Docker Hub" as HUB {
+  artifact "ngph0809/e-booking-tour\ntag latest + tag mã commit" as IMG
+}
+
+node "Render (Singapore, gói Free)" as HOST {
+  node "Docker container\nNode 22" as CT {
+    component "E-Booking Tour\n(Express, cổng 3000)\n/health trả version = mã commit" as APP
+  }
+}
+
+database "MongoDB Atlas\n(replica set)" as DB
+cloud "Cloudinary" as CLD
+cloud "VNPay / ZaloPay\n(sandbox)" as PG
+cloud "Dịch vụ gửi email\nqua API HTTPS\n(chưa chốt)" as MAIL
+actor "Người dùng\n(trình duyệt)" as USER
+
+note bottom of MAIL
+  Render Free chặn cổng SMTP 465/587,
+  nên trên server không gửi qua Gmail SMTP.
+end note
+
+DEV --> SRC
+SRC --> COMPOSE : chạy thử ở máy
+LAPP --> LDB
+SRC --> REPO : git push nhánh feature\n+ Pull Request vào main
+REPO --> CI : kích hoạt
+CI ..> REPO : đỏ thì khóa nút Merge
+REPO --> CD : merge vào main
+CD --> IMG : build + push image
+CD --> HOST : Deploy Hook\n(image theo mã commit)
+HOST ..> IMG : kéo image
+CD ..> APP : chờ /health\nđúng mã commit
+USER --> APP : HTTPS
+APP --> DB : Mongoose (TLS)
+APP --> CLD : upload ảnh
+APP --> PG : thanh toán
+APP --> MAIL : gửi email
+@enduml

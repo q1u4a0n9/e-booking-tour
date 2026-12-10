@@ -1,0 +1,46 @@
+@startuml UC-03-he-thong
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam usecase {
+  BackgroundColor #F7F7F7
+  BorderColor #444444
+}
+left to right direction
+title Sơ đồ Use Case phân rã – Tài khoản và hệ thống
+
+actor "Nhân viên" as NV
+actor "Nhân viên\nđiều hành" as DH
+actor "Nhân viên\nbán hàng" as BH
+actor "Kế toán" as KT
+actor "Quản trị\nhệ thống" as QT
+actor "Giám đốc" as GD
+actor "Hệ thống email" as EM
+
+DH --|> NV
+BH --|> NV
+KT --|> NV
+QT --|> NV
+GD --|> NV
+
+rectangle "Tài khoản và hệ thống" {
+  usecase "UC11 Đăng nhập, đăng xuất" as UC11
+  usecase "UC12 Quên mật khẩu bằng OTP" as UC12
+  usecase "UC13 Cập nhật hồ sơ,\nđổi mật khẩu" as UC13
+  usecase "UC24 Quản lý tài khoản\nnhân viên" as UC24
+  usecase "UC25 Quản lý nhóm quyền" as UC25
+  usecase "UC26 Cấu hình thông tin website" as UC26
+  usecase "UC27 Xem danh sách\nđăng ký nhận tin" as UC27
+  usecase "UC10 Gửi email thông báo" as UC10
+}
+
+NV --> UC11
+NV --> UC12
+NV --> UC13
+QT --> UC24
+QT --> UC25
+QT --> UC26
+QT --> UC27
+UC12 ..> UC10 : <<include>>
+UC10 -- EM
+@enduml

@@ -1,0 +1,33 @@
+@startuml SEQ-08-hoan-tien
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam ParticipantBackgroundColor #F7F7F7
+skinparam ParticipantBorderColor #444444
+hide footbox
+autonumber
+title SEQ-08. Hoàn tiền (UC22)
+
+actor "Kế toán" as KT
+boundary ":RefundPage" as UI
+control ":FinanceController" as FC
+control ":RefundService" as RS
+entity ":Refund" as REF
+entity ":Order" as ORD
+control ":EmailService" as EM
+
+note over KT : Chuyển tiền cho khách\n(ngoài hệ thống)
+KT -> UI : markRefunded(id, txCode, refundedAt)
+UI -> FC : markRefunded()
+FC -> RS : markRefunded(id, txCode, refundedAt)
+RS -> REF : findById(id)
+REF --> RS : refund
+RS -> REF : markDone(txCode, refundedAt)
+RS -> ORD : findById(refund.orderId)
+ORD --> RS : order
+RS -> ORD : markRefunded()
+RS -> EM : send(email, "Đã hoàn tiền", html)
+RS --> FC : OK
+FC --> UI : Ghi nhận thành công
+UI --> KT : Thông báo thành công
+@enduml

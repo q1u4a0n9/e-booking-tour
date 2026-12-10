@@ -1,0 +1,208 @@
+@startuml CLS-05-controller-service-quan-tri
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class {
+  BorderColor #444444
+}
+hide circle
+hide empty members
+title CLS-05. Sơ đồ lớp thiết kế – Phân hệ quản trị (Controller – Service – Entity)
+
+class AuthController <<Controller>> #E6E0F8 {
+  +login(): void
+  +logout(): void
+  +forgotPassword(): void
+  +verifyOtp(): void
+  +resetPassword(): void
+}
+class DashboardController <<Controller>> #E6E0F8 {
+  +overview(): void
+  +revenueChart(): void
+}
+class CategoryController <<Controller>> #E6E0F8 {
+  +list(): void
+  +create(): void
+  +update(): void
+  +softDelete(): void
+}
+class TourAdminController <<Controller>> #E6E0F8 {
+  +list(): void
+  +create(): void
+  +update(): void
+  +softDelete(): void
+  +restore(): void
+  +destroy(): void
+}
+class DepartureController <<Controller>> #E6E0F8 {
+  +listByTour(): void
+  +create(): void
+  +createBulk(): void
+  +update(): void
+  +close(): void
+}
+class OrderAdminController <<Controller>> #E6E0F8 {
+  +list(): void
+  +detail(): void
+  +confirm(): void
+  +savePassengers(): void
+  +createForCustomer(): void
+  +exportGroupList(): void
+  +remind(): void
+  +changeDeparture(): void
+  +reduceGuests(): void
+  +zaloMessage(): void
+}
+class CancelRequestController <<Controller>> #E6E0F8 {
+  +list(): void
+  +approve(): void
+  +reject(): void
+  +cancelDeparture(): void
+  +cancelOverdue(): void
+}
+class FinanceController <<Controller>> #E6E0F8 {
+  +recordPayment(): void
+  +listRefunds(): void
+  +markRefunded(): void
+}
+class AccountController <<Controller>> #E6E0F8 {
+  +list(): void
+  +create(): void
+  +update(): void
+}
+class RoleController <<Controller>> #E6E0F8 {
+  +list(): void
+  +create(): void
+  +update(): void
+}
+class ProfileController <<Controller>> #E6E0F8 {
+  +edit(): void
+  +changePassword(): void
+}
+class SettingController <<Controller>> #E6E0F8 {
+  +websiteInfo(): void
+  +update(): void
+}
+
+class AuthService <<Service>> #DFF0D8 {
+  +login(email, pass, remember): String
+  +sendOtp(email): void
+  +verifyOtp(email, otp): Boolean
+  +resetPassword(id, pass): void
+}
+class ReportService <<Service>> #DFF0D8 {
+  +overview(): Object
+  +revenueByDay(month, year): Number[]
+}
+class CatalogService <<Service>> #DFF0D8 {
+  +saveCategory(data): Category
+  +saveTour(data): Tour
+  +softDelete(id): void
+  +restore(id): void
+  +destroy(id): void
+}
+class DepartureService <<Service>> #DFF0D8 {
+  +create(data): Departure
+  +createBulk(dates): Departure[]
+  +update(id, data): void
+  +close(id): void
+  +cancel(id): void
+}
+class OrderService <<Service>> #DFF0D8 {
+  +list(filter): Order[]
+  +getDetail(id): Order
+  +confirm(id, staff): void
+  +savePassengers(id, list): void
+  +exportGroupList(departureId): File
+  +changeDeparture(id, departureId, locationFrom, staff): Order
+  +reduceGuests(id, quantities, staff): Order
+  +buildZaloMessage(id, type, staff): String
+  +remind(id, channel, result, note, staff): void
+  +sendRemainingReminders(): Number
+  +sendTripReminders(): Number
+  +completeFinishedOrders(): Number
+  -validatePassengers(order, list): Error[]
+}
+class CancelService <<Service>> #DFF0D8 {
+  +approve(id, staff): void
+  +reject(id, reason): void
+  +cancelDeparture(id, reason): void
+  +cancelOverdue(orderId, staff): void
+}
+class PaymentService <<Service>> #DFF0D8 {
+  +recordOffline(orderId, amount): void
+}
+class RefundService <<Service>> #DFF0D8 {
+  +create(order, amount): Refund
+  +markRefunded(id, txCode, refundedAt): void
+}
+class AccountService <<Service>> #DFF0D8 {
+  +saveAccount(data): AccountAdmin
+  +saveRole(data): Role
+  +updateProfile(id, data): void
+}
+class UploadService <<Service>> #DFF0D8 {
+  +upload(file): String
+}
+class EmailService <<Service>> #DFF0D8
+class DailyOrderJob <<Job>> #DFF0D8 {
+  +run(): void
+  +sendReminders(): void
+  +completeFinishedOrders(): void
+}
+
+class AccountAdmin <<Entity>> #FFF9C4
+class Role <<Entity>> #FFF9C4
+class ForgotPassword <<Entity>> #FFF9C4
+class Category <<Entity>> #FFF9C4
+class Tour <<Entity>> #FFF9C4
+class Departure <<Entity>> #FFF9C4
+class Order <<Entity>> #FFF9C4
+class Passenger <<Entity>> #FFF9C4
+class Payment <<Entity>> #FFF9C4
+class CancelRequest <<Entity>> #FFF9C4
+class Refund <<Entity>> #FFF9C4
+class SettingWebsiteInfo <<Entity>> #FFF9C4
+
+AuthController ..> AuthService
+ProfileController ..> AccountService
+AccountController ..> AccountService
+RoleController ..> AccountService
+DashboardController ..> ReportService
+CategoryController ..> CatalogService
+TourAdminController ..> CatalogService
+TourAdminController ..> UploadService
+DepartureController ..> DepartureService
+OrderAdminController ..> OrderService
+DailyOrderJob ..> OrderService
+CancelRequestController ..> CancelService
+FinanceController ..> PaymentService
+FinanceController ..> RefundService
+SettingController ..> UploadService
+
+AuthService ..> EmailService
+OrderService ..> EmailService
+CancelService ..> RefundService
+CancelService ..> DepartureService
+CancelService ..> EmailService
+RefundService ..> EmailService
+
+AuthService ..> AccountAdmin
+AuthService ..> ForgotPassword
+AccountService ..> AccountAdmin
+AccountService ..> Role
+CatalogService ..> Category
+CatalogService ..> Tour
+DepartureService ..> Departure
+OrderService ..> Order
+OrderService ..> Passenger
+CancelService ..> CancelRequest
+CancelService ..> Order
+PaymentService ..> Payment
+RefundService ..> Refund
+RefundService ..> Order
+ReportService ..> Order
+OrderService ..> SettingWebsiteInfo
+SettingController ..> SettingWebsiteInfo
+@enduml

@@ -1,0 +1,38 @@
+@startuml ARC-01-phan-tang
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam rectangle {
+  BackgroundColor #F7F7F7
+  BorderColor #444444
+}
+skinparam package {
+  BorderColor #444444
+}
+title ARC-01. Kiến trúc phân tầng của ứng dụng (MVC + Service)
+
+package "Tầng trình bày (trình duyệt)" {
+  rectangle "Trang khách hàng\n(Pug + JS + giỏ hàng localStorage)" as UIC
+  rectangle "Trang quản trị /admin\n(Pug + JS, TinyMCE, FilePond, Chart.js)" as UIA
+}
+
+package "Ứng dụng Node.js / Express" {
+  rectangle "Routes\n/client/*, /admin/*, /order/payment-*-result" as R
+  rectangle "Middlewares\nxác thực JWT cookie, kiểm tra quyền,\nkiểm tra dữ liệu (Joi), upload (Multer)" as M
+  rectangle "Controllers\nnhận request, gọi service, render view / trả JSON" as C
+  rectangle "Services\nBookingService, PaymentService (VNPay, ZaloPay),\nRefundService, EmailService, UploadService" as S
+  rectangle "Jobs định kỳ\nExpireHoldJob (mỗi phút), ReminderJob (hằng ngày)" as J
+  rectangle "Models (Mongoose)\nTour, Departure, Order, Passenger, Payment, ..." as MD
+}
+
+database "MongoDB Atlas" as DB
+
+UIC --> R : HTTP
+UIA --> R : HTTP
+R --> M
+M --> C
+C --> S
+J --> S
+S --> MD
+MD --> DB
+@enduml

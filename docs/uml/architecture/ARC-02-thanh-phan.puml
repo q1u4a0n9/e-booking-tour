@@ -1,0 +1,49 @@
+@startuml ARC-02-thanh-phan
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam component {
+  BackgroundColor #F7F7F7
+  BorderColor #444444
+}
+left to right direction
+title ARC-02. Sơ đồ thành phần và hệ thống bên ngoài
+
+actor "Khách hàng" as KH
+actor "Nhân viên" as NV
+
+node "E-Booking Tour (Express)" as APPNODE {
+  [Website khách hàng] as WEB
+  [Trang quản trị] as ADMIN
+  [Phân hệ đặt tour\n(giỏ hàng, giữ chỗ)] as BOOK
+  [Phân hệ thanh toán] as PAY
+  [Phân hệ quản lý tour\nvà lịch khởi hành] as TOUR
+  [Phân hệ đơn hàng,\nhoàn tiền, thống kê] as ORD
+  [Xác thực và phân quyền] as AUTH
+  [Bộ hẹn giờ] as JOB
+  [Gửi email] as MAIL
+  [Lưu ảnh] as UP
+}
+
+database "MongoDB Atlas" as DB
+cloud "VNPay (sandbox)" as VNP
+cloud "ZaloPay (sandbox)" as ZLP
+cloud "Gmail SMTP" as SMTP
+cloud "Cloudinary" as CLD
+
+KH --> WEB
+NV --> ADMIN
+WEB --> BOOK
+WEB --> PAY
+ADMIN --> AUTH
+ADMIN --> TOUR
+ADMIN --> ORD
+BOOK --> MAIL
+JOB --> BOOK : trả chỗ đơn quá hạn
+PAY --> VNP : tạo yêu cầu, IPN
+PAY --> ZLP : tạo yêu cầu, callback
+MAIL --> SMTP
+TOUR --> UP
+UP --> CLD
+APPNODE --> DB : mọi phân hệ đọc/ghi\nqua Mongoose
+@enduml

@@ -1,0 +1,124 @@
+@startuml DB-01-so-do-collection
+!pragma layout smetana
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam linetype ortho
+skinparam class {
+  BackgroundColor #F7F7F7
+  BorderColor #444444
+}
+hide circle
+hide methods
+title DB-01. Sơ đồ quan hệ các collection (MongoDB)
+
+entity "categories" as categories {
+  * _id : ObjectId
+  --
+  name, slug (unique)
+  parent : ObjectId
+  status, position, deleted
+}
+entity "tours" as tours {
+  * _id : ObjectId
+  --
+  code (unique), name, slug (unique)
+  category : ObjectId
+  locations : ObjectId[]
+  schedules : [{day, title, description}]
+  status, deleted, createdBy, updatedBy
+}
+entity "departures" as departures {
+  * _id : ObjectId
+  --
+  code (unique)
+  tourId : ObjectId
+  departureDate, returnDate, bookingDeadline
+  price* / priceNew* (3 loại khách)
+  seats, stock (tính chung)
+  outbound, inbound : {type, code, departTime,
+    arriveTime, from, to}
+  meetingPoint, meetingTime
+  note
+  locations : ObjectId[]
+  status
+}
+entity "cities" as cities {
+  * _id : ObjectId
+  --
+  name
+}
+entity "orders" as orders {
+  * _id : ObjectId
+  --
+  code (unique)
+  fullName, phone, email, address, note
+  items : [{departureId, tourName, departureDate,
+    locationFrom, quantity*, price*}]
+  subTotal, total, depositAmount, paidAmount
+  paymentMethod, paymentType, paymentStatus
+  status, holdExpiresAt, remainingDueDate
+  passengerInfoLater
+  history : [{from, to, note, actorId, at, kind}]
+}
+entity "passengers" as passengers {
+  * _id : ObjectId
+  --
+  orderId : ObjectId
+  departureId : ObjectId
+  fullName, gender, birthday, type
+  idNumber, passportNumber,
+  passportExpiry, nationality
+}
+entity "payments" as payments {
+  * _id : ObjectId
+  --
+  orderId : ObjectId
+  gateway, transactionCode (unique)
+  kind, amount, status, paidAt
+  recordedBy : ObjectId
+}
+entity "cancel-requests" as cancels {
+  * _id : ObjectId
+  --
+  orderId : ObjectId
+  source, reason, feePercent
+  feeAmount, refundAmount, status
+  handledBy : ObjectId
+}
+entity "refunds" as refunds {
+  * _id : ObjectId
+  --
+  orderId : ObjectId
+  cancelRequestId : ObjectId
+  amount, status, transactionCode
+  handledBy : ObjectId
+}
+entity "accounts-admin" as accounts {
+  * _id : ObjectId
+  --
+  email (unique), password (bcrypt)
+  fullName, phone, avatar
+  role : ObjectId
+  status, deleted
+}
+entity "roles" as roles {
+  * _id : ObjectId
+  --
+  name, description
+  permissions : String[]
+}
+
+categories ||--o{ categories : parent
+categories ||--o{ tours
+tours ||--o{ departures
+tours }o--|{ cities : locations
+departures }o--|{ cities : locations
+departures ||--o{ orders : items.departureId
+departures ||--o{ passengers : departureId
+orders ||--o{ passengers
+orders ||--o{ payments
+orders ||--o{ cancels
+orders ||--o{ refunds
+cancels |o--o| refunds
+roles ||--o{ accounts
+@enduml

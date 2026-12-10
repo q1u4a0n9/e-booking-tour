@@ -1,0 +1,69 @@
+@startuml ACT-02-thanh-toan
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F7F7F7
+skinparam ActivityBorderColor #444444
+title ACT-02. Thanh toán trực tuyến (UC05)
+
+|Khách hàng|
+start
+:Bấm "Thanh toán" (sau khi đặt
+hoặc từ trang tra cứu đơn);
+|Hệ thống|
+if (Đơn còn được thanh toán?) then (không)
+  |Khách hàng|
+  :Nhận thông báo đơn đã hết hạn / đã hủy;
+  stop
+else (có)
+endif
+|Hệ thống|
+:Xác định số tiền: 70% hoặc 100% (lần đầu),
+phần còn lại (đơn đã cọc);
+:Tạo yêu cầu thanh toán có chữ ký bảo mật;
+|Cổng thanh toán|
+:Hiển thị trang thanh toán (QR / thẻ ATM);
+|Khách hàng|
+:Xác thực và thanh toán;
+|Cổng thanh toán|
+:Xử lý giao dịch;
+:Gửi kết quả giao dịch kèm chữ ký về hệ thống;
+|Hệ thống|
+if (Chữ ký và số tiền khớp?) then (không)
+  :Từ chối kết quả, ghi cảnh báo;
+  stop
+else (có)
+endif
+if (Kết quả đã ghi nhận trước đó?) then (rồi)
+  :Bỏ qua (chỉ ghi nhận một lần);
+  stop
+else (chưa)
+endif
+if (Giao dịch thành công?) then (không)
+  |Khách hàng|
+  :Thấy "Thanh toán thất bại",
+  có thể thanh toán lại trong hạn;
+  stop
+else (có)
+endif
+|Hệ thống|
+if (Đơn đã "Hết hạn"?) then (có)
+  :Thử giữ lại chỗ cho đơn;
+  if (Còn đủ chỗ?) then (không)
+    :Tạo yêu cầu hoàn tiền cho kế toán;
+    |Khách hàng|
+    :Nhận email báo hết chỗ, sẽ được hoàn tiền;
+    stop
+  else (có)
+  endif
+else (không)
+endif
+|Hệ thống|
+:Lưu giao dịch;
+:Cập nhật thanh toán: "Đã cọc" / "Đã thanh toán";
+:Lần đầu: đơn chuyển "Chờ xác nhận",
+bỏ hạn giữ chỗ;
+:Gửi email biên nhận;
+|Khách hàng|
+:Xem trang thanh toán thành công;
+stop
+@enduml
