@@ -1,20 +1,14 @@
+// HomeController (sơ đồ lớp CLS-04): index() hiển thị trang chủ.
+// Thêm health() cho Docker, Render, CD kiểm tra app còn sống (không có trong sơ đồ vì là phần vận hành).
 const database = require("../config/database");
 
-// GET / : trang chào, cho biết app đã chạy và CSDL đã kết nối chưa.
+// GET / : trang chủ, render views/client/pages/home.pug qua layout trang khách.
+// GĐ4 sẽ gọi TourService để lấy tour, thành phố đổ vào trang.
 module.exports.index = (req, res) => {
-  const dbText = database.isConnected() ? "đã kết nối" : "chưa kết nối";
-
-  res.send(`<!DOCTYPE html>
-<html lang="vi">
-  <head>
-    <meta charset="utf-8">
-    <title>E-Booking Tour</title>
-  </head>
-  <body>
-    <h1>E-Booking Tour</h1>
-    <p>Khung dự án đang chạy. Cơ sở dữ liệu: <b>${dbText}</b>.</p>
-  </body>
-</html>`);
+  res.render("client/pages/home", {
+    pageTitle: "Trang chủ",
+    activeMenu: "home"
+  });
 };
 
 // GET /health : trả JSON, mã 200 nếu CSDL đã kết nối, 503 nếu chưa.

@@ -10,11 +10,13 @@ const createRequest = ({ method = "GET", accepts = "html" } = {}) => ({
   accepts: jest.fn().mockReturnValue(accepts)
 });
 
+// res giả. render() giả gọi lại callback với HTML có chứa message, như Pug render xong.
 const createResponse = () => {
   const res = { headersSent: false };
   res.status = jest.fn().mockReturnValue(res);
   res.json = jest.fn().mockReturnValue(res);
   res.send = jest.fn().mockReturnValue(res);
+  res.render = jest.fn((view, data, callback) => callback(null, `<main>${data.message}</main>`));
   return res;
 };
 
@@ -72,7 +74,7 @@ describe("errorHandler", () => {
     expect(console.error).toHaveBeenCalled();
   });
 
-  test("errorHandler_RequestGetTuTrinhDuyet_TraTrangHtml", () => {
+  test("errorHandler_RequestGetTuTrinhDuyet_RenderTrangLoiPug", () => {
     // Arrange
     const req = createRequest({ method: "GET", accepts: "html" });
     const res = createResponse();
@@ -80,24 +82,46 @@ describe("errorHandler", () => {
     // Act
     errorHandler(new AppError("Không tìm thấy trang bạn yêu cầu.", 404), req, res, jest.fn());
 
-    // Assert
+    // Assert: render đúng view với mã lỗi và thông báo, không trả JSON
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).not.toHaveBeenCalled();
+    expect(res.render).toHaveBeenCalledWith(
+      "client/pages/error",
+      expect.objectContaining({ status: 404, message: "Không tìm thấy trang bạn yêu cầu." }),
+      expect.any(Function)
+    );
     expect(res.send).toHaveBeenCalledWith(expect.stringContaining("Không tìm thấy trang"));
   });
 
-  test("errorHandler_ThongBaoCoTheHtml_DuocEscape", () => {
-    // Arrange: thông báo có ký tự < > (ví dụ dữ liệu người dùng lọt vào câu lỗi)
+  test("errorHandler_RenderPugLoi_DungTrangDuPhongDaEscape", () => {
+    // Arrange: layout Pug bị lỗi; thông báo có ký tự < > (dữ liệu người dùng lọt vào câu lỗi)
     const req = createRequest();
     const res = createResponse();
+    res.render.mockImplementation((view, data, callback) => callback(new Error("Lỗi cú pháp Pug")));
 
     // Act
     errorHandler(new AppError("<script>alert(1)</script>", 400), req, res, jest.fn());
 
-    // Assert: không chèn được mã script vào trang (chống XSS)
+    // Assert: vẫn trả trang lỗi, và không chèn được mã script vào trang (chống XSS)
     const html = res.send.mock.calls[0][0];
+    expect(res.status).toHaveBeenCalledWith(400);
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
+  });
+
+  test("errorHandler_RenderNemLoiNgay_VanTraTrangDuPhong", () => {
+    // Arrange: app chưa cấu hình view engine thì res.render ném lỗi đồng bộ
+    const res = createResponse();
+    res.render.mockImplementation(() => {
+      throw new Error("No default engine was specified");
+    });
+
+    // Act
+    errorHandler(new AppError("Không tìm thấy trang bạn yêu cầu.", 404), createRequest(), res, jest.fn());
+
+    // Assert
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.send).toHaveBeenCalledWith(expect.stringContaining("Không tìm thấy trang"));
   });
 
   test.each([

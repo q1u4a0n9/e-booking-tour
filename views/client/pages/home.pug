@@ -1,0 +1,94 @@
+//- Trang chủ (màn hình C1, UC01, UC08), chuyển từ FE-preview/index.html.
+//- GĐ1: nội dung tĩnh. GĐ4 nối dữ liệu: điểm khởi hành cho ô tìm kiếm (City),
+//- ưu đãi giờ chót, danh sách tour trong nước / nước ngoài (giá "từ" theo lịch gần nhất).
+extends ../layouts/default.pug
+
+block main
+  //- Section 1: ô tìm kiếm (UC01) – gửi GET /search
+  .section-1
+    .container
+      .inner-wrap
+        h1.inner-title
+          | Du lịch Châu Á - Khám phá Mỹ, Úc, Âu
+          br
+          | Đi nơi đâu bạn muốn
+        p.inner-desc Hãy cùng #{site.websiteName} đi chinh phục những thử thách mới nào!!!
+        form.inner-form#search-form(action="/search" method="GET")
+          .inner-box.inner-from
+            .inner-input-group
+              img.inner-icon(alt="" src="/assets/images/icon-address.svg")
+              select.inner-input#search-from(name="from" aria-label="Khởi hành từ")
+                option(value="") Khởi hành từ
+                each city in (cities || [])
+                  option(value=city.id)= city.name
+          .inner-box.inner-address
+            .inner-input-group
+              img.inner-icon(alt="" src="/assets/images/icon-address.svg")
+              input.inner-input#search-to(placeholder="Bạn muốn đi đâu?" type="text" name="to" aria-label="Điểm đến")
+          .inner-box.inner-user
+            .inner-input-group
+              img.inner-icon(alt="" src="/assets/images/icon-user.svg")
+              select.inner-input#search-guests(name="guests" aria-label="Số khách")
+                option(value="") Số khách
+                - for (let n = 1; n <= 10; n++)
+                  option(value=n) #{n} khách
+          .inner-box.inner-calendar
+            .inner-input-group
+              img.inner-icon(alt="" src="/assets/images/icon-calendar.svg")
+              input.inner-input#search-date(type="date" name="date" aria-label="Ngày đi từ")
+          button.inner-button(type="submit")
+            i.fa-solid.fa-magnifying-glass
+            | Tìm Kiếm
+
+  //- Section 4: tour trong nước (GĐ4 đổ dữ liệu)
+  .section-4
+    .container
+      h2.box-title Tour Trong Nước
+      .empty-box Danh sách tour đang được cập nhật.
+      .inner-button
+        a.button-outline(href="/category/tour-trong-nuoc") Xem tất cả
+
+  .section-5
+    .container
+      .inner-image
+        a(href="/category/tour-trong-nuoc")
+          img(alt="Tour trong nước" src="/assets/images/banner-4.jpg")
+
+  //- Section 6: tour nước ngoài (GĐ4 đổ dữ liệu)
+  .section-4
+    .container
+      h2.box-title Tour Nước Ngoài
+      .empty-box Danh sách tour đang được cập nhật.
+      .inner-button
+        a.button-outline(href="/category/tour-nuoc-ngoai") Xem tất cả
+
+  .section-5
+    .container
+      .inner-image
+        a(href="/category/tour-nuoc-ngoai")
+          img(alt="Tour nước ngoài" src="/assets/images/banner-5.jpg")
+
+  //- Section 8: tin tức (nội dung tĩnh như code mẫu, chưa có chức năng quản lý bài viết)
+  -
+    const news = [
+      { image: "/assets/images/blog-1.jpg", date: "23/05/2024", title: "Homestay “cổ tích” giữa Đà Lạt mộng mơ" },
+      { image: "/assets/images/blog-2.jpg", date: "23/05/2024", title: "Top 5 điểm check in độc đáo tại Singapore",
+        desc: "Tuy đảo quốc Sư Tử không phải là một quốc gia rộng lớn nhưng các địa điểm du lịch tại Singapore chưa từng đánh mất sức hút đối với cộng đồng xê dịch quốc tế." },
+      { image: "/assets/images/blog-3.jpg", date: "23/05/2024", title: "Đặc sản không thể bỏ qua khi đến với Đà Nẵng – Hội An" },
+      { image: "/assets/images/blog-4.jpg", date: "23/05/2024", title: "Đảo Phú Quý Bình Thuận hot trend năm 2024" },
+      { image: "/assets/images/blog-5.jpg", date: "23/05/2024", title: "Trekking cắm trại tại Đà Lạt – Cảm nhận Đà Lạt qua từng bước chân" }
+    ]
+  .section-8#tin-tuc
+    .container
+      h2.box-title Tin Tức Mới
+      .inner-wrap
+        each post, index in news
+          div(class=(index === 1 ? "blog-item-2" : "blog-item"))
+            a(href="#")
+              .inner-image
+                img(alt="" src=post.image)
+              .inner-content
+                .inner-date= post.date
+                h3.inner-title= post.title
+                if post.desc
+                  .inner-desc= post.desc

@@ -53,7 +53,8 @@ const escapeHtml = (text) => String(text)
   .replace(/>/g, "&gt;")
   .replace(/"/g, "&quot;");
 
-const errorPage = (status, message) => `<!DOCTYPE html>
+// Trang lỗi dự phòng, chỉ dùng khi chính việc render Pug bị lỗi (ví dụ lỗi cú pháp trong layout).
+const fallbackPage = (status, message) => `<!DOCTYPE html>
 <html lang="vi">
   <head><meta charset="utf-8"><title>Lỗi ${status} - E-Booking Tour</title></head>
   <body>
@@ -84,5 +85,18 @@ module.exports.errorHandler = (error, req, res, next) => {
     return res.json({ code: "error", message: message });
   }
 
-  return res.send(errorPage(status, message));
+  // Trang lỗi dùng layout trang khách (views/client/pages/error.pug).
+  // Render hỏng (báo qua callback hoặc ném lỗi ngay) thì dùng trang dự phòng.
+  const sendFallback = (renderError) => {
+    console.error("Không render được trang lỗi:", renderError);
+    return res.send(fallbackPage(status, message));
+  };
+
+  try {
+    return res.render("client/pages/error", { pageTitle: `Lỗi ${status}`, status, message }, (renderError, html) => {
+      return renderError ? sendFallback(renderError) : res.send(html);
+    });
+  } catch (renderError) {
+    return sendFallback(renderError);
+  }
 };

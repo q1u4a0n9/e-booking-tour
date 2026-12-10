@@ -1,0 +1,12 @@
+//- Trang lỗi của phân hệ khách: errorHandler render khi request GET lỗi (404, 500...).
+//- Biến: status (mã HTTP), message (câu thông báo đã lọc, không lộ chi tiết bên trong).
+extends ../layouts/default.pug
+
+block main
+  .page-error
+    .container
+      img(src="/assets/images/error-404.svg" alt="")
+      h1.inner-title= status === 404 ? "Không tìm thấy trang" : "Đã có lỗi xảy ra"
+      p.inner-desc= message
+      a.button-outline(href="/") Về trang chủ
+      p.inner-code Mã lỗi #{status}

@@ -1,0 +1,24 @@
+//- Layout chung trang khách (chuyển từ FE-preview: phần <head> + assets/js/client/layout.js).
+//- Trang con: extends ../layouts/default rồi viết block main (và block scripts nếu cần JS riêng).
+//- Biến dùng: pageTitle (mỗi trang), settingWebsiteInfo (app.locals, sau này lấy từ CSDL),
+//- categoryTree (cây danh mục cho menu, GĐ3), activeMenu ("home", "lookup"...).
+- const site = settingWebsiteInfo || {}
+doctype html
+html(lang="vi")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1.0")
+    title #{pageTitle ? pageTitle + " - " : ""}#{site.websiteName}
+    link(rel="icon" href=(site.favicon || "/assets/images/logo.svg"))
+    link(rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css")
+    link(rel="stylesheet" href="/assets/css/client.css")
+    block head
+  body
+    include ../partials/header.pug
+
+    block main
+
+    include ../partials/footer.pug
+
+    script(src="/assets/js/client/layout.js")
+    block scripts

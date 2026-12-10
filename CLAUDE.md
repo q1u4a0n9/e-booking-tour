@@ -54,13 +54,14 @@ Thư mục: `config/`, `routes/`, `middlewares/`, `controllers/`, `services/`, `
 - Tiền là số nguyên VND. Công thức tiền và chỗ nằm ở `helpers/booking.helper.js` (hàm thuần, đã có test): model và service gọi lại, không viết lại.
 - Model kế thừa AuditableEntity: `schema.plugin(auditPlugin)`; chỉ kế thừa BaseEntity: `{ timestamps: true }` (bản Thiết kế mục 2.6).
 - Test Jest mẫu AAA, tên `tenHam_DieuKien_KetQua`, mock model/module ngoài; mỗi service mới có unit test; test API bằng Supertest gọi `app.js`.
+- View: trang khách `extends ../layouts/default.pug` (`views/client`), trang quản trị dùng `views/admin/layouts/default.pug` với biến `account`, `role`, `adminMenu = visibleMenu(permissions)` (`helpers/admin-menu.helper.js`), `activeMenu`, `menuCounts`. Chuyển HTML từ FE-preview sang Pug, JS trình duyệt viết lại theo từng trang trong `public/assets/js/` (không chép `data.js`, `store.js` dữ liệu giả).
 - Comment tiếng Việt, ngắn. ESLint: `eqeqeq`, `prefer-const`, `no-var`.
 
 ## Bảo mật và môi trường
 
 - Không đọc, in, commit `.env`. Biến mới thêm vào `.env.example` và nhắc Quân nhập trên Render.
 - Không để bí mật trong log, view, JS ở `public/`.
-- Render Free chặn cổng ra 465/587 nên Gmail SMTP không chạy trên server: email (OTP, xác nhận, nhắc) phải qua dịch vụ gửi mail bằng HTTPS API; dịch vụ cụ thể hỏi Quân trước khi chọn.
+- Render Free chặn cổng ra 465/587 nên Gmail SMTP (nodemailer như code mẫu) không chạy trên server. Email (OTP, xác nhận, nhắc) gửi qua **Gmail API** bằng HTTPS (Quân chọn 10/12): OAuth2 refresh token, quyền `gmail.send`, biến `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER`. Màn hình đồng ý OAuth để chế độ Testing thì refresh token hết hạn sau 7 ngày: chuyển In production, hoặc lấy token mới trước buổi chấm.
 - MongoDB phải là replica set (Docker `rs0` hoặc Atlas) mới dùng được transaction.
 
 ## Phối hợp giữa các phiên
@@ -78,6 +79,23 @@ Thư mục: `config/`, `routes/`, `middlewares/`, `controllers/`, `services/`, `
 6. **GĐ6 thanh toán**: `PaymentService`, VNPay (IPN, `Payment.transactionCode` unique) rồi ZaloPay (SEQ-03).
 7. **GĐ7 đơn hàng quản trị**: xác nhận, hành khách, hủy, hoàn tiền, đổi lịch, ExpireHoldJob, DailyOrderJob, email (SEQ-04..08).
 
+### Thứ tự bước nhỏ theo bài giảng 28Tech (`..\thamkhao.txt`)
+
+Bài trong `thamkhao.txt` chỉ dùng làm **thứ tự bước nhỏ** (mỗi bước ≈ một commit hoặc một PR nhỏ). **Nội dung** mỗi bước vẫn theo thiết kế. Không làm lại bước đã xong.
+
+| GĐ | Thứ tự bước theo thamkhao.txt | Khác 28Tech theo thiết kế |
+|---|---|---|
+| 1 nền (xong) | Khởi tạo → (Nodemon) → Pug → file tĩnh → kết nối DB → tách Model, Controller, Route, cấu hình DB → Header → Footer → Trang chủ → mixin → layout admin | `node --watch` thay Nodemon; Docker + CI/CD có từ đầu; giao diện lấy từ FE-preview, bỏ Box Contact; thêm `asyncHandler`, `errorHandler`, plugin audit, seed `City`; đường dẫn admin cố định `/admin`, không dùng `global.pathAdmin` |
+| 2 xác thực + RBAC | Trang đăng nhập → BcryptJS, Joi → đăng nhập cơ bản → JWT → đăng xuất → đường dẫn bảo mật → nhớ mật khẩu → quên mật khẩu → OTP → đổi mật khẩu → tài khoản trên header → nhóm quyền (tạo, danh sách, sửa) → tài khoản quản trị (tạo, danh sách, sửa) → thông tin cá nhân, đổi mật khẩu → phân quyền | **Bỏ trang Đăng ký** (R03); **RBAC 24 mã quyền làm ngay ở GĐ2** (28Tech để cuối): `requirePermission` cho mọi route `/admin`, menu theo quyền, trang 403, seed 5 nhóm quyền + tài khoản quản trị đầu; OTP vá Y6 (`crypto.randomInt`, `attempts`, xóa mã sau khi dùng, phiên đặt lại ngắn hạn); email qua Gmail API bằng HTTPS thay cho nodemailer SMTP (đề xuất #2); đổi mật khẩu phải nhập mật khẩu cũ; không tự đổi nhóm quyền của mình |
+| 3 danh mục, tour, lịch khởi hành | Danh mục: tạo cơ bản → Cloudinary → slug → danh mục cha → validate → thông báo → danh sách → sửa → xóa → lọc (trạng thái, người tạo, ngày tạo, xóa lọc) → đổi trạng thái → tìm kiếm → phân trang. Tour: tạo → danh sách → sửa → xóa → thùng rác, khôi phục, xóa vĩnh viễn → upload ảnh TinyMCE. Thông tin website | Tour bỏ giá, số chỗ, ngày đi; **thêm `Departure`** sau tour (tạo nhiều ngày, sửa giá/chỗ, chốt đoàn, danh sách đoàn); xóa vĩnh viễn từ chối nếu tour đã có đơn (R08); `parent` không được là chính nó; `requirePermission` đặt trước multer, multer có `limits`/`fileFilter`; TinyMCE tự host; thông tin website thêm `bankName`, `bankAccount`, `bankOwner` |
+| 4 website khách | Data Top Header, Header, Section 2, Section 4 → đăng ký nhận tin → breadcrumb, danh sách tour, bộ lọc → tìm kiếm, trang kết quả → chi tiết tour (breadcrumb, ảnh, chuyến đi, thông tin, lịch trình) → thêm vào giỏ → mini cart → giỏ hàng (cập nhật số lượng, xóa, chỉ tính dòng đã chọn) | Giá "từ" và số chỗ lấy từ `Departure` (R04); chi tiết tour có lịch theo tháng, "Đặt ngay"; giỏ theo `departureId`, kiểm hạn đặt (R07), số khách (R11); lọc theo ngày, giá ở `Departure`; escape regex, ép kiểu query (Y1, Y4); đăng ký lại email đã xóa thì khôi phục |
+| 5 đặt tour | Đặt hàng (giao diện tĩnh → tính năng) → trang đặt thành công | Thay bằng `BookingService.createOrder`: **giữ chỗ nguyên tử trong transaction** (SEQ-01) + test tranh chỗ cuối (SEQ-02); Joi + `pick`; cọc 70%; hạn giữ 15 phút / 24 giờ; **hành khách** hoặc "nhân viên liên hệ lấy thông tin"; mã đơn duy nhất; tra cứu đơn (UC06) không để SĐT trong URL, ép kiểu (Y4, Y20) |
+| 6 thanh toán | ZaloPay: tạo đơn → thanh toán thử → xử lý kết quả. VNPay: tạo đơn → xử lý kết quả | Làm VNPay trước; **thêm IPN và lưu `Payment`** (`transactionCode` unique); so số tiền với `Order.amountDue()`; cập nhật có điều kiện; tiền về khi đơn hết hạn: còn chỗ giữ lại, hết chỗ tạo hoàn tiền (R16) (SEQ-03) |
+| 7 quản trị đơn | Quản lý đơn hàng → chỉnh sửa đơn hàng (admin) → thống kê (thông số tổng quan, biểu đồ doanh thu) | Không có "sửa trạng thái tự do": xác nhận đơn, nhập hành khách, ghi nhận tiền offline, thu phần còn lại, duyệt hủy, hoàn tiền, đổi lịch, bớt khách (SEQ-04..08); `ExpireHoldJob`, `DailyOrderJob`; tổng quan dùng `aggregate`, chỉ cộng tiền đã thu (R20) |
+
 ## Trạng thái
 
-- 10/12/2026 – GĐ1 đang làm: PR tài liệu (CLAUDE.md, `docs/`).
+- **GĐ1 xong (10/12/2026)**, 3 PR xếp chồng, merge theo thứ tự: `feature/gd1-tai-lieu` (CLAUDE.md, `docs/`) → `feature/gd1-nen-xu-ly-loi` (asyncHandler, AppError, notFound/errorHandler, audit plugin, City + `yarn seed`, Supertest) → `feature/gd1-layout-pug` (layout Pug khách/quản trị, `public/assets`, trang chủ, trang lỗi, menu theo quyền). 70 test xanh (11 bộ). Seed thử với Mongo Docker: lần 1 thêm 8 thành phố, lần 2 thêm 0.
+- `helpers/booking.helper.js` đã đối chiếu: quy tắc khớp R15, R17; bảng ánh xạ sang phương thức Entity ở đầu file (GĐ5 nối vào model, thêm `amountDue`, tính `daysLeft`).
+- Đề xuất sửa thiết kế `docs/de-xuat-sua-thiet-ke.md` #1–#5: Quân đồng ý tất cả (10/12), code làm theo đề xuất; Claude Docs/UML chờ phiên sửa tài liệu cập nhật. #2: email qua Gmail API (Quân chọn 10/12).
+- **GĐ2 bắt đầu từ**: `config/permission.js` (24 mã, Thiết kế 4.3) → model `Role` (`hasPermission`), `AccountAdmin` (`checkPassword`, `can`) dùng `auditPlugin` → seed 5 nhóm quyền (Điều hành, Bán hàng, Kế toán, Quản trị, Giám đốc) + tài khoản quản trị đầu trong `scripts/seed.js` → `AuthController`/`AuthService` đăng nhập JWT cookie (chép `loginPost` code mẫu) → middleware xác thực gắn `account`, `role`, `adminMenu` cho layout quản trị → `requirePermission(...codes)` cho mọi route `/admin` + trang 403 → `EmailService.send(to, subject, html)` (CLS-04) gọi Gmail API bằng `fetch`: đổi refresh token lấy access token, POST `users/me/messages/send` với thư MIME mã base64url (tiêu đề tiếng Việt phải mã hóa đúng), lỗi thì ném ra, có unit test mock `fetch` → OTP (vá Y6). Thêm `cookie-parser`, `jsonwebtoken`, `bcryptjs`, `joi`; biến `JWT_SECRET` và 4 biến `GMAIL_*` vào `.env.example`, nhắc Quân nhập trên Render.

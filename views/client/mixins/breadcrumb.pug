@@ -1,0 +1,17 @@
+//- Ảnh nền + tiêu đề + đường dẫn phân cấp ở đầu trang danh sách, chi tiết tour, giỏ hàng...
+//- (chuyển từ Layout.breadcrumb của FE-preview, giống mixin box-breadcrumb của code mẫu).
+//- Dùng: include ../mixins/breadcrumb.pug
+//-       +box-breadcrumb("Giỏ hàng", [{ title: "Trang chủ", link: "/" }, { title: "Giỏ hàng" }])
+mixin box-breadcrumb(title, list, image)
+  .box-breadcrumb
+    .inner-image
+      img(alt="" src=(image || "/assets/images/banner-6.jpg"))
+    .inner-content
+      .container
+        h1.inner-title= title
+        nav.inner-list
+          ul
+            each item in (list || [])
+              li
+                a(href=(item.link || "#"))= item.title
+                i.fa-solid.fa-angles-right
