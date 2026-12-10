@@ -74,6 +74,20 @@ describe("errorHandler", () => {
     expect(console.error).toHaveBeenCalled();
   });
 
+  test("errorHandler_AppError503_HienCauCuaServiceVaVanGhiLog", () => {
+    // Arrange: service chủ động báo lỗi 5xx bằng câu viết sẵn (ví dụ gửi email thất bại)
+    const req = createRequest({ method: "POST" });
+    const res = createResponse();
+
+    // Act
+    errorHandler(new AppError("Không gửi được email, vui lòng thử lại sau", 503), req, res, jest.fn());
+
+    // Assert
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.json).toHaveBeenCalledWith({ code: "error", message: "Không gửi được email, vui lòng thử lại sau" });
+    expect(console.error).toHaveBeenCalled();
+  });
+
   test("errorHandler_RequestGetTuTrinhDuyet_RenderTrangLoiPug", () => {
     // Arrange
     const req = createRequest({ method: "GET", accepts: "html" });

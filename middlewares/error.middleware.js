@@ -24,14 +24,15 @@ const statusOf = (error) => {
   return 500;
 };
 
-// Câu thông báo cho người dùng. Chỉ AppError mới hiện nguyên câu của nó;
-// lỗi khác dùng câu chung để không lộ chi tiết bên trong (tên collection, đường dẫn file...).
+// Câu thông báo cho người dùng. Chỉ AppError mới hiện nguyên câu của nó (kể cả AppError 5xx
+// do service chủ động viết, ví dụ "Không gửi được email"); lỗi khác dùng câu chung để không
+// lộ chi tiết bên trong (tên collection, đường dẫn file...).
 const messageOf = (error, status) => {
-  if (status >= 500) {
-    return SERVER_ERROR_MESSAGE;
-  }
   if (error instanceof AppError) {
     return error.message;
+  }
+  if (status >= 500) {
+    return SERVER_ERROR_MESSAGE;
   }
   if (error.type === "entity.parse.failed") {
     return "Dữ liệu gửi lên không đúng định dạng JSON.";

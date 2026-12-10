@@ -26,3 +26,24 @@ describe("renderEmail", () => {
     expect(() => renderEmail(name)).toThrow("Tên mẫu email không hợp lệ");
   });
 });
+
+describe("renderEmail otp (UC12)", () => {
+  test("renderEmail_Otp_CoTenMaVaThoiHan", () => {
+    // Act
+    const html = renderEmail("otp", { fullName: "Phạm Thị Hương", otp: "012345", minutes: 5 });
+
+    // Assert
+    expect(html).toContain("Xin chào Phạm Thị Hương");
+    expect(html).toContain(">012345<");
+    expect(html).toContain("hết hạn sau 5 phút");
+    expect(html).toContain("chỉ dùng được một lần");
+  });
+
+  test("renderEmail_OtpTenCoMaHtml_TuEscape", () => {
+    // Act
+    const html = renderEmail("otp", { fullName: "<img src=x onerror=alert(1)>", otp: "123456", minutes: 5 });
+
+    // Assert
+    expect(html).not.toContain("<img");
+  });
+});

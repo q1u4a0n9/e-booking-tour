@@ -1,0 +1,9 @@
+//- Email mã OTP quên mật khẩu (UC12 bước 2). Biến: fullName, otp, minutes.
+extends layout.pug
+
+block content
+  p Xin chào #{fullName},
+  p Bạn vừa yêu cầu đặt lại mật khẩu trang quản trị #{website.websiteName}. Mã OTP của bạn là:
+  p(style="margin:20px 0;font-size:30px;font-weight:bold;letter-spacing:8px;color:#0b7a75;font-family:Consolas,monospace")= otp
+  p Mã hết hạn sau #{minutes} phút và chỉ dùng được một lần. Không đưa mã này cho bất kỳ ai.
+  p(style="color:#6b7280") Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này; mật khẩu của bạn không thay đổi.
