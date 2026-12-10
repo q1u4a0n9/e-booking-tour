@@ -36,6 +36,12 @@ docker compose up --build
 
 Mở http://localhost:3000 (trang chào) và http://localhost:3000/health (kiểm tra sức khỏe).
 
+Nạp dữ liệu ban đầu (thành phố, 5 nhóm quyền, tài khoản quản trị đầu tiên; thêm `--demo` để có tài khoản mẫu cho từng nhóm):
+
+```powershell
+docker compose exec app node scripts/seed.js --demo
+```
+
 ## Chạy trực tiếp trên máy
 
 Cần Node.js 22 và Yarn 1.
@@ -43,5 +49,6 @@ Cần Node.js 22 và Yarn 1.
 ```powershell
 yarn install
 docker compose up -d mongo
+yarn seed --demo
 yarn dev
 ```
