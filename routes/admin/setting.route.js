@@ -4,9 +4,10 @@ const router = require("express").Router();
 const settingController = require("../../controllers/admin/setting.controller");
 const roleController = require("../../controllers/admin/role.controller");
 const accountController = require("../../controllers/admin/account.controller");
-const comingSoonController = require("../../controllers/admin/coming-soon.controller");
 const roleValidate = require("../../validates/role.validate");
 const accountValidate = require("../../validates/account.validate");
+const settingValidate = require("../../validates/setting.validate");
+const { uploadFields } = require("../../middlewares/upload.middleware");
 const { validate } = require("../../middlewares/validate.middleware");
 const { requirePermission } = require("../../middlewares/permission.middleware");
 const { asyncHandler } = require("../../helpers/async-handler.helper");
@@ -14,9 +15,12 @@ const { asyncHandler } = require("../../helpers/async-handler.helper");
 // Cài đặt chung: ai có một trong ba quyền đều mở được, trang chỉ hiện thẻ đúng quyền.
 router.get("/list", requirePermission("setting-view", "account-manage", "role-manage"), settingController.list);
 
-// Thông tin website (UC26): làm ở GĐ3.
-router.get("/website-info", requirePermission("setting-view"),
-  comingSoonController.show({ key: "setting", label: "Thông tin website", stage: "GĐ3" }));
+// Thông tin website (UC26): xem cần setting-view, sửa cần setting-edit (kể cả gọi thẳng API).
+// Quyền đứng trước multer (logo, favicon) và Joi.
+router.get("/website-info", requirePermission("setting-view"), asyncHandler(settingController.websiteInfo));
+router.patch("/website-info", requirePermission("setting-edit"),
+  uploadFields([{ name: "logo", maxCount: 1 }, { name: "favicon", maxCount: 1 }]),
+  validate(settingValidate.websiteInfo), asyncHandler(settingController.update));
 
 // Nhóm quyền (UC25): chỉ role-manage, kể cả gọi thẳng API (luồng *a).
 const roleManage = requirePermission("role-manage");

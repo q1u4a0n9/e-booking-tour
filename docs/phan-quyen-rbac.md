@@ -48,7 +48,10 @@ Trình duyệt ──cookie token──▶ verifyToken
 - **Least Privilege**: Giám đốc chỉ có `dashboard-view`, `order-view`; Bán hàng không thấy tiền, Kế toán không sửa tour.
 - **Phân tách nhiệm vụ**: Bán hàng xác nhận đơn (`order-confirm`), Kế toán ghi nhận tiền (`payment-record`) và hoàn tiền (`refund-process`).
 - **Không tự khóa mình ra ngoài** (trang Tài khoản UC24, Nhóm quyền UC25): không tự đổi nhóm quyền, không tự khóa tài khoản của mình, không bỏ `role-manage` khỏi nhóm của mình.
-- **Ghi dấu người thao tác**: plugin audit lưu `createdBy`, `updatedBy`, thời gian trên `Role`, `AccountAdmin`.
+- **Ghi dấu người thao tác**: plugin audit lưu `createdBy`, `updatedBy`, thời gian trên `Role`, `AccountAdmin`, `Category`, `Tour`, `Departure`; xóa mềm lưu `deletedBy`, `deletedAt`.
+- **Kiểm quyền trước khi đọc file** (GĐ3): route có ảnh xếp `requirePermission` → multer (`middlewares/upload.middleware.js`, 5 MB, chỉ ảnh) → Joi → controller, nên người không có quyền bị 403 trước khi server phải nhận file (`tests/api/category.api.test.js`, `tour.api.test.js`: "Tra403TruocKhiDocFile").
+- **Một đường dẫn nhiều hành động** (GĐ3, `PATCH .../change-multi`): route cho qua khi có `category-edit` HOẶC `category-delete`, controller kiểm đúng mã của hành động được chọn (đổi trạng thái cần `-edit`, xóa cần `-delete`).
+- **Xem và sửa tách mã** (GĐ3): Lịch khởi hành: Bán hàng có `departure-view` (xem, danh sách đoàn) nhưng chỉ Điều hành có `departure-edit` (thêm, sửa, chốt đoàn); Thông tin website: `setting-view` chỉ xem (form khóa), `setting-edit` mới lưu.
 - **Kiểm thử phân quyền là bắt buộc**, cả "được phép" và "bị từ chối":
   - `tests/unit/permission.middleware.test.js`, `account-admin.model.test.js`, `role.model.test.js`;
   - `tests/api/rbac.api.test.js`: ma trận 5 nhóm × mọi trang quản trị (200 hoặc 403), đổi quyền trong DB có hiệu lực ngay, và một test **duyệt toàn bộ route `/admin`**: route nào quên `requirePermission`/`allowAnyStaff` thì CI đỏ, không merge được.

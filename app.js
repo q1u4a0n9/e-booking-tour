@@ -5,6 +5,7 @@ const cookieParser = require("cookie-parser");
 const routes = require("./routes/index.route");
 const websiteDefault = require("./config/website");
 const { notFound, errorHandler } = require("./middlewares/error.middleware");
+const settingMiddleware = require("./middlewares/setting.middleware");
 
 const app = express();
 
@@ -15,8 +16,8 @@ app.set("view engine", "pug");
 // File tĩnh (CSS, ảnh, JS trình duyệt) chép từ FE-preview/assets: /assets/... → public/assets/...
 app.use(express.static(path.join(__dirname, "public")));
 
-// Biến dùng chung cho mọi view. Sau này middleware nạp bản ghi setting-website-info
-// vào res.locals.settingWebsiteInfo (res.locals được ưu tiên hơn app.locals).
+// Biến dùng chung cho mọi view: thông tin website mặc định. middlewares/setting.middleware.js nạp bản ghi
+// setting-website-info vào res.locals.settingWebsiteInfo (res.locals được ưu tiên hơn app.locals).
 app.locals.settingWebsiteInfo = websiteDefault;
 
 // Hàm định dạng ngày giờ (giờ Việt Nam), tiền VND cho mọi view: fmt.date(d), fmt.money(n)...
@@ -32,6 +33,10 @@ app.use(express.json());
 
 // Đọc cookie của request vào req.cookies (cookie "token" chứa JWT đăng nhập quản trị).
 app.use(cookieParser());
+
+// Thông tin website (tên, liên hệ, logo, tài khoản ngân hàng) do quản trị sửa ở UC26:
+// nạp vào res.locals.settingWebsiteInfo cho mọi trang (có bộ nhớ tạm 60 giây).
+app.use(settingMiddleware.websiteInfo);
 
 // Gắn các đường dẫn của website.
 app.use("/", routes);
