@@ -2,7 +2,7 @@
 //- Một trang cho cả "mọi tour" (/admin/departure/list) và "một tour" (/admin/tour/:id/departures).
 //- Biến: filter { tourId, status, keyword }, months [{ key, count }], month, rows [{ departure, form }],
 //-       tours (cho ô lọc), tour (đang xem một tour, hoặc null), template (giá trị điền sẵn khi thêm),
-//-       openAdd, can { edit }.
+//-       daysLeft (mỗi dòng), rule { min, warn, cancel } (R07), openAdd, can { edit, view }.
 extends ../layouts/default.pug
 include ../mixins/list.pug
 
@@ -112,6 +112,9 @@ block main
                   .progress(class=(pct >= 100 ? "is-full" : (pct < 50 ? "is-low" : null)))
                     i(style=`width:${Math.min(100, pct)}%`)
                   | #{booked} / #{d.seats}
+                  //- R07: chưa đủ 10 khách khi còn ≤ 10 ngày thì cảnh báo; còn ≤ 7 ngày thì gợi ý hủy lịch.
+                  if (d.status === "open" || d.status === "full") && row.daysLeft >= 0 && row.daysLeft <= rule.warn && booked < rule.min
+                    .warn-text Chưa đủ #{rule.min} khách, còn #{row.daysLeft} ngày#{row.daysLeft <= rule.cancel ? " – cân nhắc hủy lịch (R07)" : ""}
                 td.inner-nowrap= fmt.date(d.bookingDeadline)
                 td
                   span(class=`badge ${st[1]}`)= st[0]
@@ -119,6 +122,10 @@ block main
                   .row-actions
                     if can.edit && d.status !== "cancelled"
                       button.btn.btn-light.btn-sm(type="button" data-edit=JSON.stringify(row.form) data-tour=String(d.tourId._id)) Sửa
+                    if can.edit && (d.status === "open" || d.status === "full") && row.daysLeft >= 0
+                      button.btn.btn-outline.btn-sm(type="button" data-close=String(d._id) data-code=d.code data-info=`${fmt.date(d.departureDate)} (đã có ${booked} / ${d.seats} khách)`) Chốt đoàn
+                    if can.view
+                      a.btn.btn-light.btn-sm(href=`/admin/departure/${d._id}/group-list`) Danh sách đoàn
           else
             tr
               td(colspan="7")

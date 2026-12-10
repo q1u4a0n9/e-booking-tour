@@ -280,3 +280,28 @@ module.exports.templateFor = async (tour) => {
     meetingPoint: "", meetingTime: "", note: ""
   };
 };
+
+// Chốt đoàn: ngừng nhận khách (CLS-05: close(id); UC15.1 bước 6, UC20). Thường làm ở ngày đi −7,
+// lúc công ty quyết định lịch đi hay hủy (đủ 10 khách, R07). Lệnh có điều kiện: chỉ chốt lịch đang
+// Mở bán hoặc Hết chỗ, nên bấm hai lần hay hai người cùng bấm cũng chỉ ghi một lần.
+module.exports.close = async (id, actor) => {
+  const result = await Departure.updateOne(
+    { _id: id, deleted: false, status: { $in: ["open", "full"] } },
+    { $set: { status: "closed", updatedBy: actor._id } }
+  );
+  const departure = await module.exports.getDeparture(id);
+  if (result.modifiedCount === 0) {
+    const label = { closed: "Đã chốt đoàn", cancelled: "Đã hủy" }[departure.status] || departure.status;
+    throw new AppError(`Lịch ${departure.code} đang ở trạng thái "${label}", không chốt đoàn được!`, 409);
+  }
+  return departure;
+};
+
+// Số ngày còn lại đến ngày đi (theo ngày giờ Việt Nam), dùng cho cảnh báo R07 ở danh sách lịch.
+module.exports.daysLeft = (departure, now = new Date()) => daysBetween(todayVN(now), parseDateVN(toInputDate(departure.departureDate)));
+
+// R07: lịch chưa đủ 10 khách trước ngày đi 7 ngày thì công ty hủy lịch đó. Danh sách lịch cảnh báo
+// từ 10 ngày trước để Điều hành, Bán hàng kịp xử lý.
+module.exports.MIN_GROUP = 10;
+module.exports.WARN_DAYS = 10;
+module.exports.CANCEL_DAYS = 7;

@@ -247,11 +247,31 @@
   }
   const rows = $("departure-rows");
   if (rows) {
-    rows.addEventListener("click", (event) => {
+    rows.addEventListener("click", async (event) => {
       const button = event.target.closest("[data-edit]");
       if (button) {
         open(JSON.parse(button.dataset.edit));
+        return;
       }
+      // Chốt đoàn (UC15.1 bước 6): ngừng nhận khách, rồi xem "Danh sách đoàn" gửi hãng bay, khách sạn.
+      const closeButton = event.target.closest("[data-close]");
+      if (!closeButton) {
+        return;
+      }
+      const question = `Chốt đoàn ${closeButton.dataset.code}?\nNgừng nhận khách cho lịch ${closeButton.dataset.info}. `
+        + "Khách sẽ thấy lịch là Đã chốt đoàn.";
+      if (!window.confirm(question)) {
+        return;
+      }
+      closeButton.disabled = true;
+      const data = await ui.sendJson("PATCH", `/admin/departure/${closeButton.dataset.close}/close`);
+      if (data.code === "success") {
+        ui.flash(data.message);
+        window.location.reload();
+        return;
+      }
+      closeButton.disabled = false;
+      ui.toast(data.message, "error");
     });
   }
 })();

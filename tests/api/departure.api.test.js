@@ -2,7 +2,8 @@
 // (chỉ Điều hành), một đường dẫn POST cho thêm một hoặc nhiều lịch.
 jest.mock("../../models/account-admin.model", () => ({ findOne: jest.fn() }));
 jest.mock("../../services/departure.service", () => ({
-  list: jest.fn(), templateFor: jest.fn(), create: jest.fn(), createBulk: jest.fn(), update: jest.fn(), summaryByTours: jest.fn()
+  list: jest.fn(), templateFor: jest.fn(), create: jest.fn(), createBulk: jest.fn(), update: jest.fn(), summaryByTours: jest.fn(),
+  close: jest.fn(), getDeparture: jest.fn(), daysLeft: jest.fn(), MIN_GROUP: 10, WARN_DAYS: 10, CANCEL_DAYS: 7
 }));
 jest.mock("../../services/catalog.service", () => ({ tourOptions: jest.fn(), cityOptions: jest.fn(), getTour: jest.fn() }));
 
@@ -39,6 +40,7 @@ beforeEach(() => {
   catalogService.tourOptions.mockResolvedValue([TOUR]);
   catalogService.cityOptions.mockResolvedValue([{ _id: HN, name: "Hà Nội" }]);
   catalogService.getTour.mockResolvedValue(TOUR);
+  departureService.daysLeft.mockReturnValue(20);
 });
 
 describe("GET danh sách lịch khởi hành", () => {
@@ -148,6 +150,81 @@ describe("PATCH /admin/departure/:id", () => {
     const res = await request(app).patch(`/admin/departure/${DEP._id}`).set("Cookie", as("Bán hàng")).send(body);
 
     // Assert
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("Chốt đoàn (UC15.1 bước 6) và cảnh báo R07", () => {
+  test("GET_LichMoBanConItKhachSapDi_CanhBaoR07VaNutChotDoan", async () => {
+    // Arrange: còn 6 ngày mà mới có 3 khách (20 chỗ, còn 17)
+    departureService.list.mockResolvedValue({ months: [], month: "", departures: [{ ...DEP, stock: 17 }] });
+    departureService.daysLeft.mockReturnValue(6);
+
+    // Act
+    const res = await request(app).get(`/admin/tour/${TOUR_ID}/departures`).set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.text).toContain("Chưa đủ 10 khách, còn 6 ngày – cân nhắc hủy lịch (R07)");
+    expect(res.text).toContain(`data-close="${DEP._id}"`);
+    expect(res.text).toContain(`href="/admin/departure/${DEP._id}/group-list"`);
+  });
+
+  test("GET_LichDaChotDoan_KhongCoNutChot", async () => {
+    // Arrange
+    departureService.list.mockResolvedValue({ months: [], month: "", departures: [{ ...DEP, status: "closed" }] });
+
+    // Act
+    const res = await request(app).get(`/admin/tour/${TOUR_ID}/departures`).set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.text).toContain("Đã chốt đoàn");
+    expect(res.text).not.toContain("data-close=");
+  });
+
+  test("PATCH_DieuHanhChotDoan_ThanhCong", async () => {
+    // Arrange
+    departureService.close.mockResolvedValue({ code: "HG001-201226" });
+
+    // Act
+    const res = await request(app).patch(`/admin/departure/${DEP._id}/close`).set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(res.body.message).toContain("Đã chốt đoàn HG001-201226");
+  });
+
+  test.each([["Bán hàng"], ["Giám đốc"]])("PATCH_Nhom %s_ChotDoan_Tra403", async (roleName) => {
+    // Act
+    const res = await request(app).patch(`/admin/departure/${DEP._id}/close`).set("Cookie", as(roleName));
+
+    // Assert
+    expect(res.status).toBe(403);
+    expect(departureService.close).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /admin/departure/:id/group-list (khung UC20)", () => {
+  beforeEach(() => {
+    departureService.getDeparture.mockResolvedValue({ ...DEP, populate: jest.fn().mockResolvedValue() });
+  });
+
+  test("GET_BanHang_ThayKhungBangChuaCoHanhKhach", async () => {
+    // Act
+    const res = await request(app).get(`/admin/departure/${DEP._id}/group-list`).set("Cookie", as("Bán hàng"));
+
+    // Assert: Bán hàng có departure-view nên xuất được danh sách đoàn (UC20)
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("Danh sách đoàn HG001-201226");
+    expect(res.text).toContain("<th>CCCD</th>");
+    expect(res.text).toContain("Chưa có hành khách.");
+    expect(res.text).toMatch(/<button class="btn btn-primary" type="button" disabled/);
+  });
+
+  test.each([["Giám đốc"], ["Kế toán"]])("GET_Nhom %s_Tra403", async (roleName) => {
+    // Act
+    const res = await request(app).get(`/admin/departure/${DEP._id}/group-list`).set("Cookie", as(roleName));
+
+    // Assert: Giám đốc không có departure-view (chốt 26/11/2026)
     expect(res.status).toBe(403);
   });
 });

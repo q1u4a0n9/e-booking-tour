@@ -1,0 +1,47 @@
+//- Danh sách đoàn của một lịch (UC20), chuyển từ hộp thoại groupList của FE-preview/assets/js/admin/departure.js.
+//- GĐ3 là KHUNG: bảng đúng các cột UC20, hiện "Chưa có hành khách" (luồng 1a); GĐ7 nối đơn hàng,
+//- hành khách (Order, Passenger) và tạo file Excel.
+//- Biến: departure (populate tourId), rows, orderCount, missing, ready.
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+block main
+  - const tour = departure.tourId
+  - const STATUS = { open: "Mở bán", full: "Hết chỗ", closed: "Đã chốt đoàn", cancelled: "Đã hủy" }
+  +page-head(pageTitle, [{ href: `/admin/tour/${tour._id}/departures`, text: "← Lịch khởi hành", cls: "btn-light" }])
+  p.page-sub #{tour.name} · #{fmt.date(departure.departureDate)} – #{fmt.date(departure.returnDate)} · #{STATUS[departure.status] || departure.status} · #{rows.length} hành khách từ #{orderCount} đơn đã thanh toán (chưa tính đơn chờ thanh toán, hết hạn, đã hủy)
+  if !ready
+    .notice.notice-info(style="margin-bottom:16px") Danh sách hành khách lấy từ đơn hàng và thông tin hành khách (GĐ5 đặt tour, GĐ7 nhập hành khách). Khi đó trang này hiện đủ hành khách và tải được file Excel gửi hãng bay, khách sạn, bảo hiểm.
+  if missing.length
+    .notice.notice-warn(style="margin-bottom:16px") Đơn chưa đủ thông tin hành khách: #{missing.join(", ")}
+  .section-6
+    .table-2
+      table
+        thead
+          tr
+            th STT
+            th Họ tên
+            th Loại khách
+            th Giới tính
+            th Ngày sinh
+            th= tour.domestic ? "CCCD" : "Hộ chiếu"
+            th Mã đơn
+            th SĐT liên hệ
+            th Điểm đón
+        tbody
+          if rows.length
+            each row, i in rows
+              tr
+                td= i + 1
+                each cell in row
+                  td= cell
+          else
+            tr
+              td(colspan="9")
+                .empty
+                  i.fa-regular.fa-user
+                  | Chưa có hành khách.
+  .form-actions
+    button.btn.btn-primary(type="button" disabled=!ready title=(ready ? null : "Làm ở GĐ7 khi có dữ liệu hành khách"))
+      i.fa-solid.fa-file-excel
+      |  Tải Excel
