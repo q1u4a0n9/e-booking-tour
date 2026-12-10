@@ -11,7 +11,7 @@ docker compose up --build          # app + mongo replica set: http://localhost:3
 docker compose up -d mongo; yarn dev   # chạy app trên máy (DATABASE xem .env.example)
 yarn lint
 yarn test                          # hoặc yarn test:coverage (tests/unit, tests/api)
-yarn seed                          # nạp dữ liệu ban đầu, chạy lại không trùng; Docker: docker compose exec app node scripts/seed.js
+yarn seed [--demo]                 # thành phố, 5 nhóm quyền, quản trị đầu (SEED_ADMIN_*); --demo: tài khoản mẫu mỗi nhóm; chạy lại không trùng. Docker: docker compose exec app node scripts/seed.js
 ```
 
 ## Quy trình làm việc
@@ -22,6 +22,8 @@ yarn seed                          # nạp dữ liệu ban đầu, chạy lại 
 - Mô tả PR tiếng Việt, ngắn: làm gì, vì sao, file chính, cách kiểm tra.
 - Merge vào `main` → CD đẩy image lên Docker Hub → deploy Render → kiểm `/health` trả đúng mã commit (`docs/ci-cd.md`).
 - Quân phải tự trình bày được code: giải thích ngắn các đoạn quan trọng, comment tiếng Việt nói "vì sao".
+- Mô tả PR có mục "Cách kiểm tra" (lệnh lấy nhánh, `docker compose up --build`, `yarn seed` nếu cần, các bước bấm thử trên trình duyệt/Postman) để Quân tự test tay trước khi merge.
+- File theo dõi `..\Theo-doi-tien-do.xlsx` (ngoài repo, không commit; sửa bằng openpyxl, giữ định dạng, công thức, data validation; file đang mở trong Excel thì nhờ Quân đóng). Mở PR: sheet "Tiến độ" điền Trạng thái "Đang làm", Nhánh, Link PR (hyperlink), Unit test (file); cột B ghi đúng tên giai đoạn (ví dụ "GĐ2 Xác thực + RBAC") để sheet "Tổng quan" đếm đúng; sheet "Test tay" thêm test case cho PR (để trống Kết quả thực tế, Đạt/Lỗi cho Quân). Sau khi Quân merge: "Xong", Commit merge (mã ngắn + hyperlink), Ngày merge, CI "Xanh", Image `ngph0809/e-booking-tour:<mã commit merge đầy đủ>`.
 
 ## Nguồn sự thật (ưu tiên từ trên xuống)
 
