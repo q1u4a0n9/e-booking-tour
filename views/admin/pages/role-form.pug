@@ -1,0 +1,36 @@
+//- A16 Thêm / sửa nhóm quyền (UC25), chuyển từ FE-preview/admin/role-form.html + system.js.
+//- Biến: roleData { name, description, permissions }, permissionGroups (config/permission.js),
+//-       formAction, formMethod (POST tạo, PATCH sửa), isMyRole (đang sửa nhóm của chính mình).
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+block main
+  +page-head(pageTitle, [{ href: "/admin/setting/role/list", text: "← Danh sách", cls: "btn-light" }])
+  form.card#role-form(novalidate data-action=formAction data-method=formMethod)
+    if isMyRole
+      .notice.notice-info Đây là nhóm của bạn: không bỏ được quyền "Nhóm quyền" (role-manage), để luôn còn người quản lý phân quyền.
+    .form-grid
+      .form-group
+        label.form-label(for="r-name") Tên nhóm #[span.req *]
+        input.form-control#r-name(name="name" value=roleData.name maxlength="50")
+      .form-group
+        label.form-label(for="r-desc") Mô tả
+        input.form-control#r-desc(name="description" value=roleData.description maxlength="200")
+    p.form-label(style="margin:20px 0 10px") Quyền (mã quyền theo mục 4.3 bản Thiết kế)
+    .perm-groups
+      each group in permissionGroups
+        .perm-group
+          .inner-name
+            label.check
+              input(type="checkbox" data-group=group.group)
+              |  #{group.group}
+          .inner-items
+            each item in group.items
+              label.check
+                input(type="checkbox" name="permissions" value=item.code data-in=group.group checked=roleData.permissions.includes(item.code))
+                |  #{item.label} #[small= item.code]
+    .form-actions
+      button.btn.btn-primary(type="submit") Lưu nhóm quyền
+
+block scripts
+  script(src="/assets/js/admin/role-form.js")

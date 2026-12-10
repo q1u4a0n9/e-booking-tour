@@ -1,0 +1,13 @@
+//- A17 Cài đặt chung: thẻ dẫn tới các trang cài đặt, chỉ hiện thẻ nhân viên có quyền.
+//- Biến: cards [{ href, icon, title, desc }]
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+block main
+  +page-head("Cài đặt chung")
+  .setting-cards
+    each card in cards
+      a.setting-card(href=card.href)
+        i(class=`fa-solid ${card.icon}`)
+        b= card.title
+        span= card.desc

@@ -1,0 +1,44 @@
+//- A16 Danh sách nhóm quyền (UC25), chuyển từ FE-preview/admin/role-list.html + system.js.
+//- Biến: rows [{ role, accountCount }], keyword, myRoleId (nhóm của người đang đăng nhập).
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+block main
+  +page-head("Nhóm quyền", [
+    { href: "/admin/setting/list", text: "← Cài đặt chung", cls: "btn-light" },
+    { href: "/admin/setting/role/create", text: "Thêm nhóm quyền", icon: "fa-solid fa-plus" }
+  ])
+  +toolbar("Tìm tên nhóm, mã quyền", keyword)
+  .section-6
+    .table-2
+      table
+        thead
+          tr
+            th Tên nhóm
+            th Mô tả
+            th Quyền
+            th Tài khoản
+            th Hành động
+        tbody
+          if rows.length
+            each row in rows
+              tr
+                td
+                  b= row.role.name
+                  if String(row.role._id) === myRoleId
+                    |  #[span.badge.badge-blue Nhóm của bạn]
+                td= row.role.description
+                td
+                  .row-actions(style="max-width:420px")
+                    each code in row.role.permissions
+                      span.badge.badge-gray.mono(style="font-weight:600")= code
+                td= row.accountCount
+                td
+                  .row-actions
+                    a.btn.btn-light.btn-sm(href=`/admin/setting/role/edit/${row.role._id}`) Sửa
+          else
+            tr
+              td(colspan="5")
+                .empty
+                  i.fa-solid.fa-user-shield
+                  | Không có nhóm quyền nào khớp ô tìm kiếm.
