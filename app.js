@@ -19,6 +19,9 @@ app.use(express.static(path.join(__dirname, "public")));
 // vào res.locals.settingWebsiteInfo (res.locals được ưu tiên hơn app.locals).
 app.locals.settingWebsiteInfo = websiteDefault;
 
+// Hàm định dạng ngày giờ (giờ Việt Nam), tiền VND cho mọi view: fmt.date(d), fmt.money(n)...
+app.locals.fmt = require("./helpers/format.helper");
+
 // Render (và mọi máy chủ có proxy HTTPS phía trước) chuyển request tới app bằng HTTP,
 // kèm header X-Forwarded-Proto. Tin proxy đầu tiên để req.secure biết request gốc là HTTPS
 // (cookie đăng nhập dùng thuộc tính secure theo req.secure).

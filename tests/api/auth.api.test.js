@@ -1,6 +1,11 @@
 // Test API đăng nhập, đăng xuất, đường dẫn bảo mật (UC11) bằng Supertest gọi thẳng app.js.
 // Model AccountAdmin được thay bằng bản giả nên không cần MongoDB.
 jest.mock("../../models/account-admin.model", () => ({ findOne: jest.fn() }));
+// Trang danh mục (mục menu đầu của Điều hành) đọc CSDL: trả danh sách rỗng.
+jest.mock("../../models/category.model", () => {
+  const { chain } = require("../helpers/model-mocks");
+  return { find: jest.fn(() => chain([])) };
+});
 
 const request = require("supertest");
 const app = require("../../app");

@@ -1,0 +1,24 @@
+// Đường dẫn /admin/category/... (bản Thiết kế mục 4.2; GET trang form theo đề xuất số 5).
+// Thứ tự middleware: requirePermission → multer (ảnh) → Joi → controller.
+// Quyền đứng đầu nên người không có quyền bị chặn trước khi server phải đọc file ảnh.
+const router = require("express").Router();
+const categoryController = require("../../controllers/admin/category.controller");
+const categoryValidate = require("../../validates/category.validate");
+const { validate } = require("../../middlewares/validate.middleware");
+const { requirePermission } = require("../../middlewares/permission.middleware");
+const { uploadSingle } = require("../../middlewares/upload.middleware");
+const { asyncHandler } = require("../../helpers/async-handler.helper");
+
+router.get("/list", requirePermission("category-view"), asyncHandler(categoryController.list));
+
+router.get("/create", requirePermission("category-create"), asyncHandler(categoryController.createPage));
+router.post("/create", requirePermission("category-create"), uploadSingle("avatar"),
+  validate(categoryValidate.save), asyncHandler(categoryController.create));
+
+router.get("/edit/:id", requirePermission("category-edit"), asyncHandler(categoryController.editPage));
+router.patch("/edit/:id", requirePermission("category-edit"), uploadSingle("avatar"),
+  validate(categoryValidate.save), asyncHandler(categoryController.update));
+
+router.patch("/delete/:id", requirePermission("category-delete"), asyncHandler(categoryController.softDelete));
+
+module.exports = router;

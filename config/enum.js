@@ -2,5 +2,7 @@
 // service và test dùng được mà không phải nạp model Mongoose.
 module.exports = {
   // AccountStatus: tài khoản nhân viên đang hoạt động hoặc đã khóa.
-  ACCOUNT_STATUS: ["active", "inactive"]
+  ACCOUNT_STATUS: ["active", "inactive"],
+  // RecordStatus: danh mục, tour đang hoạt động (hiện ở trang khách) hoặc dừng hoạt động.
+  RECORD_STATUS: ["active", "inactive"]
 };

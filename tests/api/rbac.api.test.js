@@ -1,6 +1,11 @@
 // Test phân quyền (RBAC) qua HTTP bằng Supertest: cả trường hợp "được phép" và "bị từ chối".
 // Model AccountAdmin giả: mỗi request trả về tài khoản của nhóm đang thử, không cần MongoDB.
 jest.mock("../../models/account-admin.model", () => ({ findOne: jest.fn() }));
+// Các trang danh sách đọc CSDL: model giả trả danh sách rỗng (chỉ cần kiểm tra quyền).
+jest.mock("../../models/category.model", () => {
+  const { chain } = require("../helpers/model-mocks");
+  return { find: jest.fn(() => chain([])), countDocuments: jest.fn(() => chain(0)) };
+});
 
 const request = require("supertest");
 const app = require("../../app");
