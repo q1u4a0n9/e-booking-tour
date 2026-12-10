@@ -2,6 +2,20 @@
 // Toàn bộ là hàm thuần (pure function): cùng đầu vào luôn cho cùng kết quả,
 // không đọc CSDL, không gọi new Date(). Nhờ vậy viết unit test dễ và ổn định.
 // Ngày được truyền vào dưới dạng "số ngày còn lại đến ngày đi" (daysLeft).
+//
+// Đối chiếu với thiết kế (10/12/2026): quy tắc khớp bản Phân tích R11, R15, R17 và
+// ví dụ trong UC19 (đơn 17.850.000 đ, cọc 12.495.000 đ, hủy còn 7–14 ngày: phí 5.355.000 đ,
+// hoàn 7.140.000 đ). Sơ đồ lớp đặt các phép tính này thành phương thức của Entity;
+// GĐ5 viết các phương thức đó trong schema và GỌI LẠI hàm ở đây, không viết lại công thức:
+//   OrderItem.subTotal()                  → lineTotal(this)
+//   Order.calcTotal()          (SEQ-01)   → orderTotal(this.items)
+//   Departure.reserve(qty)                → số chỗ trừ = seatsOf(item) (em bé không chiếm chỗ)
+//   BookingService.validate()             → canDeposit(daysLeft) khi khách chọn cọc
+//   Order.depositAmount                   → depositOf(total)
+//   CancelRequest.calcFee(now, departureDate), CancelService.calcFee(order, now) (SEQ-06)
+//                                         → cancelFee(total, paidAmount, daysLeft)
+// Chưa có, để GĐ5–GĐ6 thêm cùng test: tính daysLeft từ hai mốc ngày theo giờ Việt Nam,
+// và Order.amountDue() (SEQ-03: 70% / 100% / phần còn lại trừ số đã trả).
 
 // R15: mức đặt cọc 70% tổng tiền.
 const DEPOSIT_PERCENT = 70;

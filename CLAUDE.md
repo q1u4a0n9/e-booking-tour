@@ -54,6 +54,7 @@ Thư mục: `config/`, `routes/`, `middlewares/`, `controllers/`, `services/`, `
 - Tiền là số nguyên VND. Công thức tiền và chỗ nằm ở `helpers/booking.helper.js` (hàm thuần, đã có test): model và service gọi lại, không viết lại.
 - Model kế thừa AuditableEntity: `schema.plugin(auditPlugin)`; chỉ kế thừa BaseEntity: `{ timestamps: true }` (bản Thiết kế mục 2.6).
 - Test Jest mẫu AAA, tên `tenHam_DieuKien_KetQua`, mock model/module ngoài; mỗi service mới có unit test; test API bằng Supertest gọi `app.js`.
+- View: trang khách `extends ../layouts/default.pug` (`views/client`), trang quản trị dùng `views/admin/layouts/default.pug` với biến `account`, `role`, `adminMenu = visibleMenu(permissions)` (`helpers/admin-menu.helper.js`), `activeMenu`, `menuCounts`. Chuyển HTML từ FE-preview sang Pug, JS trình duyệt viết lại theo từng trang trong `public/assets/js/` (không chép `data.js`, `store.js` dữ liệu giả).
 - Comment tiếng Việt, ngắn. ESLint: `eqeqeq`, `prefer-const`, `no-var`.
 
 ## Bảo mật và môi trường
@@ -80,4 +81,7 @@ Thư mục: `config/`, `routes/`, `middlewares/`, `controllers/`, `services/`, `
 
 ## Trạng thái
 
-- 10/12/2026 – GĐ1 đang làm: PR tài liệu (CLAUDE.md, `docs/`).
+- **GĐ1 xong (10/12/2026)**, 3 PR xếp chồng, merge theo thứ tự: `feature/gd1-tai-lieu` (CLAUDE.md, `docs/`) → `feature/gd1-nen-xu-ly-loi` (asyncHandler, AppError, notFound/errorHandler, audit plugin, City + `yarn seed`, Supertest) → `feature/gd1-layout-pug` (layout Pug khách/quản trị, `public/assets`, trang chủ, trang lỗi, menu theo quyền). 70 test xanh (11 bộ). Seed thử với Mongo Docker: lần 1 thêm 8 thành phố, lần 2 thêm 0.
+- `helpers/booking.helper.js` đã đối chiếu: quy tắc khớp R15, R17; bảng ánh xạ sang phương thức Entity ở đầu file (GĐ5 nối vào model, thêm `amountDue`, tính `daysLeft`).
+- Đề xuất sửa thiết kế đang mở: `docs/de-xuat-sua-thiet-ke.md` #1–#5. **#2 (dịch vụ email HTTPS) cần Quân chốt trước khi làm OTP ở GĐ2.**
+- **GĐ2 bắt đầu từ**: `config/permission.js` (24 mã, Thiết kế 4.3) → model `Role` (`hasPermission`), `AccountAdmin` (`checkPassword`, `can`) dùng `auditPlugin` → seed 5 nhóm quyền (Điều hành, Bán hàng, Kế toán, Quản trị, Giám đốc) + tài khoản quản trị đầu trong `scripts/seed.js` → `AuthController`/`AuthService` đăng nhập JWT cookie (chép `loginPost` code mẫu) → middleware xác thực gắn `account`, `role`, `adminMenu` cho layout quản trị → `requirePermission(...codes)` cho mọi route `/admin` + trang 403 → OTP (vá Y6). Thêm `cookie-parser`, `jsonwebtoken`, `bcryptjs`, `joi`; biến `JWT_SECRET` vào `.env.example` và Render.
