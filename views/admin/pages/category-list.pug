@@ -1,15 +1,53 @@
 //- A4 Danh mục tour (UC14), chuyển từ FE-preview/admin/category-list.html + catalog.js.
-//- Biến: rows [{ category, depth }] theo thứ tự cây, can { create, edit, delete }.
+//- Biến: rows [{ category, depth }] theo thứ tự cây (trang hiện tại), pagination, filter
+//-       { keyword, status, createdBy, dateFrom, dateTo }, baseQuery, creators, can { create, edit, delete }.
 extends ../layouts/default.pug
 include ../mixins/list.pug
 
 block main
   +page-head("Danh mục tour", can.create ? [{ href: "/admin/category/create", text: "Thêm danh mục", icon: "fa-solid fa-plus" }] : [])
+  //- Bộ lọc như code mẫu: trạng thái, người tạo, ngày tạo, xóa lọc; ô tìm kiếm cùng hàng.
+  +toolbar("Tìm tên danh mục", filter.keyword)
+    .inner-item
+      select(name="status" aria-label="Trạng thái" data-auto-submit)
+        option(value="") Trạng thái
+        option(value="active" selected=(filter.status === "active")) Hoạt động
+        option(value="inactive" selected=(filter.status === "inactive")) Dừng hoạt động
+    .inner-item
+      select(name="createdBy" aria-label="Người tạo" data-auto-submit)
+        option(value="") Người tạo
+        each person in creators
+          option(value=String(person._id) selected=(String(person._id) === filter.createdBy))= person.fullName
+    .inner-item
+      input(type="date" name="dateFrom" value=filter.dateFrom aria-label="Tạo từ ngày" title="Tạo từ ngày" data-auto-submit)
+      span -
+      input(type="date" name="dateTo" value=filter.dateTo aria-label="Tạo đến ngày" title="Tạo đến ngày" data-auto-submit)
+    a.inner-item.inner-reset(href="/admin/category/list")
+      i.fa-solid.fa-rotate-left
+      |  Xóa bộ lọc
+  if can.edit || can.delete
+    //- Đổi trạng thái hoặc xóa nhiều danh mục đã tích (PATCH /admin/category/change-multi).
+    .toolbar
+      .section-4
+        .inner-wrap
+          .inner-item
+            select#bulk-action(aria-label="Hành động với danh mục đã chọn")
+              option(value="") -- Hành động với danh mục đã chọn --
+              if can.edit
+                option(value="active") Hoạt động
+                option(value="inactive") Dừng hoạt động
+              if can.delete
+                option(value="delete") Xóa
+          .inner-item
+            button.btn.btn-primary.btn-sm#bulk-apply(type="button") Áp dụng
   .section-6
     .table-2
       table
         thead
           tr
+            if can.edit || can.delete
+              th.inner-check
+                input#check-all(type="checkbox" aria-label="Chọn tất cả")
             th Ảnh
             th Tên danh mục
             th Đường dẫn
@@ -22,6 +60,9 @@ block main
             each row in rows
               - const c = row.category
               tr
+                if can.edit || can.delete
+                  td.inner-check
+                    input(type="checkbox" data-id=String(c._id) aria-label=`Chọn ${c.name}`)
                 td
                   img.inner-thumb(src=(c.avatar || "/assets/images/banner-8.jpg") alt="")
                 td
@@ -48,10 +89,11 @@ block main
                       button.btn.btn-danger.btn-sm(type="button" data-delete=String(c._id) data-name=c.name) Xóa
           else
             tr
-              td(colspan="7")
+              td(colspan="8")
                 .empty
                   i.fa-regular.fa-folder-open
-                  | Chưa có danh mục nào.
+                  | Không có danh mục nào khớp tìm kiếm, bộ lọc.
+  +pager(pagination, baseQuery)
 
 block scripts
   script(src="/assets/js/admin/category-list.js")

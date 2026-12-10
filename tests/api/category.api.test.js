@@ -2,7 +2,7 @@
 // Model giả, UploadService giả (không gọi Cloudinary).
 jest.mock("../../models/account-admin.model", () => ({ findOne: jest.fn() }));
 jest.mock("../../models/category.model", () => ({
-  find: jest.fn(), findOne: jest.fn(), create: jest.fn(), countDocuments: jest.fn()
+  find: jest.fn(), findOne: jest.fn(), create: jest.fn(), countDocuments: jest.fn(), distinct: jest.fn(), updateMany: jest.fn()
 }));
 jest.mock("../../services/upload.service", () => ({ resolveImage: jest.fn() }));
 
@@ -31,6 +31,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   process.env.JWT_SECRET = TEST_SECRET;
   Category.find.mockImplementation(() => chain(TREE));
+  Category.distinct.mockResolvedValue([]);
   Category.create.mockImplementation(async (fields) => ({ _id: "moi", ...fields }));
   uploadService.resolveImage.mockResolvedValue("");
 });
@@ -193,5 +194,96 @@ describe("PATCH /admin/category/delete/:id", () => {
     // Assert
     expect(res.status).toBe(403);
     expect(Category.findOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("Lọc, tìm kiếm, phân trang danh sách danh mục", () => {
+  test("GET_CoBoLocTrenUrl_GiuGiaTriTrongOLocVaLinkPhanTrang", async () => {
+    // Arrange: 25 danh mục để có 2 trang
+    const many = Array.from({ length: 25 }, (_, i) => ({ _id: `64b7f0a1c2d3e4f5a6b7d${String(i).padStart(3, "0")}`, name: `Sa Pa ${i}`, slug: `sa-pa-${i}`, parentId: null, position: i, status: "active" }));
+    Category.find.mockImplementation(() => chain(many));
+
+    // Act
+    const res = await request(app).get("/admin/category/list?keyword=sa+pa&status=active&dateFrom=2026-12-01").set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(Category.find.mock.calls[0][0]).toMatchObject({ deleted: false, status: "active" });
+    expect(res.text).toContain('value="sa pa"');
+    expect(res.text).toContain('<option value="active" selected>Hoạt động</option>');
+    expect(res.text).toContain('value="2026-12-01"');
+    expect(res.text).toContain("Hiển thị 1 – 20 của 25");
+    expect(res.text).toContain('href="?keyword=sa+pa&amp;status=active&amp;dateFrom=2026-12-01&amp;page=2"');
+  });
+
+  test("GET_QueryLaObject_KhongLoiVaBoQua", async () => {
+    // Act: ?status[$ne]=x → express đọc thành object
+    const res = await request(app).get("/admin/category/list?status[$ne]=x&keyword[$gt]=").set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(Category.find.mock.calls[0][0]).toEqual({ deleted: false });
+  });
+});
+
+describe("PATCH /admin/category/change-multi", () => {
+  test("PATCH_DieuHanhDoiTrangThai_UpdateMany", async () => {
+    // Act
+    const res = await request(app).patch("/admin/category/change-multi").set("Cookie", as("Điều hành"))
+      .send({ action: "inactive", ids: [ID.trong, ID.bac] });
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe("Đã chuyển sang Dừng hoạt động 2 danh mục.");
+    expect(Category.updateMany).toHaveBeenCalled();
+  });
+
+  test("PATCH_ChiCoQuyenSuaMaChonXoa_Tra403", async () => {
+    // Arrange
+    const account = makeAccount("Sửa danh mục", { permissions: ["category-view", "category-edit"] });
+    mockFindOne(AccountAdmin, account);
+
+    // Act
+    const res = await request(app).patch("/admin/category/change-multi").set("Cookie", tokenCookie(account))
+      .send({ action: "delete", ids: [ID.bac] });
+
+    // Assert
+    expect(res.status).toBe(403);
+    expect(Category.updateMany).not.toHaveBeenCalled();
+  });
+
+  test("PATCH_ChiCoQuyenXoaMaChonDoiTrangThai_Tra403", async () => {
+    // Arrange
+    const account = makeAccount("Xóa danh mục", { permissions: ["category-view", "category-delete"] });
+    mockFindOne(AccountAdmin, account);
+
+    // Act
+    const res = await request(app).patch("/admin/category/change-multi").set("Cookie", tokenCookie(account))
+      .send({ action: "active", ids: [ID.bac] });
+
+    // Assert
+    expect(res.status).toBe(403);
+  });
+
+  test.each([
+    [{ action: "xoa-het", ids: ["64b7f0a1c2d3e4f5a6b7c801"] }, "Hành động không hợp lệ!"],
+    [{ action: "active", ids: [] }, "Vui lòng chọn ít nhất một mục!"],
+    [{ action: "active", ids: [{ $ne: null }] }, "Mục đã chọn không hợp lệ!"]
+  ])("PATCH_DuLieuSai %#_Tra400", async (body, message) => {
+    // Act
+    const res = await request(app).patch("/admin/category/change-multi").set("Cookie", as("Điều hành")).send(body);
+
+    // Assert
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe(message);
+  });
+
+  test("PATCH_BanHang_Tra403", async () => {
+    // Act
+    const res = await request(app).patch("/admin/category/change-multi").set("Cookie", as("Bán hàng"))
+      .send({ action: "active", ids: [ID.bac] });
+
+    // Assert
+    expect(res.status).toBe(403);
   });
 });

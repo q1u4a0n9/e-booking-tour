@@ -1,6 +1,8 @@
 // CategoryController (CLS-05): quản lý danh mục tour (UC14, màn hình A4).
 // list/create/update/softDelete theo sơ đồ lớp; createPage/editPage là trang form (GET).
 const catalogService = require("../../services/catalog.service");
+const { queryString } = require("../../helpers/pagination.helper");
+const { FORBIDDEN_MESSAGE } = require("../../middlewares/permission.middleware");
 
 const LIST_URL = "/admin/category/list";
 
@@ -11,15 +13,46 @@ const buttons = (account) => ({
   delete: account.can("category-delete")
 });
 
-// GET /admin/category/list
+const str = (value) => (typeof value === "string" ? value : "");
+
+// GET /admin/category/list?keyword=&status=&createdBy=&dateFrom=&dateTo=&page=
 module.exports.list = async (req, res) => {
-  const rows = await catalogService.listCategories();
+  // Chỉ nhận chuỗi từ query (?status[$ne]=x gửi lên object thì coi như trống, Y4).
+  const filter = {
+    keyword: str(req.query.keyword),
+    status: str(req.query.status),
+    createdBy: str(req.query.createdBy),
+    dateFrom: str(req.query.dateFrom),
+    dateTo: str(req.query.dateTo)
+  };
+  const [{ rows, pagination }, creators] = await Promise.all([
+    catalogService.listCategories({ ...filter, page: str(req.query.page) }),
+    catalogService.categoryCreators()
+  ]);
+
   res.render("admin/pages/category-list", {
     pageTitle: "Danh mục tour",
     activeMenu: "category",
     rows,
+    pagination,
+    filter,
+    baseQuery: queryString(filter),
+    creators,
     can: buttons(req.account)
   });
+};
+
+// PATCH /admin/category/change-multi { action: "active" | "inactive" | "delete", ids: [...] }
+// Route cho qua khi có category-edit HOẶC category-delete; ở đây kiểm đúng quyền của từng hành động.
+module.exports.changeMulti = async (req, res) => {
+  const { action, ids } = req.body;
+  const needed = action === "delete" ? "category-delete" : "category-edit";
+  if (!req.account.can(needed)) {
+    return res.status(403).json({ code: "error", message: FORBIDDEN_MESSAGE });
+  }
+  const count = await catalogService.changeMultiCategory(action, ids, req.account);
+  const done = { active: "chuyển sang Hoạt động", inactive: "chuyển sang Dừng hoạt động", delete: "xóa" }[action];
+  return res.json({ code: "success", message: `Đã ${done} ${count} danh mục.` });
 };
 
 const renderForm = async (res, { title, categoryData, excludeId, formAction, formMethod }) => {

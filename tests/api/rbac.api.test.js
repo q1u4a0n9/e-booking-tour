@@ -4,7 +4,7 @@ jest.mock("../../models/account-admin.model", () => ({ findOne: jest.fn() }));
 // Các trang danh sách đọc CSDL: model giả trả danh sách rỗng (chỉ cần kiểm tra quyền).
 jest.mock("../../models/category.model", () => {
   const { chain } = require("../helpers/model-mocks");
-  return { find: jest.fn(() => chain([])), countDocuments: jest.fn(() => chain(0)) };
+  return { find: jest.fn(() => chain([])), countDocuments: jest.fn(() => chain(0)), distinct: jest.fn(() => chain([])) };
 });
 
 const request = require("supertest");

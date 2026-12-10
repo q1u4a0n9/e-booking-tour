@@ -1,4 +1,4 @@
-// A4 Danh mục tour (UC14): nút Xóa (xóa mềm) hỏi lại rồi gửi PATCH.
+// A4 Danh mục tour (UC14): xóa một danh mục, tích nhiều danh mục để đổi trạng thái hoặc xóa.
 (function () {
   const rows = document.getElementById("category-rows");
   if (!rows) {
@@ -6,6 +6,7 @@
   }
   const ui = window.AdminUI; // hàm dùng chung trong layout.js
 
+  // Nút Xóa trên từng dòng (xóa mềm).
   rows.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-delete]");
     if (!button) {
@@ -27,6 +28,39 @@
       return;
     }
     button.disabled = false;
+    ui.toast(data.message, "error");
+  });
+
+  // Tích tất cả / áp dụng hành động cho các dòng đã tích.
+  const checkAll = document.getElementById("check-all");
+  const apply = document.getElementById("bulk-apply");
+  const boxes = () => [...rows.querySelectorAll("input[data-id]")];
+  if (checkAll) {
+    checkAll.addEventListener("change", () => boxes().forEach((box) => {
+      box.checked = checkAll.checked;
+    }));
+  }
+  if (!apply) {
+    return;
+  }
+  apply.addEventListener("click", async () => {
+    const action = document.getElementById("bulk-action").value;
+    const ids = boxes().filter((box) => box.checked).map((box) => box.dataset.id);
+    if (!action || ids.length === 0) {
+      ui.toast("Hãy tích danh mục và chọn hành động.", "warning");
+      return;
+    }
+    if (action === "delete" && !window.confirm(`Xóa ${ids.length} danh mục đã chọn?`)) {
+      return;
+    }
+    apply.disabled = true;
+    const data = await ui.sendJson("PATCH", "/admin/category/change-multi", { action, ids });
+    if (data.code === "success") {
+      ui.flash(data.message);
+      window.location.reload();
+      return;
+    }
+    apply.disabled = false;
     ui.toast(data.message, "error");
   });
 })();
