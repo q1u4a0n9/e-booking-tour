@@ -7,7 +7,8 @@ include ../mixins/list.pug
 block main
   - const isCreate = formMethod === "POST"
   +page-head(pageTitle, [{ href: "/admin/setting/account-admin/list", text: "← Danh sách", cls: "btn-light" }])
-  form.card#account-form(novalidate style="max-width:900px" data-action=formAction data-method=formMethod data-self=(isSelf ? "1" : ""))
+  //- method="post": nếu JS không chạy, trình duyệt cũng không đưa mật khẩu ban đầu lên đường dẫn.
+  form.card#account-form(novalidate method="post" style="max-width:900px" data-action=formAction data-method=formMethod data-self=(isSelf ? "1" : ""))
     .form-grid
       .form-group
         label.form-label(for="a-name") Họ tên #[span.req *]

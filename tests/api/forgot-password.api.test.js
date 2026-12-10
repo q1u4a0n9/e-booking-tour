@@ -83,9 +83,12 @@ describe("GET /admin/account/forgot-password", () => {
     // Act
     const res = await request(app).get("/admin/account/forgot-password");
 
-    // Assert
+    // Assert: 3 form như code mẫu, chỉ form bước 1 hiện; form đặt mật khẩu gửi POST nếu JS không chạy.
     expect(res.status).toBe(200);
-    expect(res.text).toContain('id="fp-form"');
+    expect(res.text).toMatch(/id="forgot-password-form"[^>]*data-step="1">/);
+    expect(res.text).toMatch(/id="otp-password-form"[^>]*data-step="2" hidden>/);
+    expect(res.text).toMatch(/id="reset-password-form" novalidate method="post" data-step="3" hidden>/);
+    expect(res.text).toContain("just-validate@4.3.0");
     expect(res.text).toContain("hết hạn sau 5 phút");
     expect(res.text).toContain("/assets/js/admin/forgot-password.js");
   });

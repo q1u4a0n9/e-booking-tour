@@ -31,7 +31,8 @@ module.exports = [
     files: ["public/**/*.js"],
     languageOptions: {
       sourceType: "script",
-      globals: { ...globals.browser }
+      // JustValidate: thư viện kiểm tra form nạp từ CDN trong layout quản trị (như code mẫu).
+      globals: { ...globals.browser, JustValidate: "readonly" }
     }
   },
 

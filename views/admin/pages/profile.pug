@@ -28,7 +28,8 @@ block main
       p.form-hint Email, nhóm quyền và trạng thái do quản trị đổi ở mục Tài khoản nhân viên.
       .form-actions
         button.btn.btn-primary(type="submit") Lưu hồ sơ
-    form.card#password-form(novalidate)
+    //- method="post": nếu JS không chạy, trình duyệt cũng không đưa mật khẩu lên đường dẫn.
+    form.card#password-form(novalidate method="post")
       .card-title Đổi mật khẩu
       //- Ô ẩn chứa email giúp trình quản lý mật khẩu của trình duyệt biết đang đổi cho tài khoản nào.
       input(type="text" name="username" value=profile.email autocomplete="username" hidden)

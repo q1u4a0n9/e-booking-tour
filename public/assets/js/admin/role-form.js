@@ -1,12 +1,11 @@
 // A16 Thêm / sửa nhóm quyền (UC25): tích cả nhóm, gửi form bằng fetch.
-// Kiểm tra ở trình duyệt chỉ để báo nhanh; server kiểm lại bằng Joi và AccountService.
+// JustValidate kiểm ở trình duyệt chỉ để báo nhanh; server kiểm lại bằng Joi và AccountService.
 (function () {
   const form = document.getElementById("role-form");
   if (!form) {
     return;
   }
   const ui = window.AdminUI; // hàm dùng chung trong layout.js
-  const nameInput = form.elements.name;
   const button = form.querySelector("button[type=submit]");
   const groupBoxes = form.querySelectorAll("[data-group]");
   const itemsOf = (group) => form.querySelectorAll(`[data-in="${CSS.escape(group)}"]`);
@@ -31,33 +30,32 @@
   });
   sync();
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const name = nameInput.value.trim();
-    ui.fieldError(nameInput, name ? "" : "Vui lòng nhập tên nhóm!");
-    if (!name) {
-      return;
-    }
+  const validation = new JustValidate("#role-form");
+  validation
+    .addField("#r-name", [
+      { rule: "required", errorMessage: "Vui lòng nhập tên nhóm!" },
+      { rule: "minLength", value: 2, errorMessage: "Tên nhóm phải có ít nhất 2 ký tự!" }
+    ])
+    .onSuccess(async () => {
+      const permissions = [...form.querySelectorAll("input[name=permissions]:checked")].map((i) => i.value);
+      button.disabled = true;
+      const data = await ui.sendJson(form.dataset.method, form.dataset.action, {
+        name: form.elements.name.value.trim(),
+        description: form.elements.description.value.trim(),
+        permissions: permissions
+      });
+      button.disabled = false;
 
-    const permissions = [...form.querySelectorAll("input[name=permissions]:checked")].map((i) => i.value);
-    button.disabled = true;
-    const data = await ui.sendJson(form.dataset.method, form.dataset.action, {
-      name: name,
-      description: form.elements.description.value.trim(),
-      permissions: permissions
+      if (data.code === "success") {
+        ui.flash(data.message);
+        window.location.href = data.redirect;
+        return;
+      }
+      // Lỗi trùng tên báo ngay dưới ô tên, lỗi khác hiện thông báo nổi.
+      if (/Tên nhóm/.test(data.message)) {
+        validation.showErrors({ "#r-name": data.message });
+      } else {
+        ui.toast(data.message, "error");
+      }
     });
-    button.disabled = false;
-
-    if (data.code === "success") {
-      ui.flash(data.message);
-      window.location.href = data.redirect;
-      return;
-    }
-    // Lỗi trùng tên báo ngay dưới ô tên, lỗi khác hiện thông báo.
-    if (/Tên nhóm/.test(data.message)) {
-      ui.fieldError(nameInput, data.message);
-    } else {
-      ui.toast(data.message, "error");
-    }
-  });
 })();

@@ -36,7 +36,8 @@
   });
 })();
 
-// Hàm dùng chung cho JS từng trang quản trị (chuyển từ U.toast, U.fieldError, L.flash của FE-preview).
+// Hàm dùng chung cho JS từng trang quản trị (chuyển từ U.toast, L.flash của FE-preview).
+// Lỗi từng ô do JustValidate báo (addField khi kiểm ở trình duyệt, showErrors khi server trả lỗi của một ô).
 window.AdminUI = (function () {
   const FLASH_KEY = "ebt_flash";
 
@@ -73,25 +74,6 @@ window.AdminUI = (function () {
     }
   };
 
-  // Báo lỗi ngay dưới ô nhập; message rỗng thì xóa lỗi.
-  const fieldError = (input, message) => {
-    const group = input.closest(".form-group") || input.parentNode;
-    let error = group.querySelector(".form-error");
-    input.classList.toggle("is-invalid", Boolean(message));
-    if (!message) {
-      if (error) {
-        error.remove();
-      }
-      return;
-    }
-    if (!error) {
-      error = document.createElement("div");
-      error.className = "form-error";
-      group.appendChild(error);
-    }
-    error.textContent = message;
-  };
-
   // Gửi JSON tới server, trả về { code, message, ... }. Hết phiên đăng nhập (401) thì về trang đăng nhập.
   const sendJson = async (method, url, body) => {
     try {
@@ -121,7 +103,7 @@ window.AdminUI = (function () {
     // bỏ qua
   }
 
-  return { toast, flash, fieldError, sendJson };
+  return { toast, flash, sendJson };
 })();
 
 // Bộ lọc trên thanh công cụ: chọn xong là lọc luôn (gửi form GET), không cần bấm nút.

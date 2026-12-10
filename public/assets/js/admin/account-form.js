@@ -1,4 +1,4 @@
-// A15 Thêm / sửa tài khoản nhân viên (UC24): kiểm nhanh ở trình duyệt rồi gửi bằng fetch.
+// A15 Thêm / sửa tài khoản nhân viên (UC24): JustValidate kiểm nhanh ở trình duyệt rồi gửi bằng fetch.
 // Server kiểm lại bằng Joi và AccountService (email trùng, nhóm quyền tồn tại, không tự đổi nhóm).
 (function () {
   const form = document.getElementById("account-form");
@@ -10,29 +10,34 @@
   const isCreate = form.dataset.method === "POST";
   const isSelf = form.dataset.self === "1";
   const field = (name) => form.elements[name];
-  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  // Trả về lỗi của từng ô (rỗng là hợp lệ), cùng quy tắc với validates/account.validate.js.
-  const check = () => {
-    const errors = {
-      fullName: field("fullName").value.trim().length >= 2 ? "" : "Vui lòng nhập họ tên (ít nhất 2 ký tự)!",
-      email: EMAIL.test(field("email").value.trim()) ? "" : "Email không đúng định dạng!",
-      phone: /^(0\d{9})?$/.test(field("phone").value.trim()) ? "" : "Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0!",
-      role: isSelf || field("role").value ? "" : "Vui lòng chọn nhóm quyền!"
-    };
-    if (isCreate) {
-      errors.password = field("password").value.length >= 6 ? "" : "Mật khẩu phải có ít nhất 6 ký tự!";
-    }
-    Object.entries(errors).forEach(([name, message]) => ui.fieldError(field(name), message));
-    return Object.values(errors).every((message) => !message);
-  };
+  // Cùng quy tắc với validates/account.validate.js.
+  const validation = new JustValidate("#account-form");
+  validation
+    .addField("#a-name", [
+      { rule: "required", errorMessage: "Vui lòng nhập họ tên!" },
+      { rule: "minLength", value: 2, errorMessage: "Họ tên phải có ít nhất 2 ký tự!" }
+    ])
+    .addField("#a-email", [
+      { rule: "required", errorMessage: "Vui lòng nhập email!" },
+      { rule: "email", errorMessage: "Email không đúng định dạng!" }
+    ])
+    .addField("#a-phone", [
+      // Được để trống; có nhập thì phải 10 số bắt đầu bằng 0.
+      { validator: (value) => /^(0\d{9})?$/.test(value.trim()), errorMessage: "Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0!" }
+    ]);
+  // Sửa chính mình: ô nhóm quyền bị khóa, không kiểm.
+  if (!isSelf) {
+    validation.addField("#a-role", [{ rule: "required", errorMessage: "Vui lòng chọn nhóm quyền!" }]);
+  }
+  if (isCreate) {
+    validation.addField("#a-pass", [
+      { rule: "required", errorMessage: "Vui lòng nhập mật khẩu ban đầu!" },
+      { rule: "minLength", value: 6, errorMessage: "Mật khẩu phải có ít nhất 6 ký tự!" }
+    ]);
+  }
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!check()) {
-      return;
-    }
-
+  validation.onSuccess(async () => {
     const body = {
       fullName: field("fullName").value.trim(),
       email: field("email").value.trim(),
@@ -56,9 +61,9 @@
       window.location.href = data.redirect;
       return;
     }
-    // Lỗi email trùng báo ngay dưới ô email, lỗi khác hiện thông báo.
+    // Lỗi email trùng báo ngay dưới ô email, lỗi khác hiện thông báo nổi.
     if (/Email/i.test(data.message)) {
-      ui.fieldError(field("email"), data.message);
+      validation.showErrors({ "#a-email": data.message });
     } else {
       ui.toast(data.message, "error");
     }
