@@ -56,6 +56,21 @@ describe("GET /admin/account/login", () => {
     expect(res.text).toContain('href="/admin/account/forgot-password"'); // UC12
   });
 
+  test("GET_TrangDangNhap_NapJustValidateTruocJsCuaTrangVaFormDungPost", async () => {
+    // Act
+    const res = await request(app).get("/admin/account/login");
+
+    // Assert: JustValidate (bản cố định, có integrity) nạp trước layout.js và login.js thì login.js mới dùng được.
+    const library = res.text.indexOf("just-validate@4.3.0/dist/just-validate.production.min.js");
+    expect(library).toBeGreaterThan(-1);
+    expect(res.text).toMatch(/just-validate\.production\.min\.js" integrity="sha256-[^"]+" crossorigin="anonymous"/);
+    expect(library).toBeLessThan(res.text.indexOf("/assets/js/admin/layout.js"));
+    expect(res.text.indexOf("/assets/js/admin/layout.js")).toBeLessThan(res.text.indexOf("/assets/js/admin/login.js"));
+    // JS không chạy được thì trình duyệt gửi POST, mật khẩu không nằm trên đường dẫn.
+    expect(res.text).toMatch(/id="login-form"[^>]*method="post"/);
+    expect(res.text).not.toContain('id="login-error"'); // lỗi hiện dưới ô hoặc thông báo nổi, không còn hộp lỗi
+  });
+
   test("GET_TrangDangNhapKhiDaDangNhap_VaoThangTrangCuaMinh", async () => {
     // Arrange
     const account = makeAccount("Bán hàng");
@@ -178,6 +193,10 @@ describe("Sau khi đăng nhập", () => {
     expect(res.text).toContain('<div class="inner-role">Điều hành</div>');
     expect(res.text).toContain('href="/admin/tour/list"');
     expect(res.text).not.toContain('href="/admin/order/list"');
+    // Layout quản trị nạp JustValidate trước layout.js để mọi form dùng được.
+    const library = res.text.indexOf("just-validate@4.3.0/dist/just-validate.production.min.js");
+    expect(library).toBeGreaterThan(-1);
+    expect(library).toBeLessThan(res.text.indexOf("/assets/js/admin/layout.js"));
   });
 
   test("POST_DangXuat_XoaCookie", async () => {

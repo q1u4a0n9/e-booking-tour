@@ -1,6 +1,8 @@
 //- A1 Đăng nhập (UC11), chuyển từ FE-preview/admin/login.html.
 //- Bỏ link "Tạo tài khoản" (R03) và khối "Tài khoản mẫu" (dữ liệu giả của bản xem trước).
 //- Biến: next (đường dẫn /admin/... sẽ quay lại sau khi đăng nhập, có thể rỗng).
+//- Lỗi từng ô hiện ngay dưới ô (JustValidate), lỗi của server hiện thông báo nổi: form không bị đẩy dài ra.
+//- method="post": nếu JS không chạy được, trình duyệt cũng không đưa mật khẩu lên đường dẫn.
 extends ../layouts/blank.pug
 
 block main
@@ -8,7 +10,7 @@ block main
     .form-account
       h1.inner-title Đăng nhập
       p.inner-desc Vui lòng nhập email và mật khẩu để tiếp tục
-      form.inner-form#login-form(novalidate)
+      form.inner-form#login-form(novalidate method="post")
         input(type="hidden" name="next" value=next)
         .inner-group
           label.inner-label(for="email") Email
@@ -21,7 +23,6 @@ block main
             input.inner-check#remember-password(type="checkbox" name="rememberPassword")
             label.inner-label(for="remember-password") Ghi nhớ 30 ngày
           a.inner-forgot-password(href="/admin/account/forgot-password") Quên mật khẩu?
-        .notice.notice-error#login-error(hidden role="alert")
         button.inner-button(type="submit" style="margin-top:20px") Đăng Nhập
       p(style="text-align:center;margin:20px 0 0")
         a(href="/") ← Về trang khách hàng

@@ -38,7 +38,7 @@ describe("GET /admin/profile/edit", () => {
     // Assert
     expect(res.status).toBe(200);
     expect(res.text).toContain('id="profile-form"');
-    expect(res.text).toContain('id="password-form"');
+    expect(res.text).toMatch(/id="password-form"[^>]*method="post"/);
     expect(res.text).toContain(`value="${roleName}" readonly`);
     expect(res.text).toContain(`value="${me.email}" readonly`);
   });
