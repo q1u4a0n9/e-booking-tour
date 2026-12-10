@@ -1,0 +1,19 @@
+//- Khung chung của email gửi đi (EmailService). Email không dùng được file CSS ngoài,
+//- nên định dạng viết thẳng vào thuộc tính style. Biến: website (tên, điện thoại, email), title.
+doctype html
+html(lang="vi")
+  head
+    meta(charset="UTF-8")
+    title= title
+  body(style="margin:0;padding:24px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2937")
+    table(role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px")
+      tr
+        td(style="padding:20px 24px;border-bottom:1px solid #e5e7eb;font-size:20px;font-weight:bold;color:#0b7a75")= website.websiteName
+      tr
+        td(style="padding:24px;font-size:15px;line-height:1.6")
+          block content
+      tr
+        td(style="padding:16px 24px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280")
+          | Email gửi tự động từ hệ thống #{website.websiteName}, vui lòng không trả lời thư này.
+          br
+          | Hỗ trợ: #{website.phone} · #{website.email}

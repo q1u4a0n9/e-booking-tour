@@ -1,0 +1,9 @@
+//- Thư thử (lệnh yarn email:test) để kiểm tra cấu hình Gmail API. Biến: sentAt.
+extends layout.pug
+
+block content
+  p Xin chào,
+  p
+    | Đây là thư thử của hệ thống #{website.websiteName}. Bạn nhận được thư này nghĩa là
+    | cấu hình gửi email qua Gmail API đã đúng.
+  p(style="color:#6b7280") Gửi lúc: #{sentAt}

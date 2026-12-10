@@ -23,6 +23,7 @@ Công nghệ: Node.js 22, Express, MongoDB (Mongoose), Docker, GitHub Actions.
 | [docs/danh-gia-code-mau.md](docs/danh-gia-code-mau.md) | Đọc hiểu, đánh giá code mẫu và bảng giữ / sửa / bỏ |
 | [docs/ci-cd.md](docs/ci-cd.md) | Quy trình CI/CD, Docker, deploy Render |
 | [docs/phan-quyen-rbac.md](docs/phan-quyen-rbac.md) | Phân quyền RBAC: xác thực, 24 mã quyền, 5 nhóm, kiểm tra ở route, test |
+| [docs/email-gmail-api.md](docs/email-gmail-api.md) | Gửi email qua Gmail API (HTTPS), biến `GMAIL_*`, thử bằng `yarn email:test` |
 | [docs/de-xuat-sua-thiet-ke.md](docs/de-xuat-sua-thiet-ke.md) | Chỗ thiết kế cần sửa phát hiện khi viết code |
 | [CLAUDE.md](CLAUDE.md) | Hướng dẫn ngắn cho mỗi phiên làm việc: lệnh, quy trình, quy ước, trạng thái |
 

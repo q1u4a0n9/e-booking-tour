@@ -12,6 +12,7 @@ docker compose up -d mongo; yarn dev   # chạy app trên máy (DATABASE xem .en
 yarn lint
 yarn test                          # hoặc yarn test:coverage (tests/unit, tests/api)
 yarn seed [--demo]                 # thành phố, 5 nhóm quyền, quản trị đầu (SEED_ADMIN_*); --demo: tài khoản mẫu mỗi nhóm; chạy lại không trùng. Docker: docker compose exec app node scripts/seed.js
+yarn email:test <email>            # gửi thư thử qua Gmail API (cần 4 biến GMAIL_*), xem docs/email-gmail-api.md
 ```
 
 ## Quy trình làm việc
