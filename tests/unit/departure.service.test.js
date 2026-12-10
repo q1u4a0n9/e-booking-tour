@@ -1,0 +1,302 @@
+// Unit test DepartureService (UC15.1): mã lịch, hạn đặt, tạo một/nhiều ngày, sửa số chỗ, danh sách theo tháng.
+jest.mock("../../models/departure.model", () => ({
+  find: jest.fn(), findOne: jest.fn(), insertMany: jest.fn(), updateOne: jest.fn(),
+  aggregate: jest.fn(), syncFullStatus: jest.fn()
+}));
+jest.mock("../../models/tour.model", () => ({ find: jest.fn(), findOne: jest.fn() }));
+
+const Departure = require("../../models/departure.model");
+const Tour = require("../../models/tour.model");
+const departureService = require("../../services/departure.service");
+const { parseDateVN, toInputDate } = require("../../helpers/date.helper");
+const { chain, doc } = require("../helpers/model-mocks");
+
+const actor = { _id: "acc-dieuhanh" };
+const HN = "64b7f0a1c2d3e4f5a6b7c901";
+const SG = "64b7f0a1c2d3e4f5a6b7c902";
+const TOUR = { _id: "tour1", code: "HG001", domestic: true, locations: [HN] };
+// Ngày đi luôn ở tương lai so với lúc chạy test: 30 ngày nữa (giờ Việt Nam).
+const future = (days) => toInputDate(new Date(Date.now() + days * 86400000));
+const data = (extra = {}) => ({
+  departureDate: future(30), returnDate: future(32),
+  priceAdult: 3990000, priceChildren: 2990000, priceBaby: 500000,
+  priceNewAdult: 3590000, priceNewChildren: null, priceNewBaby: null,
+  seats: 20, locations: [HN], outbound: { type: "Xe giường nằm" }, inbound: {}, meetingPoint: "", meetingTime: "", note: "",
+  ...extra
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  Tour.findOne.mockResolvedValue(TOUR);
+  Departure.find.mockImplementation(() => chain([]));
+  Departure.insertMany.mockImplementation(async (docs) => docs);
+});
+
+describe("Hàm thuần: mã lịch, hạn đặt, lặp lại mỗi tuần", () => {
+  test("departureCode_MaTourVaNgayDi_ThemDdmmyy", () => {
+    // Act + Assert: bản Thiết kế mục 2.3
+    expect(departureService.departureCode("HG001", parseDateVN("2026-12-20"))).toBe("HG001-201226");
+  });
+
+  test.each([[true, "2026-12-17"], [false, "2026-12-05"]])("bookingDeadlineOf_TrongNuoc %s_CuoiNgay %s", (domestic, expected) => {
+    // Act
+    const deadline = departureService.bookingDeadlineOf(parseDateVN("2026-12-20"), domestic);
+
+    // Assert: R07 trong nước trước 3 ngày, nước ngoài 15 ngày; hết 23:59 giờ Việt Nam
+    expect(toInputDate(deadline)).toBe(expected);
+    expect(deadline.toISOString().slice(11)).toBe("16:59:59.999Z");
+  });
+
+  test("weeklyDates_TuThuBayDenCuoiThang_MoiThuBay", () => {
+    // Act
+    const dates = departureService.weeklyDates(parseDateVN("2026-12-05"), parseDateVN("2026-12-31"));
+
+    // Assert: UC15.1 bước 3 "mọi thứ Bảy trong tháng"
+    expect(dates.map(toInputDate)).toEqual(["2026-12-05", "2026-12-12", "2026-12-19", "2026-12-26"]);
+  });
+});
+
+describe("DepartureService.create", () => {
+  test("create_DuLieuDung_LuuMoBanStockBangSeats", async () => {
+    // Act
+    const departure = await departureService.create("tour1", data(), actor);
+
+    // Assert
+    const departureDate = parseDateVN(data().departureDate);
+    expect(departure).toMatchObject({
+      tourId: "tour1", seats: 20, stock: 20, status: "open", priceNewAdult: 3590000,
+      createdBy: "acc-dieuhanh", updatedBy: "acc-dieuhanh"
+    });
+    expect(departure.code).toBe(departureService.departureCode("HG001", departureDate));
+    expect(departure.departureDate).toEqual(departureDate);
+    expect(toInputDate(departure.returnDate)).toBe(data().returnDate);
+    expect(toInputDate(departure.bookingDeadline)).toBe(future(27));
+  });
+
+  test.each([
+    ["NgayDiHomNay", { departureDate: future(0), returnDate: future(1) }, "Ngày đi phải ở tương lai!"],
+    ["NgayVeTruocNgayDi", { returnDate: future(29) }, "Ngày về phải từ ngày đi trở đi!"],
+    ["GiaBanKhongThapHonGiaGoc", { priceNewAdult: 3990000 }, "Giá bán người lớn phải thấp hơn giá gốc!"],
+    ["DiemDonKhongThuocTour", { locations: [SG] }, "Điểm khởi hành phải là điểm khởi hành của tour!"]
+  ])("create_%s_Bao400", async (name, extra, message) => {
+    // Act
+    const error = await departureService.create("tour1", data(extra), actor).catch((e) => e);
+
+    // Assert
+    expect(error.status).toBe(400);
+    expect(error.message).toBe(message);
+    expect(Departure.insertMany).not.toHaveBeenCalled();
+  });
+
+  test("create_TrungNgayLichKhac_Bao409", async () => {
+    // Arrange
+    Departure.find.mockImplementation(() => chain([{ departureDate: parseDateVN(data().departureDate) }]));
+
+    // Act
+    const error = await departureService.create("tour1", data(), actor).catch((e) => e);
+
+    // Assert: luồng 4a
+    expect(error.status).toBe(409);
+    expect(error.message).toContain("Trùng ngày với lịch khác của tour");
+  });
+
+  test("create_TourDaVaoThungRac_Bao404", async () => {
+    // Arrange
+    Tour.findOne.mockResolvedValue(null);
+
+    // Act + Assert
+    await expect(departureService.create("tour1", data(), actor)).rejects.toMatchObject({ status: 404 });
+    expect(Tour.findOne).toHaveBeenCalledWith({ _id: "tour1", deleted: false });
+  });
+
+  test("create_TourNuocNgoai_HanDatTruoc15Ngay", async () => {
+    // Arrange
+    Tour.findOne.mockResolvedValue({ ...TOUR, domestic: false });
+
+    // Act
+    const departure = await departureService.create("tour1", data(), actor);
+
+    // Assert
+    expect(toInputDate(departure.bookingDeadline)).toBe(future(15));
+  });
+});
+
+describe("DepartureService.createBulk", () => {
+  test("createBulk_LapLaiBaTuan_TaoBonLichCungKhoangNgay", async () => {
+    // Act
+    const list = await departureService.createBulk("tour1", data({ repeatUntil: future(51) }), actor);
+
+    // Assert
+    expect(list.map((d) => toInputDate(d.departureDate))).toEqual([future(30), future(37), future(44), future(51)]);
+    expect(list.map((d) => toInputDate(d.returnDate))).toEqual([future(32), future(39), future(46), future(53)]);
+    expect(new Set(list.map((d) => d.code)).size).toBe(4);
+  });
+
+  test("createBulk_QuaBaMuoiLich_Bao400", async () => {
+    // Act
+    const error = await departureService.createBulk("tour1", data({ repeatUntil: future(30 + 7 * 30) }), actor).catch((e) => e);
+
+    // Assert
+    expect(error.message).toBe("Mỗi lần tạo tối đa 30 lịch!");
+  });
+
+  test("createBulk_NgayKetThucTruocNgayDi_Bao400", async () => {
+    // Act + Assert
+    await expect(departureService.createBulk("tour1", data({ repeatUntil: future(10) }), actor)).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe("DepartureService.update", () => {
+  const current = (extra = {}) => doc({ _id: "dep1", code: "HG001-201226", tourId: "tour1", seats: 20, stock: 5, status: "open", ...extra });
+
+  beforeEach(() => {
+    Departure.updateOne.mockResolvedValue({ modifiedCount: 1 });
+  });
+
+  test("update_BotChoVanDuSoDaDat_IncCaSeatsVaStockCoDieuKien", async () => {
+    // Arrange: 15 chỗ đã đặt, bớt từ 20 xuống 16
+    Departure.findOne.mockResolvedValue(current());
+
+    // Act
+    await departureService.update("dep1", data({ seats: 16 }), actor);
+
+    // Assert: một lệnh nguyên tử, giữ nguyên số đã đặt, không cho stock âm
+    expect(Departure.updateOne.mock.calls[0]).toEqual([
+      { _id: "dep1", seats: 20, stock: { $gte: 4 } },
+      { $inc: { seats: -4, stock: -4 } }
+    ]);
+    expect(Departure.updateOne.mock.calls[1][1].$set).toMatchObject({ priceAdult: 3990000, updatedBy: "acc-dieuhanh" });
+    expect(Departure.syncFullStatus).toHaveBeenCalledWith("dep1");
+  });
+
+  test("update_BotThapHonSoDaDat_Bao409", async () => {
+    // Arrange: điều kiện stock >= 6 sai nên MongoDB không sửa
+    Departure.findOne.mockResolvedValue(current());
+    Departure.updateOne.mockResolvedValueOnce({ modifiedCount: 0 });
+
+    // Act
+    const error = await departureService.update("dep1", data({ seats: 14 }), actor).catch((e) => e);
+
+    // Assert: luồng 6a
+    expect(error.status).toBe(409);
+    expect(error.message).toBe("Đã có 15 chỗ được đặt, không bớt số chỗ thấp hơn số này!");
+  });
+
+  test("update_NguoiKhacVuaSuaSoCho_Bao409TaiLai", async () => {
+    // Arrange: đọc lại thấy seats đã khác
+    Departure.findOne.mockResolvedValueOnce(current()).mockResolvedValueOnce(current({ seats: 25, stock: 10 }));
+    Departure.updateOne.mockResolvedValueOnce({ modifiedCount: 0 });
+
+    // Act
+    const error = await departureService.update("dep1", data({ seats: 30 }), actor).catch((e) => e);
+
+    // Assert
+    expect(error.message).toBe("Lịch vừa được người khác sửa số chỗ, vui lòng tải lại trang!");
+  });
+
+  test("update_KhongDoiSoCho_ChiSuaGiaKhongIncSeats", async () => {
+    // Arrange
+    Departure.findOne.mockResolvedValue(current());
+
+    // Act
+    await departureService.update("dep1", data({ seats: 20 }), actor);
+
+    // Assert
+    expect(Departure.updateOne).toHaveBeenCalledTimes(1);
+    expect(Departure.updateOne.mock.calls[0][1]).toHaveProperty("$set");
+  });
+
+  test("update_LichDaHuy_Bao409", async () => {
+    // Arrange
+    Departure.findOne.mockResolvedValue(current({ status: "cancelled" }));
+
+    // Act + Assert
+    await expect(departureService.update("dep1", data(), actor)).rejects.toMatchObject({ status: 409 });
+    expect(Departure.updateOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("DepartureService.list", () => {
+  const dep = (date, code) => ({ code, departureDate: parseDateVN(date), tourId: { _id: "tour1", deleted: false } });
+
+  test("list_NhieuThang_ChonThangHienTaiVaDemTheoThang", async () => {
+    // Arrange
+    Tour.find.mockImplementation(() => chain([{ _id: "tour1" }]));
+    Departure.find.mockImplementation(() => chain([
+      dep("2026-11-28", "A"), dep("2026-12-12", "B"), dep("2026-12-19", "C"), dep("2027-01-09", "D")
+    ]));
+
+    // Act
+    const result = await departureService.list({}, new Date("2026-12-10T03:00:00Z"));
+
+    // Assert
+    expect(result.months).toEqual([{ key: "2026-11", count: 1 }, { key: "2026-12", count: 2 }, { key: "2027-01", count: 1 }]);
+    expect(result.month).toBe("2026-12");
+    expect(result.departures.map((d) => d.code)).toEqual(["B", "C"]);
+  });
+
+  test("list_ChonThangVaTimTuKhoa_DungDieuKien", async () => {
+    // Arrange
+    Tour.find.mockImplementation(() => chain([{ _id: "tour1" }]));
+    Departure.find.mockImplementation(() => chain([dep("2027-01-09", "D")]));
+
+    // Act
+    const result = await departureService.list({ keyword: "hg(", month: "2027-01", status: "open", tourId: "64b7f0a1c2d3e4f5a6b7ca01" });
+
+    // Assert
+    const filter = Departure.find.mock.calls[0][0];
+    expect(filter.status).toBe("open");
+    expect(filter.tourId).toBe("64b7f0a1c2d3e4f5a6b7ca01");
+    expect(filter.$or[0].code.source).toBe("hg\\(");
+    expect(result.month).toBe("2027-01");
+  });
+
+  test("list_LichCuaTourDaVaoThungRac_BiBo", async () => {
+    // Arrange
+    Tour.find.mockImplementation(() => chain([]));
+    Departure.find.mockImplementation(() => chain([{ ...dep("2026-12-12", "X"), tourId: { deleted: true } }]));
+
+    // Act
+    const result = await departureService.list({}, new Date("2026-12-10T03:00:00Z"));
+
+    // Assert
+    expect(result.departures).toEqual([]);
+  });
+});
+
+describe("DepartureService.templateFor, summaryByTours", () => {
+  test("templateFor_TourChuaCoLich_LayTheoTour", async () => {
+    // Arrange
+    Departure.findOne.mockReturnValue(chain(null));
+
+    // Act
+    const template = await departureService.templateFor({ _id: "tour1", vehicle: "Máy bay", destination: "Đà Nẵng", locations: [HN], schedules: [{}, {}, {}] });
+
+    // Assert
+    expect(template).toMatchObject({ days: 3, seats: 20, locations: [HN] });
+    expect(template.outbound).toMatchObject({ type: "Máy bay", to: "Đà Nẵng" });
+  });
+
+  test("templateFor_TourCoLich_LayTheoLichGanNhat", async () => {
+    // Arrange
+    Departure.findOne.mockReturnValue(chain({ priceAdult: 5000000, seats: 30, locations: [HN], outbound: { type: "Xe" } }));
+
+    // Act
+    const template = await departureService.templateFor({ _id: "tour1", locations: [HN], schedules: [{}] });
+
+    // Assert
+    expect(template).toMatchObject({ priceAdult: 5000000, seats: 30, days: 1 });
+  });
+
+  test("summaryByTours_KetQuaAggregate_TraMapTheoTour", async () => {
+    // Arrange
+    Departure.aggregate.mockResolvedValue([{ _id: "tour1", total: 3, open: 2, next: null }]);
+
+    // Act
+    const map = await departureService.summaryByTours(["tour1"]);
+
+    // Assert
+    expect(map.get("tour1")).toMatchObject({ total: 3, open: 2 });
+    expect(Departure.aggregate.mock.calls[0][0][0].$match).toMatchObject({ tourId: { $in: ["tour1"] }, status: { $ne: "cancelled" } });
+  });
+});

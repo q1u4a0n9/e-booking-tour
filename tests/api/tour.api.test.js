@@ -7,6 +7,7 @@ jest.mock("../../models/tour.model", () => ({
 jest.mock("../../models/category.model", () => ({ find: jest.fn(), findOne: jest.fn() }));
 jest.mock("../../models/city.model", () => ({ find: jest.fn(), countDocuments: jest.fn() }));
 jest.mock("../../services/upload.service", () => ({ resolveImage: jest.fn(), resolveImages: jest.fn() }));
+jest.mock("../../models/departure.model", () => ({ aggregate: jest.fn() }));
 
 const request = require("supertest");
 const app = require("../../app");
@@ -15,6 +16,7 @@ const Tour = require("../../models/tour.model");
 const Category = require("../../models/category.model");
 const City = require("../../models/city.model");
 const uploadService = require("../../services/upload.service");
+const Departure = require("../../models/departure.model");
 const { TEST_SECRET, makeAccount, mockFindOne, tokenCookie } = require("../helpers/admin-fixtures");
 const { chain, doc } = require("../helpers/model-mocks");
 
@@ -50,6 +52,7 @@ beforeEach(() => {
   City.countDocuments.mockResolvedValue(1);
   uploadService.resolveImage.mockResolvedValue("");
   uploadService.resolveImages.mockResolvedValue([]);
+  Departure.aggregate.mockResolvedValue([{ _id: TOUR_ID, total: 3, open: 2, next: new Date("2026-12-19T17:00:00Z") }]);
 });
 
 describe("GET /admin/tour/list", () => {
@@ -66,6 +69,9 @@ describe("GET /admin/tour/list", () => {
     expect(res.text).toContain('href="/admin/tour/create"');
     expect(res.text).toContain(`href="/admin/tour/edit/${TOUR_ID}"`);
     expect(res.text).toContain(`data-delete="${TOUR_ID}"`);
+    expect(res.text).toContain(`href="/admin/tour/${TOUR_ID}/departures"`);
+    expect(res.text).toContain("2 / 3 đang mở bán");
+    expect(res.text).toContain("Gần nhất: 20/12/2026");
   });
 
   test.each([["Bán hàng"], ["Kế toán"], ["Giám đốc"], ["Quản trị"]])("GET_Nhom %s_Tra403", async (roleName) => {
@@ -89,7 +95,12 @@ describe("POST /admin/tour/create", () => {
 
     // Assert
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ code: "success", message: "Đã tạo tour SP002.", redirect: "/admin/tour/list" });
+    // Điều hành được thêm lịch: chuyển sang trang lịch khởi hành của tour, mở sẵn hộp thoại "Thêm lịch"
+    expect(res.body).toEqual({
+      code: "success",
+      message: "Đã tạo tour SP002. Thêm lịch khởi hành để mở bán.",
+      redirect: "/admin/tour/moi/departures?add=1"
+    });
     expect(uploadService.resolveImages.mock.calls[0][0]).toHaveLength(2);
     expect(Tour.create).toHaveBeenCalledWith(expect.objectContaining({ code: "SP002", slug: "sa-pa-2n1d-sp002" }));
   });

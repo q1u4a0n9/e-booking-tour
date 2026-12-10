@@ -1,0 +1,197 @@
+//- A8 Lịch khởi hành (UC15.1), chuyển từ FE-preview/admin/departure-list.html + departure.js.
+//- Một trang cho cả "mọi tour" (/admin/departure/list) và "một tour" (/admin/tour/:id/departures).
+//- Biến: filter { tourId, status, keyword }, months [{ key, count }], month, rows [{ departure, form }],
+//-       tours (cho ô lọc), tour (đang xem một tour, hoặc null), template (giá trị điền sẵn khi thêm),
+//-       openAdd, can { edit }.
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+mixin leg-fields(prefix, label)
+  p.form-label(style="margin:16px 0 0")= label
+  .form-grid.cols-3(style="margin-top:6px")
+    .form-group
+      label.form-label(for=`${prefix}-type`) Loại
+      input.form-control(id=`${prefix}-type` list="vehicle-list" maxlength="100")
+    .form-group
+      label.form-label(for=`${prefix}-code`) Số hiệu
+      input.form-control(id=`${prefix}-code` maxlength="50" placeholder="VN157, SE1…")
+    .form-group
+      label.form-label(for=`${prefix}-depart`) Giờ đi → giờ đến
+      div(style="display:flex;gap:6px")
+        input.form-control(type="time" id=`${prefix}-depart` aria-label=`${label}: giờ đi`)
+        input.form-control(type="time" id=`${prefix}-arrive` aria-label=`${label}: giờ đến`)
+    .form-group
+      label.form-label(for=`${prefix}-from`) Từ
+      input.form-control(id=`${prefix}-from` maxlength="100")
+    .form-group
+      label.form-label(for=`${prefix}-to`) Đến
+      input.form-control(id=`${prefix}-to` maxlength="100")
+
+block main
+  - const STATUS = { open: ["Mở bán", "badge-green"], full: ["Hết chỗ", "badge-red"], closed: ["Đã chốt đoàn", "badge-blue"], cancelled: ["Đã hủy", "badge-gray"] }
+  - const money = (n) => (n === null || n === undefined || n === "" ? "–" : fmt.num(n))
+  - const sale = (d, key) => (d[`priceNew${key}`] !== null && d[`priceNew${key}`] !== undefined ? d[`priceNew${key}`] : d[`price${key}`])
+  - const actions = []
+  - if (tour) actions.push({ href: "/admin/departure/list", text: "← Mọi tour", cls: "btn-light" })
+  +page-head(pageTitle, actions)
+  if tour
+    p.page-sub
+      | #{tour.name} (#{tour.code}) · #{tour.domestic ? "trong nước, nhận đặt đến trước ngày đi 3 ngày" : "nước ngoài, nhận đặt đến trước ngày đi 15 ngày"}
+  form.toolbar(method="GET" action="/admin/departure/list")
+    .section-4
+      .inner-wrap
+        .inner-item.inner-label
+          i.fa-solid.fa-filter
+          |  Bộ lọc
+        .inner-item
+          select(name="tourId" aria-label="Tour" data-auto-submit)
+            option(value="") Tất cả tour
+            each t in tours
+              option(value=String(t._id) selected=(String(t._id) === filter.tourId))= `${t.code} – ${t.name.length > 42 ? t.name.slice(0, 42) + "…" : t.name}`
+        .inner-item
+          select(name="status" aria-label="Trạng thái" data-auto-submit)
+            option(value="") Trạng thái
+            each pair, key in STATUS
+              option(value=key selected=(filter.status === key))= pair[0]
+        a.inner-item.inner-reset(href="/admin/departure/list")
+          i.fa-solid.fa-rotate-left
+          |  Xóa bộ lọc
+    label.search-box
+      i.fa-solid.fa-magnifying-glass
+      input(name="keyword" value=filter.keyword placeholder="Tìm mã lịch, tên hoặc mã tour" aria-label="Tìm mã lịch, tên hoặc mã tour")
+  if can.edit
+    .toolbar
+      if tour
+        button.btn.btn-primary#btn-add(type="button")
+          i.fa-solid.fa-plus
+          |  Thêm lịch
+      else
+        span.muted Chọn một tour ở bộ lọc để thêm lịch khởi hành.
+  //- Tab theo tháng (như FE-preview): mỗi tab là một liên kết giữ nguyên bộ lọc.
+  .status-tabs
+    if months.length
+      each m in months
+        - const params = new URLSearchParams({ ...(filter.tourId ? { tourId: filter.tourId } : {}), ...(filter.status ? { status: filter.status } : {}), ...(filter.keyword ? { keyword: filter.keyword } : {}), month: m.key })
+        a(href=`/admin/departure/list?${params}` class=(m.key === month ? "active" : null))
+          | Tháng #{m.key.slice(5)}/#{m.key.slice(0, 4)}
+          em= m.count
+    else
+      span.muted(style="padding:14px") Chưa có lịch nào
+  .section-6
+    .table-2
+      table
+        thead
+          tr
+            th Mã lịch
+            th Ngày đi – về
+            th Giá bán NL / TE / EB
+            th Đã đặt / chỗ
+            th Hạn đặt
+            th Trạng thái
+            th Hành động
+        tbody#departure-rows
+          if rows.length
+            each row in rows
+              - const d = row.departure
+              - const booked = d.seats - d.stock
+              - const pct = d.seats ? Math.round(booked / d.seats * 100) : 0
+              - const st = STATUS[d.status] || [d.status, "badge-gray"]
+              tr(class=(d.status === "cancelled" ? "is-muted" : null))
+                td
+                  b.mono= d.code
+                  if !tour
+                    .inner-sub= d.tourId.name.length > 40 ? d.tourId.name.slice(0, 40) + "…" : d.tourId.name
+                td.inner-nowrap
+                  | #{fmt.weekday(d.departureDate)} #{fmt.date(d.departureDate)}
+                  .inner-sub → #{fmt.date(d.returnDate)}#{d.outbound && d.outbound.type ? ` · ${d.outbound.type}` : ""}
+                td.inner-nowrap
+                  | #{money(sale(d, "Adult"))} / #{money(sale(d, "Children"))} / #{money(sale(d, "Baby"))}
+                  if d.priceNewAdult !== null && d.priceNewAdult !== undefined
+                    .inner-sub giá gốc NL #{money(d.priceAdult)}
+                td
+                  .progress(class=(pct >= 100 ? "is-full" : (pct < 50 ? "is-low" : null)))
+                    i(style=`width:${Math.min(100, pct)}%`)
+                  | #{booked} / #{d.seats}
+                td.inner-nowrap= fmt.date(d.bookingDeadline)
+                td
+                  span(class=`badge ${st[1]}`)= st[0]
+                td
+                  .row-actions
+                    if can.edit && d.status !== "cancelled"
+                      button.btn.btn-light.btn-sm(type="button" data-edit=JSON.stringify(row.form) data-tour=String(d.tourId._id)) Sửa
+          else
+            tr
+              td(colspan="7")
+                .empty
+                  i.fa-regular.fa-calendar
+                  | Không có lịch nào#{tour && can.edit ? '. Bấm "Thêm lịch" để mở bán.' : "."}
+
+  if can.edit
+    //- Hộp thoại thêm / sửa lịch (FE-preview dùng U.modal; ở đây form có sẵn trong trang, JS mở và điền).
+    datalist#vehicle-list
+      each v in ["Xe giường nằm", "Xe limousine", "Xe 45 chỗ", "Máy bay", "Tàu hỏa", "Tàu cao tốc", "Du thuyền"]
+        option(value=v)
+    .modal-backdrop#departure-modal(hidden)
+      form.modal#departure-form(novalidate style="max-width:860px" data-tour=(tour ? String(tour._id) : "") data-template=(template ? JSON.stringify(template) : "") data-open-add=(openAdd ? "1" : ""))
+        .modal-head
+          h2.modal-title#departure-title Thêm lịch khởi hành
+          button.modal-close(type="button" data-close aria-label="Đóng") ×
+        .modal-body
+          .form-grid
+            .form-group
+              label.form-label(for="d-date") Ngày đi #[span.req *]
+              input.form-control#d-date(type="date")
+            .form-group
+              label.form-label(for="d-return") Ngày về #[span.req *]
+              input.form-control#d-return(type="date")
+            .form-group.is-full#d-repeat-box
+              label.check
+                input#d-repeat(type="checkbox")
+                |  Tạo nhiều ngày: lặp lại mỗi tuần (cùng thứ với ngày đi) đến ngày
+              input.form-control#d-until(type="date" disabled style="max-width:220px")
+              span.form-hint#d-count
+          .table-scroll(style="margin-top:14px")
+            table.pax-table
+              thead
+                tr
+                  th
+                  th Giá gốc (đ)
+                  th Giá bán khi giảm (đ, để trống nếu không giảm)
+              tbody
+                each item in [["Adult", "Người lớn", "p-adult"], ["Children", "Trẻ em", "p-child"], ["Baby", "Em bé", "p-baby"]]
+                  tr
+                    td
+                      b= item[1]
+                    td.form-group
+                      input.form-control(id=item[2] inputmode="numeric" aria-label=`Giá gốc ${item[1]}`)
+                    td.form-group
+                      input.form-control(id=`${item[2]}-new` inputmode="numeric" aria-label=`Giá bán ${item[1]}`)
+          .notice.notice-info#d-booked-note(style="margin-top:10px" hidden)
+          .form-grid(style="margin-top:14px")
+            .form-group
+              label.form-label(for="d-seats") Tổng số chỗ (người lớn + trẻ em) #[span.req *]
+              input.form-control#d-seats(type="number" min="1")
+              span.form-hint#d-seats-hint Bằng số chỗ đã giữ với hãng bay, khách sạn, nhà xe.
+            .form-group
+              span.form-label Điểm khởi hành áp dụng #[span.req *]
+              //- JS vẽ các ô theo điểm khởi hành của tour đang thêm / sửa lịch.
+              .check-list#d-locs
+          +leg-fields("o", "Chiều đi")
+          +leg-fields("i", "Chiều về")
+          .form-grid(style="margin-top:14px")
+            .form-group
+              label.form-label(for="d-meet") Điểm tập trung
+              input.form-control#d-meet(maxlength="200" placeholder="Ví dụ: sân bay Nội Bài, ga quốc nội T1")
+            .form-group
+              label.form-label(for="d-meet-time") Giờ tập trung
+              input.form-control#d-meet-time(type="time")
+              span.form-hint Thường trước giờ đi 30 phút (xe, tàu) hoặc 90 phút (máy bay).
+          .form-group(style="margin-top:14px")
+            label.form-label(for="d-note") Ghi chú riêng của lịch
+            textarea.form-control#d-note(maxlength="1000" placeholder="Ví dụ: tự túc bữa trưa ngày 3")
+        .modal-foot
+          button.btn.btn-light(type="button" data-close) Hủy bỏ
+          button.btn.btn-primary(type="submit") Lưu lịch
+
+block scripts
+  script(src="/assets/js/admin/departure-list.js")

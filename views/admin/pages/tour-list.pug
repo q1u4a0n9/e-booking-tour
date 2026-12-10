@@ -1,5 +1,5 @@
 //- A5 Danh sách tour (UC15), chuyển từ FE-preview/admin/tour-list.html + catalog.js.
-//- Biến: tours (đã populate categoryId, updatedBy), pagination, filter, baseQuery, categoryOptions,
+//- Biến: tours (đã populate categoryId, updatedBy), summary (Map tourId → số lịch), pagination, filter, baseQuery, categoryOptions,
 //-       creators, can { create, edit, delete, trash, departures }.
 extends ../layouts/default.pug
 include ../mixins/list.pug
@@ -59,6 +59,7 @@ block main
             th Ảnh
             th Tên tour
             th Danh mục
+            th Lịch khởi hành
             th Trạng thái
             th Cập nhật
             th Hành động
@@ -76,6 +77,10 @@ block main
                   .inner-sub.mono #{tour.code}#{tour.time ? ` · ${tour.time}` : ""}
                 td= tour.categoryId ? tour.categoryId.name : "–"
                 td
+                  - const sum = summary.get(String(tour._id))
+                  | #{sum ? sum.open : 0} / #{sum ? sum.total : 0} đang mở bán
+                  .inner-sub= sum && sum.next ? `Gần nhất: ${fmt.date(sum.next)}` : "Chưa có lịch mở bán"
+                td
                   if tour.status === "active"
                     span.badge.badge-green Hoạt động
                   else
@@ -85,13 +90,15 @@ block main
                   .inner-sub= fmt.dateTime(tour.updatedAt)
                 td
                   .row-actions
+                    if can.departures
+                      a.btn.btn-outline.btn-sm(href=`/admin/tour/${tour._id}/departures`) Lịch khởi hành
                     if can.edit
                       a.btn.btn-light.btn-sm(href=`/admin/tour/edit/${tour._id}`) Sửa
                     if can.delete
                       button.btn.btn-danger.btn-sm(type="button" data-delete=String(tour._id) data-name=tour.name) Xóa
           else
             tr
-              td(colspan="7")
+              td(colspan="8")
                 .empty
                   i.fa-regular.fa-folder-open
                   | Không có tour nào khớp tìm kiếm, bộ lọc.

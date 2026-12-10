@@ -12,6 +12,16 @@ jest.mock("../../models/tour.model", () => {
   return { find: jest.fn(() => chain([])), countDocuments: jest.fn(() => chain(0)), distinct: jest.fn(() => chain([])), aggregate: jest.fn(() => chain([])) };
 });
 
+jest.mock("../../models/departure.model", () => {
+  const { chain } = require("../helpers/model-mocks");
+  return { find: jest.fn(() => chain([])), findOne: jest.fn(() => chain(null)), aggregate: jest.fn(() => chain([])) };
+});
+
+jest.mock("../../models/city.model", () => {
+  const { chain } = require("../helpers/model-mocks");
+  return { find: jest.fn(() => chain([])) };
+});
+
 const request = require("supertest");
 const app = require("../../app");
 const AccountAdmin = require("../../models/account-admin.model");

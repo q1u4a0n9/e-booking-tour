@@ -2,6 +2,7 @@
 // list/create/update/softDelete theo sơ đồ lớp; createPage/editPage là trang form (GET);
 // changeMulti là đổi trạng thái hoặc xóa nhiều (bản Thiết kế mục 4.2).
 const catalogService = require("../../services/catalog.service");
+const departureService = require("../../services/departure.service");
 const { queryString } = require("../../helpers/pagination.helper");
 const { FORBIDDEN_MESSAGE } = require("../../middlewares/permission.middleware");
 
@@ -32,11 +33,14 @@ module.exports.list = async (req, res) => {
     catalogService.categoryOptions(),
     catalogService.tourCreators()
   ]);
+  // Cột "Lịch khởi hành": số lịch đang mở bán / tổng số lịch, ngày đi gần nhất (như FE-preview).
+  const summary = await departureService.summaryByTours(tours.map((t) => t._id));
 
   res.render("admin/pages/tour-list", {
     pageTitle: "Quản lý tour",
     activeMenu: "tour",
     tours,
+    summary,
     pagination,
     filter,
     baseQuery: queryString(filter),
@@ -74,9 +78,16 @@ module.exports.createPage = (req, res) => renderForm(res, {
 });
 
 // POST /admin/tour/create (body đã qua Joi; req.files: avatar, images)
+// Tạo xong: người được thêm lịch thì chuyển sang trang lịch khởi hành của tour và mở hộp thoại
+// "Thêm lịch" (tour chỉ mở bán khi có lịch, như FE-preview); người khác về danh sách tour.
 module.exports.create = async (req, res) => {
   const tour = await catalogService.saveTour(req.body, req.account, null, req.files);
-  res.json({ code: "success", message: `Đã tạo tour ${tour.code}.`, redirect: LIST_URL });
+  const canAddDeparture = req.account.can("departure-edit");
+  res.json({
+    code: "success",
+    message: canAddDeparture ? `Đã tạo tour ${tour.code}. Thêm lịch khởi hành để mở bán.` : `Đã tạo tour ${tour.code}.`,
+    redirect: canAddDeparture ? `/admin/tour/${tour._id}/departures?add=1` : LIST_URL
+  });
 };
 
 // GET /admin/tour/edit/:id
