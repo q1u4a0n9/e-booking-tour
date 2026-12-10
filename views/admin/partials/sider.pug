@@ -1,5 +1,5 @@
 //- Menu bên trái: chỉ hiện mục nhân viên có quyền (adminMenu = visibleMenu(permissions)).
-//- Đăng xuất là POST /admin/account/logout (bản Thiết kế mục 4.2), JS ở GĐ2 sẽ gọi.
+//- Đăng xuất là POST /admin/account/logout (bản Thiết kế mục 4.2), public/assets/js/admin/layout.js gọi.
 - const menu = typeof adminMenu !== "undefined" && adminMenu ? adminMenu : { main: [], sub: [] }
 - const current = typeof activeMenu !== "undefined" ? activeMenu : ""
 

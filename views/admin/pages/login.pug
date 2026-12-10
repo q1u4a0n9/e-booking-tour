@@ -1,0 +1,30 @@
+//- A1 Đăng nhập (UC11), chuyển từ FE-preview/admin/login.html.
+//- Bỏ link "Tạo tài khoản" (R03) và khối "Tài khoản mẫu" (dữ liệu giả của bản xem trước).
+//- Link "Quên mật khẩu?" thêm lại khi làm UC12 (OTP).
+//- Biến: next (đường dẫn /admin/... sẽ quay lại sau khi đăng nhập, có thể rỗng).
+extends ../layouts/blank.pug
+
+block main
+  .page-account
+    .form-account
+      h1.inner-title Đăng nhập
+      p.inner-desc Vui lòng nhập email và mật khẩu để tiếp tục
+      form.inner-form#login-form(novalidate)
+        input(type="hidden" name="next" value=next)
+        .inner-group
+          label.inner-label(for="email") Email
+          input.inner-control#email(type="email" name="email" placeholder="Ví dụ: banhang@travelxhunter.test" autocomplete="username" required)
+        .inner-group
+          label.inner-label(for="password") Mật khẩu
+          input.inner-control#password(type="password" name="password" autocomplete="current-password" required)
+        .inner-meta
+          .inner-confirm
+            input.inner-check#remember-password(type="checkbox" name="rememberPassword")
+            label.inner-label(for="remember-password") Ghi nhớ 30 ngày
+        .notice.notice-error#login-error(hidden role="alert")
+        button.inner-button(type="submit" style="margin-top:20px") Đăng Nhập
+      p(style="text-align:center;margin:20px 0 0")
+        a(href="/") ← Về trang khách hàng
+
+block scripts
+  script(src="/assets/js/admin/login.js")

@@ -1,0 +1,14 @@
+//- Layout trang quản trị KHÔNG có header, menu: dùng cho đăng nhập (A1), quên mật khẩu (A2).
+- const site = settingWebsiteInfo || {}
+doctype html
+html(lang="vi")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1.0")
+    title #{pageTitle ? pageTitle + " - " : ""}Quản trị #{site.websiteName}
+    link(rel="icon" href=(site.favicon || "/assets/images/logo.svg"))
+    link(rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css")
+    link(rel="stylesheet" href="/assets/css/admin.css")
+  body
+    block main
+    block scripts

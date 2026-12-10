@@ -1,0 +1,10 @@
+//- Trang tạm cho mục menu chưa làm. Biến: pageTitle (tên mục menu), stage (giai đoạn sẽ làm).
+extends ../layouts/default.pug
+
+block main
+  .page-head
+    h1.box-title= pageTitle
+  .card
+    .empty
+      p Chức năng "#{pageTitle}" đang được xây dựng#{stage ? ` (dự kiến ${stage})` : ""}.
+      p.muted Bạn thấy mục này vì nhóm quyền #[b= role ? role.name : ""] được phép xem nó.

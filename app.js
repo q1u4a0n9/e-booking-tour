@@ -1,6 +1,7 @@
 // Tạo và cấu hình ứng dụng Express, KHÔNG mở cổng ở đây (xem index.js).
 const path = require("path");
 const express = require("express");
+const cookieParser = require("cookie-parser");
 const routes = require("./routes/index.route");
 const websiteDefault = require("./config/website");
 const { notFound, errorHandler } = require("./middlewares/error.middleware");
@@ -18,8 +19,16 @@ app.use(express.static(path.join(__dirname, "public")));
 // vào res.locals.settingWebsiteInfo (res.locals được ưu tiên hơn app.locals).
 app.locals.settingWebsiteInfo = websiteDefault;
 
-// Cho phép đọc dữ liệu JSON gửi lên trong body của request.
+// Render (và mọi máy chủ có proxy HTTPS phía trước) chuyển request tới app bằng HTTP,
+// kèm header X-Forwarded-Proto. Tin proxy đầu tiên để req.secure biết request gốc là HTTPS
+// (cookie đăng nhập dùng thuộc tính secure theo req.secure).
+app.set("trust proxy", 1);
+
+// Cho phép đọc dữ liệu JSON gửi lên trong body của request (giới hạn 100kb mặc định).
 app.use(express.json());
+
+// Đọc cookie của request vào req.cookies (cookie "token" chứa JWT đăng nhập quản trị).
+app.use(cookieParser());
 
 // Gắn các đường dẫn của website.
 app.use("/", routes);

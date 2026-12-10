@@ -3,6 +3,8 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const auditPlugin = require("./plugins/audit.plugin");
+// Nạp model Role để populate("role") luôn tìm thấy model được tham chiếu.
+require("./role.model");
 
 const ACCOUNT_STATUS = ["active", "inactive"]; // enum AccountStatus (CLS-06)
 
