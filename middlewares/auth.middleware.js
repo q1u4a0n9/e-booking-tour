@@ -7,7 +7,8 @@ const AccountAdmin = require("../models/account-admin.model");
 const authService = require("../services/auth.service");
 const { asyncHandler } = require("../helpers/async-handler.helper");
 const { visibleMenu } = require("../helpers/admin-menu.helper");
-const { TOKEN_COOKIE, COOKIE_PATH } = require("../config/auth");
+const AppError = require("../helpers/app-error.helper");
+const { TOKEN_COOKIE, COOKIE_PATH, RESET_COOKIE, RESET_COOKIE_PATH } = require("../config/auth");
 
 const LOGIN_URL = "/admin/account/login";
 
@@ -76,5 +77,17 @@ module.exports.verifyToken = asyncHandler(async (req, res, next) => {
   res.locals.permissions = account.role.permissions;
   res.locals.adminMenu = visibleMenu(account.role.permissions);
 
+  next();
+});
+
+// Phiên đặt lại mật khẩu (UC12 bước 5–6, "Nhân viên (phiên sau OTP)" trong bản Thiết kế 4.2):
+// chỉ qua khi cookie resetToken còn hiệu lực; gắn tài khoản vào req.resetAccount.
+module.exports.verifyResetToken = asyncHandler(async (req, res, next) => {
+  const account = await authService.findAccountByResetToken(req.cookies && req.cookies[RESET_COOKIE]);
+  if (!account) {
+    res.clearCookie(RESET_COOKIE, { path: RESET_COOKIE_PATH });
+    throw new AppError("Phiên đặt lại mật khẩu đã hết hạn, vui lòng gửi lại mã OTP", 401);
+  }
+  req.resetAccount = account;
   next();
 });

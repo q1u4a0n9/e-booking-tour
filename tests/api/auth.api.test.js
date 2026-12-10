@@ -53,6 +53,7 @@ describe("GET /admin/account/login", () => {
     expect(res.text).toContain('id="login-form"');
     expect(res.text).toContain('value="/admin/tour/list"');
     expect(res.text).not.toContain("Tạo tài khoản"); // R03
+    expect(res.text).toContain('href="/admin/account/forgot-password"'); // UC12
   });
 
   test("GET_TrangDangNhapKhiDaDangNhap_VaoThangTrangCuaMinh", async () => {

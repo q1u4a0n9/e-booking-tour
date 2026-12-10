@@ -46,7 +46,13 @@ const collectRoutes = (router, prefix = "", authed = false) => {
 };
 
 describe("Mọi route /admin đều được bảo vệ", () => {
-  const PUBLIC = ["GET /admin/account/login", "POST /admin/account/login"];
+  // Route không cần đăng nhập: đăng nhập và quên mật khẩu (UC12). reset-password được giữ
+  // bằng phiên tạm sau OTP (verifyResetToken), có test riêng trong forgot-password.api.test.js.
+  const PUBLIC = [
+    "GET /admin/account/login", "POST /admin/account/login",
+    "GET /admin/account/forgot-password", "POST /admin/account/forgot-password",
+    "POST /admin/account/otp-password", "POST /admin/account/reset-password"
+  ];
   const routes = collectRoutes(adminRouter);
 
   test("collectRoutes_RouterQuanTri_TimThayRoute", () => {

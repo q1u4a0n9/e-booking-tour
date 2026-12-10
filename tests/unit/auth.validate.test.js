@@ -64,3 +64,59 @@ describe("validate(authValidate.login)", () => {
     expect(req.body.next || "").toBe(expected);
   });
 });
+
+describe("forgotPassword, otpPassword, resetPassword (UC12)", () => {
+  const { forgotPassword, otpPassword, resetPassword } = require("../../validates/auth.validate");
+
+  test("forgotPassword_EmailHoaCoKhoangTrang_ChuanHoaChuThuong", () => {
+    // Act
+    const { error, value } = forgotPassword.validate({ email: "  KeToan@TravelxHunter.test " });
+
+    // Assert
+    expect(error).toBeUndefined();
+    expect(value.email).toBe("ketoan@travelxhunter.test");
+  });
+
+  test.each([
+    ["12345", "Mã OTP gồm 6 chữ số!"],
+    ["12a456", "Mã OTP gồm 6 chữ số!"],
+    ["", "Vui lòng nhập mã OTP!"],
+    [{ $ne: "" }, "Mã OTP gồm 6 chữ số!"]
+  ])("otpPassword_MaSai %p_BaoLoi", (otp, message) => {
+    // Act
+    const { error } = otpPassword.validate({ email: "a@b.vn", otp });
+
+    // Assert
+    expect(error.message).toBe(message);
+  });
+
+  test("otpPassword_Ma6SoCoKhoangTrang_BoKhoangTrang", () => {
+    // Act
+    const { error, value } = otpPassword.validate({ email: "a@b.vn", otp: " 012345 " });
+
+    // Assert
+    expect(error).toBeUndefined();
+    expect(value.otp).toBe("012345");
+  });
+
+  test.each([
+    [{ password: "12345", confirmPassword: "12345" }, "Mật khẩu ít nhất 6 ký tự!"],
+    [{ password: "123456", confirmPassword: "1234567" }, "Hai mật khẩu chưa khớp!"],
+    [{ password: "123456" }, "Vui lòng nhập lại mật khẩu!"],
+    [{ confirmPassword: "123456" }, "Vui lòng nhập mật khẩu mới!"]
+  ])("resetPassword_DuLieuSai_BaoLoi (%#)", (body, message) => {
+    // Act
+    const { error } = resetPassword.validate(body);
+
+    // Assert
+    expect(error.message).toBe(message);
+  });
+
+  test("resetPassword_HaiMatKhauKhop_HopLe", () => {
+    // Act
+    const { error } = resetPassword.validate({ password: "MatKhau1", confirmPassword: "MatKhau1" });
+
+    // Assert
+    expect(error).toBeUndefined();
+  });
+});
