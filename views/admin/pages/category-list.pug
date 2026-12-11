@@ -1,0 +1,57 @@
+//- A4 Danh mục tour (UC14), chuyển từ FE-preview/admin/category-list.html + catalog.js.
+//- Biến: rows [{ category, depth }] theo thứ tự cây, can { create, edit, delete }.
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+block main
+  +page-head("Danh mục tour", can.create ? [{ href: "/admin/category/create", text: "Thêm danh mục", icon: "fa-solid fa-plus" }] : [])
+  .section-6
+    .table-2
+      table
+        thead
+          tr
+            th Ảnh
+            th Tên danh mục
+            th Đường dẫn
+            th.inner-center Vị trí
+            th Trạng thái
+            th Cập nhật
+            th Hành động
+        tbody#category-rows
+          if rows.length
+            each row in rows
+              - const c = row.category
+              tr
+                td
+                  img.inner-thumb(src=(c.avatar || "/assets/images/banner-8.jpg") alt="")
+                td
+                  if row.depth > 0
+                    span.muted(style=`padding-left:${(row.depth - 1) * 18}px`) └
+                    |  #{c.name}
+                  else
+                    b= c.name
+                td.mono= c.slug
+                td.inner-center= c.position
+                td
+                  if c.status === "active"
+                    span.badge.badge-green Hoạt động
+                  else
+                    span.badge.badge-gray Dừng hoạt động
+                td.inner-nowrap
+                  | #{c.updatedBy ? c.updatedBy.fullName : "–"}
+                  .inner-sub= fmt.dateTime(c.updatedAt)
+                td
+                  .row-actions
+                    if can.edit
+                      a.btn.btn-light.btn-sm(href=`/admin/category/edit/${c._id}`) Sửa
+                    if can.delete
+                      button.btn.btn-danger.btn-sm(type="button" data-delete=String(c._id) data-name=c.name) Xóa
+          else
+            tr
+              td(colspan="7")
+                .empty
+                  i.fa-regular.fa-folder-open
+                  | Chưa có danh mục nào.
+
+block scripts
+  script(src="/assets/js/admin/category-list.js")

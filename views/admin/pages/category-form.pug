@@ -1,0 +1,49 @@
+//- A4 Thêm / sửa danh mục (UC14), chuyển từ FE-preview/admin/category-form.html + catalog.js.
+//- Biến: categoryData, parentOptions [{ category, depth }] (đã bỏ chính nó và con cháu khi sửa),
+//-       formAction, formMethod (POST tạo, PATCH sửa).
+extends ../layouts/default.pug
+include ../mixins/list.pug
+include ../mixins/form-kit.pug
+
+block head
+  +form-kit-styles()
+
+block main
+  - const isCreate = formMethod === "POST"
+  - const parentId = categoryData.parentId ? String(categoryData.parentId) : ""
+  +page-head(pageTitle, [{ href: "/admin/category/list", text: "← Danh sách", cls: "btn-light" }])
+  form.card#category-form(novalidate data-action=formAction data-method=formMethod)
+    .form-grid
+      .form-group.is-full
+        label.form-label(for="c-name") Tên danh mục #[span.req *]
+        input.form-control#c-name(name="name" value=categoryData.name maxlength="100")
+        span.form-hint Đường dẫn (slug) tự sinh từ tên, ví dụ "Tour miền Bắc" → tour-mien-bac.
+      .form-group
+        label.form-label(for="c-parent") Danh mục cha
+        select.form-control#c-parent(name="parentId")
+          option(value="") -- Không có (danh mục gốc) --
+          each row in parentOptions
+            option(value=String(row.category._id) selected=(String(row.category._id) === parentId))= `${"— ".repeat(row.depth)}${row.category.name}`
+      .form-group
+        label.form-label(for="c-status") Trạng thái
+        select.form-control#c-status(name="status")
+          option(value="active" selected=(categoryData.status === "active")) Hoạt động
+          option(value="inactive" selected=(categoryData.status === "inactive")) Dừng hoạt động
+      .form-group
+        label.form-label(for="c-pos") Vị trí hiển thị
+        input.form-control#c-pos(name="position" type="number" min="0" value=categoryData.position)
+        span.form-hint Số nhỏ đứng trước; để trống là 0.
+      .form-group
+        label.form-label(for="c-avatar") Ảnh đại diện
+        .inner-upload-image
+          input#c-avatar(type="file" accept="image/*" data-default=categoryData.avatar)
+      .form-group.is-full
+        label.form-label(for="c-desc") Mô tả
+        textarea.form-control#c-desc(name="description" rows="6")= categoryData.description
+    .form-actions
+      button.btn.btn-primary(type="submit")= isCreate ? "Thêm danh mục" : "Lưu thay đổi"
+      a.btn.btn-light(href="/admin/category/list") Quay lại
+
+block scripts
+  +form-kit-scripts({ editor: true })
+  script(src="/assets/js/admin/category-form.js")

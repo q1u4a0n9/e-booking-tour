@@ -1,5 +1,5 @@
 // Unit test cho helpers/string.helper.js.
-const { escapeRegex, exactInsensitive } = require("../../helpers/string.helper");
+const { escapeRegex, exactInsensitive, slugify } = require("../../helpers/string.helper");
 
 describe("string.helper", () => {
   test("escapeRegex_KyTuDacBiet_DuocThoat", () => {
@@ -22,5 +22,20 @@ describe("string.helper", () => {
     expect(exactInsensitive("Bán hàng").test("BÁN HÀNG")).toBe(true);
     expect(exactInsensitive("Bán hàng").test("Bán hàng 2")).toBe(false);
     expect(exactInsensitive(".*").test("Kế toán")).toBe(false);
+  });
+
+  test.each([
+    ["Tour miền Bắc – Sa Pa", "tour-mien-bac-sa-pa"],
+    ["Đà Nẵng 4N3Đ", "da-nang-4n3d"],
+    ["  HẠ LONG!!  ", "ha-long"],
+    ["Tour nước ngoài / Châu Á", "tour-nuoc-ngoai-chau-a"]
+  ])("slugify_%s_Tra %s", (text, expected) => {
+    // Act + Assert
+    expect(slugify(text)).toBe(expected);
+  });
+
+  test("slugify_ChiCoKyHieu_TraChuoiRong", () => {
+    // Act + Assert: CatalogService báo lỗi khi tên không sinh được đường dẫn
+    expect(slugify("!!! ---")).toBe("");
   });
 });

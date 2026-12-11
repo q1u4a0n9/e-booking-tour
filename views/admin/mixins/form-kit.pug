@@ -1,16 +1,23 @@
-//- Thư viện cho form có ảnh, như layouts/default.pug của code mẫu và FE-preview:
-//- FilePond (ô tải ảnh). Bản cố định, kèm integrity để trình duyệt từ chối file CDN bị sửa.
+//- Thư viện cho form quản trị, như layouts/default.pug của code mẫu và FE-preview:
+//- FilePond (ô tải ảnh), TinyMCE bản GPL (soạn thảo, không cần khóa tiny.cloud), SortableJS (kéo thả).
+//- Bản cố định, kèm integrity để trình duyệt từ chối file CDN bị sửa.
 //- Dùng trong trang: include ../mixins/form-kit.pug
 //-   block head    → +form-kit-styles()
-//-   block scripts → +form-kit-scripts() rồi tới JS của trang
+//-   block scripts → +form-kit-scripts({ editor: true, sortable: true }) rồi tới JS của trang
 
 mixin form-kit-styles()
   link(rel="stylesheet" href="https://cdn.jsdelivr.net/npm/filepond@4.32.7/dist/filepond.min.css" integrity="sha256-R/TKiFR8YXiqvCSFSm3ek/rIjgEoFS5PpaAMkv/brg4=" crossorigin="anonymous")
   link(rel="stylesheet" href="https://cdn.jsdelivr.net/npm/filepond-plugin-image-preview@4.6.12/dist/filepond-plugin-image-preview.min.css" integrity="sha256-YsO8aMI20vSizdmc2mmWx2DU1wof4v60Nwy7hIBvdM8=" crossorigin="anonymous")
 
-mixin form-kit-scripts()
+mixin form-kit-scripts(options)
+  - const opts = options || {}
   script(src="https://cdn.jsdelivr.net/npm/filepond-plugin-image-preview@4.6.12/dist/filepond-plugin-image-preview.min.js" integrity="sha256-1vQHytMrpOsKFyUUPuEVhxeNH6UhMX3uNetDRvlSpwU=" crossorigin="anonymous")
   script(src="https://cdn.jsdelivr.net/npm/filepond-plugin-file-validate-type@1.2.9/dist/filepond-plugin-file-validate-type.min.js" integrity="sha256-iNzotay9f+s57lx/JEVaRWbOsGGXZlPPZlSQ34OHx+A=" crossorigin="anonymous")
   script(src="https://cdn.jsdelivr.net/npm/filepond-plugin-file-validate-size@2.2.8/dist/filepond-plugin-file-validate-size.min.js" integrity="sha256-XaHceW4NII52xG26aOw+77JG8yEk95GAZs8h7ZAv1xo=" crossorigin="anonymous")
   script(src="https://cdn.jsdelivr.net/npm/filepond@4.32.7/dist/filepond.min.js" integrity="sha256-BRICH2AsAT7Vx36hU5PcHTuKBbusAU4j6fge+/dHO1M=" crossorigin="anonymous")
+  if opts.editor
+    //- TinyMCE tự nạp thêm plugin, giao diện từ cùng thư mục trên CDN (bản 7.6.0, giấy phép GPL).
+    script(src="https://cdn.jsdelivr.net/npm/tinymce@7.6.0/tinymce.min.js" integrity="sha256-Eu3oCxyZxzsm2T9ylrDcYE3I37P5XeQRBAOOLIq7Phw=" crossorigin="anonymous" referrerpolicy="origin")
+  if opts.sortable
+    script(src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js" integrity="sha256-bQqDH8GbS66FF5etM5MVfoYa+3hiRZwRImNZsn4sQzc=" crossorigin="anonymous")
   script(src="/assets/js/admin/form-kit.js")
