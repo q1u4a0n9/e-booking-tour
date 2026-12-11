@@ -2,7 +2,9 @@
 // Thứ tự middleware: requirePermission → multer (ảnh) → Joi → controller.
 const router = require("express").Router();
 const tourController = require("../../controllers/admin/tour.controller");
+const departureController = require("../../controllers/admin/departure.controller");
 const tourValidate = require("../../validates/tour.validate");
+const departureValidate = require("../../validates/departure.validate");
 const { changeMulti } = require("../../validates/common.validate");
 const { validate } = require("../../middlewares/validate.middleware");
 const { requirePermission } = require("../../middlewares/permission.middleware");
@@ -29,5 +31,13 @@ router.patch("/delete/:id", requirePermission("tour-delete"), asyncHandler(tourC
 
 router.patch("/change-multi", requirePermission("tour-edit", "tour-delete"),
   validate(changeMulti), asyncHandler(tourController.changeMulti));
+
+// Lịch khởi hành của một tour (UC15.1). Một đường dẫn POST thêm một lịch, hoặc nhiều lịch khi
+// có repeatUntil (lặp lại mỗi tuần): gọi DepartureController.create hoặc createBulk.
+router.get("/:tourId/departures", requirePermission("departure-view"), asyncHandler(departureController.listByTour));
+router.post("/:tourId/departures", requirePermission("departure-edit"), validate(departureValidate.create),
+  asyncHandler((req, res) => (req.body.repeatUntil
+    ? departureController.createBulk(req, res)
+    : departureController.create(req, res))));
 
 module.exports = router;

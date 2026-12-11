@@ -12,7 +12,9 @@ block main
   - const isCreate = formMethod === "POST"
   - const categoryId = tourData.categoryId ? String(tourData.categoryId._id || tourData.categoryId) : ""
   - const locations = (tourData.locations || []).map((id) => String(id._id || id))
-  +page-head(pageTitle, [{ href: "/admin/tour/list", text: "← Danh sách", cls: "btn-light" }])
+  - const headActions = [{ href: "/admin/tour/list", text: "← Danh sách", cls: "btn-light" }]
+  - if (canDepartures && !isCreate) headActions.push({ href: `/admin/tour/${tourData._id}/departures`, text: "Lịch khởi hành", icon: "fa-regular fa-calendar", cls: "btn-outline" })
+  +page-head(pageTitle, headActions)
   .notice.notice-info(style="margin-bottom:20px") Ngày đi, giá theo người lớn / trẻ em / em bé và số chỗ không nhập ở đây mà ở từng #[b lịch khởi hành] của tour (UC15.1).
   form.card#tour-form(novalidate data-action=formAction data-method=formMethod)
     .form-grid
@@ -79,7 +81,7 @@ block main
         //- Dữ liệu lịch trình đưa cho form-kit.js dựng các ô (kéo thả đổi thứ tự, TinyMCE từng ngày).
         #t-sched(data-schedules=JSON.stringify((tourData.schedules || []).map((d) => ({ title: d.title, description: d.description }))))
     .form-actions
-      button.btn.btn-primary(type="submit")= isCreate ? "Tạo tour" : "Lưu thay đổi"
+      button.btn.btn-primary(type="submit")= isCreate ? "Tạo tour và mở lịch khởi hành" : "Lưu thay đổi"
       a.btn.btn-light(href="/admin/tour/list") Quay lại
 
 block scripts

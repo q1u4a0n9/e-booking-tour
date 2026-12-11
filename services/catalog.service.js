@@ -211,6 +211,9 @@ const TOUR_CODE_TAKEN = "Mã tour đã tồn tại!";
 
 module.exports.tourCreators = () => creatorsOf(Tour);
 
+// Tour (chưa vào thùng rác) cho ô lọc ở trang Lịch khởi hành.
+module.exports.tourOptions = () => Tour.find({ deleted: false }).select("code name").sort({ code: 1 });
+
 // Thành phố cho ô chọn điểm khởi hành (dữ liệu nạp bằng yarn seed).
 module.exports.cityOptions = () => City.find().sort({ name: 1 });
 

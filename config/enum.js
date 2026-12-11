@@ -4,5 +4,7 @@ module.exports = {
   // AccountStatus: tài khoản nhân viên đang hoạt động hoặc đã khóa.
   ACCOUNT_STATUS: ["active", "inactive"],
   // RecordStatus: danh mục, tour đang hoạt động (hiện ở trang khách) hoặc dừng hoạt động.
-  RECORD_STATUS: ["active", "inactive"]
+  RECORD_STATUS: ["active", "inactive"],
+  // DepartureStatus: Mở bán, Hết chỗ, Đã chốt đoàn, Đã hủy (bản Thiết kế mục 1.6).
+  DEPARTURE_STATUS: ["open", "full", "closed", "cancelled"]
 };

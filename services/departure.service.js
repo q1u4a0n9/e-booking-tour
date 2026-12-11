@@ -1,0 +1,282 @@
+// DepartureService (CLS-05, dùng chung với phân hệ khách ở GĐ4–GĐ5): mở và sửa lịch khởi hành
+// của tour (UC15.1). Ngày theo giờ Việt Nam (helpers/date.helper.js).
+const Departure = require("../models/departure.model");
+const Tour = require("../models/tour.model");
+const AppError = require("../helpers/app-error.helper");
+const { parseDateVN, toInputDate, endOfDayVN, todayVN, addDays, daysBetween } = require("../helpers/date.helper");
+const { escapeRegex } = require("../helpers/string.helper");
+const fmt = require("../helpers/format.helper");
+const { DEPARTURE_STATUS } = require("../config/enum");
+
+const DUPLICATE_KEY = 11000;
+const MAX_BULK = 30;            // tạo nhiều ngày: tối đa 30 lịch một lần
+const DEADLINE_DOMESTIC = 3;    // R07: trong nước nhận đặt đến trước ngày đi 3 ngày
+const DEADLINE_ABROAD = 15;     //      nước ngoài 15 ngày
+const HISTORY_DAYS = 45;        // danh sách hiện cả lịch đã đi trong 45 ngày gần nhất (như FE-preview)
+
+const isObjectId = (value) => typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
+
+// Mã lịch = mã tour + ngày đi dạng ddmmyy (bản Thiết kế mục 2.3), ví dụ HG001-201226.
+const departureCode = (tourCode, departureDate) => {
+  const [y, m, d] = toInputDate(departureDate).split("-");
+  return `${tourCode}-${d}${m}${y.slice(2)}`;
+};
+
+// Hạn nhận đặt: cuối ngày (ngày đi − 3) với tour trong nước, (ngày đi − 15) với tour nước ngoài (R07).
+const bookingDeadlineOf = (departureDate, domestic) => endOfDayVN(addDays(departureDate, -(domestic ? DEADLINE_DOMESTIC : DEADLINE_ABROAD)));
+
+// Các ngày lặp lại mỗi tuần từ ngày đi đến hết ngày "until" (UC15.1 bước 3, "mọi thứ Bảy trong tháng").
+const weeklyDates = (from, until) => {
+  const dates = [];
+  for (let date = from; date.getTime() <= until.getTime(); date = addDays(date, 7)) {
+    dates.push(date);
+  }
+  return dates;
+};
+
+// Tour còn hoạt động trong hệ thống (chưa vào thùng rác).
+const getTour = async (tourId) => {
+  const tour = await Tour.findOne({ _id: tourId, deleted: false });
+  if (!tour) {
+    throw new AppError("Không tìm thấy tour!", 404);
+  }
+  return tour;
+};
+
+// Kiểm tra dùng chung cho thêm và sửa: giá bán khi giảm phải thấp hơn giá gốc, điểm đón thuộc tour.
+const checkCommon = (data, tour) => {
+  [["Adult", "người lớn"], ["Children", "trẻ em"], ["Baby", "em bé"]].forEach(([key, label]) => {
+    const sale = data[`priceNew${key}`];
+    if (sale !== null && sale !== undefined && sale >= data[`price${key}`]) {
+      throw new AppError(`Giá bán ${label} phải thấp hơn giá gốc!`, 400);
+    }
+  });
+  const allowed = tour.locations.map(String);
+  if (data.locations.some((id) => !allowed.includes(String(id)))) {
+    throw new AppError("Điểm khởi hành phải là điểm khởi hành của tour!", 400);
+  }
+};
+
+// Các trường lấy từ form (đã qua Joi), giống nhau khi thêm và sửa.
+const commonFields = (data) => ({
+  priceAdult: data.priceAdult,
+  priceChildren: data.priceChildren,
+  priceBaby: data.priceBaby,
+  priceNewAdult: data.priceNewAdult,
+  priceNewChildren: data.priceNewChildren,
+  priceNewBaby: data.priceNewBaby,
+  locations: data.locations,
+  outbound: data.outbound,
+  inbound: data.inbound,
+  meetingPoint: data.meetingPoint,
+  meetingTime: data.meetingTime,
+  note: data.note
+});
+
+// Tạo các lịch cho danh sách ngày đi (dùng cho create và createBulk).
+const createForDates = async (tour, dates, data, actor) => {
+  const departureDate = parseDateVN(data.departureDate);
+  const returnDate = parseDateVN(data.returnDate);
+  if (!departureDate || !returnDate) {
+    throw new AppError("Ngày đi hoặc ngày về không hợp lệ!", 400);
+  }
+  // UC15.1 bước 4: ngày đi ở tương lai, ngày về không trước ngày đi.
+  if (departureDate.getTime() <= todayVN().getTime()) {
+    throw new AppError("Ngày đi phải ở tương lai!", 400);
+  }
+  if (returnDate.getTime() < departureDate.getTime()) {
+    throw new AppError("Ngày về phải từ ngày đi trở đi!", 400);
+  }
+  checkCommon(data, tour);
+
+  // Luồng 4a: trùng ngày với lịch khác của cùng tour thì báo, chưa lưu lịch nào.
+  const existing = await Departure.find({ tourId: tour._id, departureDate: { $in: dates } }).select("departureDate");
+  if (existing.length) {
+    throw new AppError(`Trùng ngày với lịch khác của tour: ${existing.map((d) => fmt.date(d.departureDate)).join(", ")}!`, 409);
+  }
+
+  const span = daysBetween(departureDate, returnDate); // số ngày giữa ngày đi và ngày về, giữ nguyên cho mọi lịch
+  const docs = dates.map((date) => ({
+    ...commonFields(data),
+    code: departureCode(tour.code, date),
+    tourId: tour._id,
+    departureDate: date,
+    returnDate: addDays(date, span),
+    bookingDeadline: bookingDeadlineOf(date, tour.domestic),
+    seats: data.seats,
+    stock: data.seats, // lịch mới: chưa ai đặt
+    status: "open",    // UC15.1 bước 5: lưu ở trạng thái "Mở bán"
+    createdBy: actor._id,
+    updatedBy: actor._id
+  }));
+
+  try {
+    return await Departure.insertMany(docs, { ordered: true });
+  } catch (error) {
+    // Hai người thêm cùng ngày đúng một lúc: index unique { tourId, departureDate } chặn.
+    if (error.code === DUPLICATE_KEY) {
+      throw new AppError("Trùng ngày với lịch khác của tour, vui lòng tải lại trang!", 409);
+    }
+    throw error;
+  }
+};
+
+// Thêm một lịch (CLS-05: create(data)).
+module.exports.create = async (tourId, data, actor) => {
+  const tour = await getTour(tourId);
+  const [departure] = await createForDates(tour, [parseDateVN(data.departureDate)], data, actor);
+  return departure;
+};
+
+// Thêm nhiều lịch một lần, lặp lại mỗi tuần đến ngày repeatUntil, cùng giá và số chỗ
+// (CLS-05: createBulk(dates); UC15.1 bước 3).
+module.exports.createBulk = async (tourId, data, actor) => {
+  const tour = await getTour(tourId);
+  const from = parseDateVN(data.departureDate);
+  const until = parseDateVN(data.repeatUntil);
+  if (!from || !until || until.getTime() < from.getTime()) {
+    throw new AppError("Ngày kết thúc lặp lại phải từ ngày đi trở đi!", 400);
+  }
+  const dates = weeklyDates(from, until);
+  if (dates.length > MAX_BULK) {
+    throw new AppError(`Mỗi lần tạo tối đa ${MAX_BULK} lịch!`, 400);
+  }
+  return createForDates(tour, dates, data, actor);
+};
+
+// Lịch theo id (chưa xóa), không có thì báo 404.
+module.exports.getDeparture = async (id) => {
+  const departure = await Departure.findOne({ _id: id, deleted: false });
+  if (!departure) {
+    throw new AppError("Không tìm thấy lịch khởi hành!", 404);
+  }
+  return departure;
+};
+
+// Sửa giá, số chỗ, điểm đón, phương tiện, ghi chú (CLS-05: update(id, data); UC15.1 bước 6).
+// Giá mới chỉ áp dụng cho đơn đặt sau (R09: đơn lưu bản sao giá lúc đặt).
+module.exports.update = async (id, data, actor) => {
+  const departure = await module.exports.getDeparture(id);
+  if (departure.status === "cancelled") {
+    throw new AppError("Lịch đã hủy, không sửa được!", 409);
+  }
+  const tour = await Tour.findOne({ _id: departure.tourId });
+  checkCommon(data, tour);
+
+  // Đổi số chỗ: cộng (trừ) seats và stock CÙNG một lượng nên số chỗ đã đặt (seats − stock) giữ nguyên.
+  // Điều kiện stock >= số chỗ bớt đi: không bao giờ bớt xuống thấp hơn số đã đặt (luồng 6a).
+  // Điều kiện seats chưa đổi: có người khác vừa sửa thì không ghi đè. Tất cả trong một lệnh nguyên tử,
+  // nên khách đặt đúng lúc nhân viên bớt chỗ cũng không làm stock âm.
+  const delta = data.seats - departure.seats;
+  if (delta !== 0) {
+    const result = await Departure.updateOne(
+      { _id: departure._id, seats: departure.seats, stock: { $gte: -delta } },
+      { $inc: { seats: delta, stock: delta } }
+    );
+    if (result.modifiedCount === 0) {
+      const fresh = await module.exports.getDeparture(id);
+      if (fresh.seats !== departure.seats) {
+        throw new AppError("Lịch vừa được người khác sửa số chỗ, vui lòng tải lại trang!", 409);
+      }
+      throw new AppError(`Đã có ${fresh.seats - fresh.stock} chỗ được đặt, không bớt số chỗ thấp hơn số này!`, 409);
+    }
+  }
+
+  await Departure.updateOne({ _id: departure._id }, { $set: { ...commonFields(data), updatedBy: actor._id } });
+  await Departure.syncFullStatus(departure._id); // 0 chỗ → Hết chỗ, có chỗ lại → Mở bán (bước 7)
+  return module.exports.getDeparture(id);
+};
+
+// Danh sách lịch (trang "Lịch khởi hành" mọi tour, hoặc của một tour), nhóm theo tháng như FE-preview:
+// trả các tháng có lịch (kèm số lịch) và các lịch của tháng đang chọn.
+// query: { tourId, status, keyword, month: "2026-12" }
+module.exports.list = async (query = {}, now = new Date()) => {
+  const filter = { deleted: false, departureDate: { $gte: addDays(todayVN(now), -HISTORY_DAYS) } };
+  if (isObjectId(query.tourId)) {
+    filter.tourId = query.tourId;
+  }
+  if (DEPARTURE_STATUS.includes(query.status)) {
+    filter.status = query.status;
+  }
+  // Tìm theo mã lịch hoặc tên, mã tour (tour chưa vào thùng rác).
+  const q = typeof query.keyword === "string" ? query.keyword.trim() : "";
+  if (q) {
+    const regex = new RegExp(escapeRegex(q), "i");
+    const tours = await Tour.find({ deleted: false, $or: [{ name: regex }, { code: regex }] }).select("_id");
+    filter.$or = [{ code: regex }, { tourId: { $in: tours.map((t) => t._id) } }];
+  } else {
+    const tours = await Tour.find({ deleted: false }).select("_id");
+    filter.tourId = filter.tourId || { $in: tours.map((t) => t._id) };
+  }
+
+  const departures = await Departure.find(filter)
+    .populate("tourId", "code name domestic locations vehicle destination schedules deleted")
+    .sort({ departureDate: 1 });
+  const visible = departures.filter((d) => d.tourId && !d.tourId.deleted); // bỏ lịch của tour đã vào thùng rác
+
+  // Nhóm theo tháng "2026-12"; tháng mặc định: tháng gần nhất từ tháng hiện tại trở đi.
+  const monthOf = (d) => toInputDate(d.departureDate).slice(0, 7);
+  const months = [];
+  visible.forEach((d) => {
+    const key = monthOf(d);
+    const last = months[months.length - 1];
+    if (last && last.key === key) {
+      last.count += 1;
+    } else {
+      months.push({ key, count: 1 });
+    }
+  });
+  const current = toInputDate(now).slice(0, 7);
+  const asked = typeof query.month === "string" ? query.month : "";
+  const month = months.some((m) => m.key === asked)
+    ? asked
+    : ((months.find((m) => m.key >= current) || months[0] || {}).key || "");
+
+  return { months, month, departures: visible.filter((d) => monthOf(d) === month) };
+};
+
+// Tóm tắt lịch của các tour (cột "Lịch khởi hành" ở danh sách tour): số lịch đang mở bán,
+// tổng số lịch chưa hủy, ngày đi gần nhất còn mở bán.
+module.exports.summaryByTours = async (tourIds, now = new Date()) => {
+  const rows = await Departure.aggregate([
+    { $match: { tourId: { $in: tourIds }, deleted: false, status: { $ne: "cancelled" } } },
+    {
+      $group: {
+        _id: "$tourId",
+        total: { $sum: 1 },
+        open: { $sum: { $cond: [{ $and: [{ $eq: ["$status", "open"] }, { $gte: ["$bookingDeadline", now] }] }, 1, 0] } },
+        next: { $min: { $cond: [{ $and: [{ $eq: ["$status", "open"] }, { $gte: ["$bookingDeadline", now] }] }, "$departureDate", null] } }
+      }
+    }
+  ]);
+  return new Map(rows.map((row) => [String(row._id), row]));
+};
+
+module.exports.departureCode = departureCode;
+module.exports.bookingDeadlineOf = bookingDeadlineOf;
+module.exports.weeklyDates = weeklyDates;
+
+// Giá trị điền sẵn cho form "Thêm lịch": lấy theo lịch gần nhất của tour (đỡ nhập lại giá, phương tiện),
+// chưa có lịch nào thì lấy theo tour (phương tiện chính, điểm khởi hành, điểm đến).
+module.exports.templateFor = async (tour) => {
+  const last = await Departure.findOne({ tourId: tour._id, deleted: false }).sort({ departureDate: -1 });
+  const days = Math.max(1, (tour.schedules || []).length);
+  if (last) {
+    return {
+      days,
+      priceAdult: last.priceAdult, priceChildren: last.priceChildren, priceBaby: last.priceBaby,
+      priceNewAdult: last.priceNewAdult, priceNewChildren: last.priceNewChildren, priceNewBaby: last.priceNewBaby,
+      seats: last.seats, locations: last.locations.map(String),
+      outbound: last.outbound, inbound: last.inbound,
+      meetingPoint: last.meetingPoint, meetingTime: last.meetingTime, note: last.note
+    };
+  }
+  return {
+    days,
+    priceAdult: "", priceChildren: "", priceBaby: "", priceNewAdult: null, priceNewChildren: null, priceNewBaby: null,
+    seats: 20, locations: tour.locations.map(String),
+    outbound: { type: tour.vehicle, code: "", departTime: "", arriveTime: "", from: "", to: tour.destination },
+    inbound: { type: tour.vehicle, code: "", departTime: "", arriveTime: "", from: tour.destination, to: "" },
+    meetingPoint: "", meetingTime: "", note: ""
+  };
+};
