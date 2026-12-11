@@ -90,7 +90,7 @@ const createForDates = async (tour, dates, data, actor) => {
   checkCommon(data, tour);
 
   // Luồng 4a: trùng ngày với lịch khác của cùng tour thì báo, chưa lưu lịch nào.
-  const existing = await Departure.find({ tourId: tour._id, departureDate: { $in: dates } }).select("departureDate");
+  const existing = await Departure.find({ tourId: tour._id, deleted: false, departureDate: { $in: dates } }).select("departureDate");
   if (existing.length) {
     throw new AppError(`Trùng ngày với lịch khác của tour: ${existing.map((d) => fmt.date(d.departureDate)).join(", ")}!`, 409);
   }
@@ -280,3 +280,47 @@ module.exports.templateFor = async (tour) => {
     meetingPoint: "", meetingTime: "", note: ""
   };
 };
+
+// Chốt đoàn: ngừng nhận khách (CLS-05: close(id); UC15.1 bước 6, UC20). Thường làm ở ngày đi −7,
+// lúc công ty quyết định lịch đi hay hủy (đủ 10 khách, R07). Lệnh có điều kiện: chỉ chốt lịch đang
+// Mở bán hoặc Hết chỗ, nên bấm hai lần hay hai người cùng bấm cũng chỉ ghi một lần.
+module.exports.close = async (id, actor) => {
+  const result = await Departure.updateOne(
+    { _id: id, deleted: false, status: { $in: ["open", "full"] } },
+    { $set: { status: "closed", updatedBy: actor._id } }
+  );
+  const departure = await module.exports.getDeparture(id);
+  if (result.modifiedCount === 0) {
+    const label = { closed: "Đã chốt đoàn", cancelled: "Đã hủy" }[departure.status] || departure.status;
+    throw new AppError(`Lịch ${departure.code} đang ở trạng thái "${label}", không chốt đoàn được!`, 409);
+  }
+  return departure;
+};
+
+// Xóa mềm lịch tạo nhầm (UC15.1 luồng 6b, R08): chỉ khi CHƯA ai giữ chỗ (stock = seats). Một lệnh có
+// điều kiện: khách đặt đúng lúc nhân viên bấm xóa thì hoặc khách giữ được chỗ và lịch không bị xóa, hoặc
+// lịch đã xóa và reserve() trả false (reserve chỉ nhận lịch deleted: false). Lưu người xóa, thời điểm (R20).
+// GĐ5: kiểm thêm Order theo items.departureId, vì đơn hết hạn hoặc đã hủy cũng trả lại đủ chỗ.
+module.exports.softDelete = async (id, actor) => {
+  const result = await Departure.updateOne(
+    { _id: id, deleted: false, status: { $ne: "cancelled" }, $expr: { $eq: ["$stock", "$seats"] } },
+    { $set: { deleted: true, deletedBy: actor._id, deletedAt: new Date() } }
+  );
+  if (result.modifiedCount === 0) {
+    const departure = await module.exports.getDeparture(id);
+    if (departure.status === "cancelled") {
+      throw new AppError(`Lịch ${departure.code} đã hủy, phải giữ lại để đối soát!`, 409);
+    }
+    throw new AppError(`Lịch ${departure.code} đã có ${departure.seats - departure.stock} chỗ được đặt nên không xóa được. Hãy chốt đoàn để ngừng bán, hoặc hủy lịch để khách được hoàn tiền!`, 409);
+  }
+  return Departure.findOne({ _id: id });
+};
+
+// Số ngày còn lại đến ngày đi (theo ngày giờ Việt Nam), dùng cho cảnh báo R07 ở danh sách lịch.
+module.exports.daysLeft = (departure, now = new Date()) => daysBetween(todayVN(now), parseDateVN(toInputDate(departure.departureDate)));
+
+// R07: lịch chưa đủ 10 khách trước ngày đi 7 ngày thì công ty hủy lịch đó. Danh sách lịch cảnh báo
+// từ 10 ngày trước để Điều hành, Bán hàng kịp xử lý.
+module.exports.MIN_GROUP = 10;
+module.exports.WARN_DAYS = 10;
+module.exports.CANCEL_DAYS = 7;

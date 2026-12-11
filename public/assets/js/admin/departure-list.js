@@ -245,13 +245,46 @@
       open(null); // vừa tạo tour xong: mở luôn hộp thoại thêm lịch (như FE-preview)
     }
   }
+  // Gửi PATCH của nút trên dòng: thành công thì tải lại trang, lỗi thì mở lại nút và báo.
+  const patchRow = async (button, url) => {
+    button.disabled = true;
+    const data = await ui.sendJson("PATCH", url);
+    if (data.code === "success") {
+      ui.flash(data.message);
+      window.location.reload();
+      return;
+    }
+    button.disabled = false;
+    ui.toast(data.message, "error");
+  };
   const rows = $("departure-rows");
   if (rows) {
-    rows.addEventListener("click", (event) => {
+    rows.addEventListener("click", async (event) => {
       const button = event.target.closest("[data-edit]");
       if (button) {
         open(JSON.parse(button.dataset.edit));
+        return;
       }
+      // Xóa lịch tạo nhầm (UC15.1 luồng 6b): nút chỉ hiện ở lịch chưa có ai giữ chỗ.
+      const deleteButton = event.target.closest("[data-delete]");
+      if (deleteButton) {
+        const { code, info } = deleteButton.dataset;
+        if (window.confirm(`Xóa lịch ${code} (ngày đi ${info})?\nLịch sẽ mất khỏi danh sách, sau đó vẫn thêm lại được ngày này.`)) {
+          await patchRow(deleteButton, `/admin/departure/${deleteButton.dataset.delete}/delete`);
+        }
+        return;
+      }
+      // Chốt đoàn (UC15.1 bước 6): ngừng nhận khách, rồi xem "Danh sách đoàn" gửi hãng bay, khách sạn.
+      const closeButton = event.target.closest("[data-close]");
+      if (!closeButton) {
+        return;
+      }
+      const question = `Chốt đoàn ${closeButton.dataset.code}?\nNgừng nhận khách cho lịch ${closeButton.dataset.info}. `
+        + "Khách sẽ thấy lịch là Đã chốt đoàn.";
+      if (!window.confirm(question)) {
+        return;
+      }
+      await patchRow(closeButton, `/admin/departure/${closeButton.dataset.close}/close`);
     });
   }
 })();

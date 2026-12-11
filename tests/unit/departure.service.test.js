@@ -95,7 +95,8 @@ describe("DepartureService.create", () => {
     // Act
     const error = await departureService.create("tour1", data(), actor).catch((e) => e);
 
-    // Assert: luồng 4a
+    // Assert: luồng 4a; lịch đã xóa không tính là trùng
+    expect(Departure.find.mock.calls[0][0]).toMatchObject({ tourId: "tour1", deleted: false });
     expect(error.status).toBe(409);
     expect(error.message).toContain("Trùng ngày với lịch khác của tour");
   });
@@ -298,5 +299,103 @@ describe("DepartureService.templateFor, summaryByTours", () => {
     // Assert
     expect(map.get("tour1")).toMatchObject({ total: 3, open: 2 });
     expect(Departure.aggregate.mock.calls[0][0][0].$match).toMatchObject({ tourId: { $in: ["tour1"] }, status: { $ne: "cancelled" } });
+  });
+});
+
+describe("DepartureService.close, daysLeft", () => {
+  test("close_LichMoBan_LenhCoDieuKienChuyenDaChotDoan", async () => {
+    // Arrange
+    Departure.updateOne.mockResolvedValue({ modifiedCount: 1 });
+    Departure.findOne.mockResolvedValue({ _id: "dep1", code: "HG001-201226", status: "closed" });
+
+    // Act
+    const departure = await departureService.close("dep1", actor);
+
+    // Assert
+    expect(Departure.updateOne).toHaveBeenCalledWith(
+      { _id: "dep1", deleted: false, status: { $in: ["open", "full"] } },
+      { $set: { status: "closed", updatedBy: "acc-dieuhanh" } }
+    );
+    expect(departure.status).toBe("closed");
+  });
+
+  test.each([["closed", "Đã chốt đoàn"], ["cancelled", "Đã hủy"]])("close_LichDangLa %s_Bao409", async (status, label) => {
+    // Arrange
+    Departure.updateOne.mockResolvedValue({ modifiedCount: 0 });
+    Departure.findOne.mockResolvedValue({ _id: "dep1", code: "HG001-201226", status });
+
+    // Act
+    const error = await departureService.close("dep1", actor).catch((e) => e);
+
+    // Assert
+    expect(error.status).toBe(409);
+    expect(error.message).toBe(`Lịch HG001-201226 đang ở trạng thái "${label}", không chốt đoàn được!`);
+  });
+
+  test("close_KhongCoLich_Bao404", async () => {
+    // Arrange
+    Departure.updateOne.mockResolvedValue({ modifiedCount: 0 });
+    Departure.findOne.mockResolvedValue(null);
+
+    // Act + Assert
+    await expect(departureService.close("dep1", actor)).rejects.toMatchObject({ status: 404 });
+  });
+
+  test("daysLeft_SangSomGioVietNam_TinhTheoNgayVietNam", () => {
+    // Act + Assert: 23:30 UTC ngày 12 = 06:30 ngày 13 giờ Việt Nam; đi ngày 20 → còn 7 ngày
+    expect(departureService.daysLeft({ departureDate: parseDateVN("2026-12-20") }, new Date("2026-12-12T23:30:00Z"))).toBe(7);
+  });
+});
+
+describe("DepartureService.softDelete", () => {
+  test("softDelete_LichChuaAiGiuCho_MotLenhCoDieuKienLuuNguoiXoa", async () => {
+    // Arrange
+    Departure.updateOne.mockResolvedValue({ modifiedCount: 1 });
+    Departure.findOne.mockResolvedValue({ _id: "dep1", code: "HG001-201226" });
+
+    // Act
+    const departure = await departureService.softDelete("dep1", actor);
+
+    // Assert: điều kiện "chưa ai giữ chỗ" nằm ngay trong lệnh ghi, không đọc trước rồi mới xóa
+    const [filter, update] = Departure.updateOne.mock.calls[0];
+    expect(filter).toEqual({ _id: "dep1", deleted: false, status: { $ne: "cancelled" }, $expr: { $eq: ["$stock", "$seats"] } });
+    expect(update.$set).toMatchObject({ deleted: true, deletedBy: "acc-dieuhanh" });
+    expect(update.$set.deletedAt).toBeInstanceOf(Date);
+    expect(departure.code).toBe("HG001-201226");
+  });
+
+  test("softDelete_LichDaCoNguoiGiuCho_Bao409NeuSoCho", async () => {
+    // Arrange
+    Departure.updateOne.mockResolvedValue({ modifiedCount: 0 });
+    Departure.findOne.mockResolvedValue({ _id: "dep1", code: "HG001-201226", status: "open", seats: 20, stock: 17 });
+
+    // Act
+    const error = await departureService.softDelete("dep1", actor).catch((e) => e);
+
+    // Assert: UC15.1 luồng 6b, R08
+    expect(error.status).toBe(409);
+    expect(error.message).toContain("đã có 3 chỗ được đặt nên không xóa được");
+  });
+
+  test("softDelete_LichDaHuy_Bao409GiuLaiDoiSoat", async () => {
+    // Arrange: hủy lịch xong thì chỗ được trả đủ, nhưng các đơn vẫn trỏ tới lịch
+    Departure.updateOne.mockResolvedValue({ modifiedCount: 0 });
+    Departure.findOne.mockResolvedValue({ _id: "dep1", code: "HG001-201226", status: "cancelled", seats: 20, stock: 20 });
+
+    // Act
+    const error = await departureService.softDelete("dep1", actor).catch((e) => e);
+
+    // Assert
+    expect(error.status).toBe(409);
+    expect(error.message).toContain("đối soát");
+  });
+
+  test("softDelete_KhongCoLich_Bao404", async () => {
+    // Arrange
+    Departure.updateOne.mockResolvedValue({ modifiedCount: 0 });
+    Departure.findOne.mockResolvedValue(null);
+
+    // Act + Assert
+    await expect(departureService.softDelete("dep1", actor)).rejects.toMatchObject({ status: 404 });
   });
 });

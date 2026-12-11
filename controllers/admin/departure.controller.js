@@ -1,5 +1,5 @@
 // DepartureController (CLS-05): lịch khởi hành của tour (UC15.1, màn hình A8).
-// listByTour/create/createBulk/update theo sơ đồ lớp; list là trang "Lịch khởi hành" của mọi tour
+// listByTour/create/createBulk/update/close theo sơ đồ lớp, softDelete theo đề xuất số 16; list là trang "Lịch khởi hành" của mọi tour
 // (GET /admin/departure/list, đề xuất số 5), dùng chung giao diện với listByTour.
 const departureService = require("../../services/departure.service");
 const catalogService = require("../../services/catalog.service");
@@ -54,12 +54,13 @@ const render = async (req, res, tourId) => {
     filter,
     months,
     month,
-    rows: departures.map((d) => ({ departure: d, form: formData(d, cityNames) })),
+    rows: departures.map((d) => ({ departure: d, form: formData(d, cityNames), daysLeft: departureService.daysLeft(d) })),
+    rule: { min: departureService.MIN_GROUP, warn: departureService.WARN_DAYS, cancel: departureService.CANCEL_DAYS },
     tours,
     tour,
     template,
     openAdd: req.query.add === "1",
-    can: { edit: req.account.can("departure-edit") }
+    can: { edit: req.account.can("departure-edit"), view: req.account.can("departure-view") }
   });
 };
 
@@ -88,4 +89,16 @@ module.exports.createBulk = async (req, res) => {
 module.exports.update = async (req, res) => {
   const departure = await departureService.update(req.params.id, req.body, req.account);
   res.json({ code: "success", message: `Đã lưu lịch ${departure.code}.` });
+};
+
+// PATCH /admin/departure/:id/delete: xóa mềm lịch chưa có ai giữ chỗ.
+module.exports.softDelete = async (req, res) => {
+  const departure = await departureService.softDelete(req.params.id, req.account);
+  res.json({ code: "success", message: `Đã xóa lịch ${departure.code}.` });
+};
+
+// PATCH /admin/departure/:id/close: chốt đoàn, ngừng nhận khách.
+module.exports.close = async (req, res) => {
+  const departure = await departureService.close(req.params.id, req.account);
+  res.json({ code: "success", message: `Đã chốt đoàn ${departure.code}. Bấm "Danh sách đoàn" để xem và tải danh sách gửi hãng bay, khách sạn.` });
 };

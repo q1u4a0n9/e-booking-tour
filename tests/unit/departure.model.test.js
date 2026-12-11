@@ -144,6 +144,15 @@ describe("Departure schema", () => {
     expect(index[1]).toMatchObject({ unique: true });
   });
 
+  test("schema_IndexUnique_ChiTinhLichChuaXoa", () => {
+    // Act
+    const unique = Departure.schema.indexes().filter(([, options]) => options.unique);
+
+    // Assert: xóa lịch tạo nhầm rồi vẫn mở lại được đúng ngày đó
+    expect(unique.map(([fields]) => Object.keys(fields)[0]).sort()).toEqual(["code", "tourId"]);
+    unique.forEach(([, options]) => expect(options.partialFilterExpression).toEqual({ deleted: false }));
+  });
+
   test("syncFullStatus_GoiHaiLenhCoDieuKien", async () => {
     // Act
     await Departure.syncFullStatus("id1");
