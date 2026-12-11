@@ -75,4 +75,9 @@ module.exports.create = Joi.object({
 // Sửa: không đổi mã tour (mã lịch khởi hành đã sinh theo mã này); gửi kèm code thì bị bỏ.
 module.exports.update = Joi.object(fields);
 
+// Khôi phục từ thùng rác; status "inactive" là khôi phục và dừng hoạt động luôn (R08).
+module.exports.restore = Joi.object({
+  status: Joi.string().valid("inactive").messages({ "any.only": "Trạng thái không hợp lệ!", "string.base": "Trạng thái không hợp lệ!" })
+});
+
 module.exports.MAX_IMAGES = MAX_IMAGES;
