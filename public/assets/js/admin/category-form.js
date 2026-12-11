@@ -29,6 +29,11 @@
     .addField("#c-parent", [{ validator: () => true }])
     .onSuccess(async () => {
       button.disabled = true;
+      if (!(await kit.imagesReady())) {
+        button.disabled = false;
+        ui.toast("Có ảnh trong nội dung chưa tải lên được, vui lòng chèn lại ảnh rồi lưu.", "error");
+        return;
+      }
       const data = await ui.sendForm(form.dataset.method, form.dataset.action, {
         name: form.elements.name.value.trim(),
         parentId: form.elements.parentId.value,

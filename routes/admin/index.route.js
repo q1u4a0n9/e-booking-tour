@@ -9,6 +9,7 @@ const settingRoutes = require("./setting.route");
 const profileRoutes = require("./profile.route");
 const categoryRoutes = require("./category.route");
 const tourRoutes = require("./tour.route");
+const uploadRoutes = require("./upload.route");
 const authController = require("../../controllers/admin/auth.controller");
 const comingSoonController = require("../../controllers/admin/coming-soon.controller");
 const { verifyToken } = require("../../middlewares/auth.middleware");
@@ -26,6 +27,7 @@ router.use("/setting", settingRoutes);
 router.use("/profile", profileRoutes);
 router.use("/category", categoryRoutes);
 router.use("/tour", tourRoutes);
+router.use("/upload", uploadRoutes);
 
 // Trang tạm cho mục menu chưa làm, ghi giai đoạn sẽ làm (CLAUDE.md, kế hoạch giai đoạn).
 // Làm xong mục nào thì xóa mục đó khỏi STAGE.
