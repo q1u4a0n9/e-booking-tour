@@ -21,7 +21,7 @@ const price = { type: Number, required: true, min: 0 };
 const newPrice = { type: Number, min: 0, default: null }; // null: không giảm giá
 
 const schema = new mongoose.Schema({
-  code: { type: String, required: true, unique: true },  // mã tour + ngày đi, ví dụ HG001-201226
+  code: { type: String, required: true },  // mã tour + ngày đi, ví dụ HG001-201226
   tourId: { type: mongoose.Schema.Types.ObjectId, ref: "Tour", required: true },
   departureDate: { type: Date, required: true },
   returnDate: { type: Date, required: true },
@@ -46,8 +46,11 @@ const schema = new mongoose.Schema({
 });
 
 schema.plugin(auditPlugin); // kế thừa AuditableEntity
-// Một tour không có hai lịch trùng ngày (bản Thiết kế mục 2.4).
-schema.index({ tourId: 1, departureDate: 1 }, { unique: true });
+// Một tour không có hai lịch trùng ngày, mã lịch không trùng (bản Thiết kế mục 2.4). Chỉ tính lịch CHƯA xóa
+// (partial index, như slug của Category): xóa lịch tạo nhầm rồi vẫn mở lại được đúng ngày đó.
+const uniqueNotDeleted = () => ({ unique: true, partialFilterExpression: { deleted: false } });
+schema.index({ code: 1 }, uniqueNotDeleted());
+schema.index({ tourId: 1, departureDate: 1 }, uniqueNotDeleted());
 
 // Số chỗ đã có người giữ (đơn đã đặt).
 schema.virtual("booked").get(function () {

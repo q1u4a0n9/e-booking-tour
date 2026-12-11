@@ -1,5 +1,5 @@
 // DepartureController (CLS-05): lịch khởi hành của tour (UC15.1, màn hình A8).
-// listByTour/create/createBulk/update/close theo sơ đồ lớp; list là trang "Lịch khởi hành" của mọi tour
+// listByTour/create/createBulk/update/close theo sơ đồ lớp, softDelete theo đề xuất số 16; list là trang "Lịch khởi hành" của mọi tour
 // (GET /admin/departure/list, đề xuất số 5), dùng chung giao diện với listByTour.
 const departureService = require("../../services/departure.service");
 const catalogService = require("../../services/catalog.service");
@@ -89,6 +89,12 @@ module.exports.createBulk = async (req, res) => {
 module.exports.update = async (req, res) => {
   const departure = await departureService.update(req.params.id, req.body, req.account);
   res.json({ code: "success", message: `Đã lưu lịch ${departure.code}.` });
+};
+
+// PATCH /admin/departure/:id/delete: xóa mềm lịch chưa có ai giữ chỗ.
+module.exports.softDelete = async (req, res) => {
+  const departure = await departureService.softDelete(req.params.id, req.account);
+  res.json({ code: "success", message: `Đã xóa lịch ${departure.code}.` });
 };
 
 // PATCH /admin/departure/:id/close: chốt đoàn, ngừng nhận khách.

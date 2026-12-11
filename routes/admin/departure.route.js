@@ -17,6 +17,10 @@ router.patch("/:id", requirePermission("departure-edit"), validate(departureVali
 // Chốt đoàn (UC15.1 bước 6): chỉ Điều hành.
 router.patch("/:id/close", requirePermission("departure-edit"), asyncHandler(departureController.close));
 
+// Xóa lịch tạo nhầm (UC15.1 luồng 6b): chỉ Điều hành, chỉ lịch chưa có ai giữ chỗ. Hủy lịch đã có khách
+// là việc khác (UC19, order-cancel của Bán hàng): làm ở GĐ7 vì phải hủy đơn và hoàn tiền.
+router.patch("/:id/delete", requirePermission("departure-edit"), asyncHandler(departureController.softDelete));
+
 // Danh sách đoàn (UC20): Điều hành, Bán hàng (departure-view, đổi từ order-view ngày 26/11/2026).
 // GĐ3 là khung trang; GĐ7 nối hành khách và tải Excel.
 router.get("/:id/group-list", requirePermission("departure-view"), asyncHandler(orderController.exportGroupList));

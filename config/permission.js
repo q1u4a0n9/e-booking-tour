@@ -36,7 +36,7 @@ const PERMISSION_GROUPS = [
     group: "Lịch khởi hành",
     items: [
       { code: "departure-view", label: "Xem, xuất danh sách đoàn" },
-      { code: "departure-edit", label: "Thêm, sửa, chốt đoàn" }
+      { code: "departure-edit", label: "Thêm, sửa, xóa, chốt đoàn" }
     ]
   },
   {
