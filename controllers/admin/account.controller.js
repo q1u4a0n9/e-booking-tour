@@ -1,6 +1,6 @@
 // AccountController (CLS-05): quản lý tài khoản nhân viên (UC24, màn hình A15).
 // list/create/update theo sơ đồ lớp; createPage/editPage là trang form (GET).
-// Ảnh đại diện (Cloudinary) làm cùng UploadService ở GĐ3.
+// req.file là ảnh đại diện mới (nếu có), AccountService tải lên Cloudinary sau khi kiểm tra xong.
 const accountService = require("../../services/account.service");
 
 const LIST_URL = "/admin/setting/account-admin/list";
@@ -39,13 +39,13 @@ const renderForm = async (res, title, accountData, formAction, formMethod, isSel
 // GET /admin/setting/account-admin/create
 module.exports.createPage = (req, res) => renderForm(
   res, "Thêm tài khoản",
-  { fullName: "", email: "", phone: "", role: "", status: "active" },
+  { fullName: "", email: "", phone: "", role: "", status: "active", avatar: "" },
   "/admin/setting/account-admin/create", "POST", false
 );
 
 // POST /admin/setting/account-admin/create (body đã qua Joi)
 module.exports.create = async (req, res) => {
-  const account = await accountService.saveAccount(req.body, req.account);
+  const account = await accountService.saveAccount(req.body, req.account, null, req.file);
   res.json({ code: "success", message: `Đã tạo tài khoản ${account.email}.`, redirect: LIST_URL });
 };
 
@@ -58,7 +58,7 @@ module.exports.editPage = async (req, res) => {
 
 // PATCH /admin/setting/account-admin/edit/:id: sửa thông tin, hoặc chỉ gửi status để khóa/mở khóa.
 module.exports.update = async (req, res) => {
-  const account = await accountService.saveAccount(req.body, req.account, req.params.id);
+  const account = await accountService.saveAccount(req.body, req.account, req.params.id, req.file);
   const onlyStatus = Object.keys(req.body).length === 1 && req.body.status;
   const message = onlyStatus
     ? (account.status === "active" ? `Đã mở khóa tài khoản ${account.email}.` : `Đã khóa tài khoản ${account.email}.`)

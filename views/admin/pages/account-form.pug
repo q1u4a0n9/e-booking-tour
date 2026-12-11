@@ -3,6 +3,10 @@
 //-       isSelf (đang sửa chính mình: khóa ô nhóm quyền, trạng thái theo UC24 luồng 4a).
 extends ../layouts/default.pug
 include ../mixins/list.pug
+include ../mixins/form-kit.pug
+
+block head
+  +form-kit-styles()
 
 block main
   - const isCreate = formMethod === "POST"
@@ -40,8 +44,14 @@ block main
           label.form-label(for="a-pass") Mật khẩu ban đầu #[span.req *]
           input.form-control#a-pass(name="password" type="password" autocomplete="new-password")
           span.form-hint Ít nhất 6 ký tự, nhân viên đổi sau khi đăng nhập.
+      .form-group.is-full
+        label.form-label(for="a-avatar") Ảnh đại diện
+        .inner-upload-image
+          input#a-avatar(type="file" accept="image/*" data-default=accountData.avatar)
+        span.form-hint JPG, PNG, WEBP; tối đa 5 MB. Nhân viên tự đổi được ở Thông tin cá nhân.
     .form-actions
       button.btn.btn-primary(type="submit")= isCreate ? "Tạo tài khoản" : "Lưu thay đổi"
 
 block scripts
+  +form-kit-scripts()
   script(src="/assets/js/admin/account-form.js")

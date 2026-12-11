@@ -70,11 +70,12 @@ describe("AuthService.sendOtp", () => {
     await authService.sendOtp(EMAIL);
 
     // Assert: mã gửi trong thư là 6 chữ số, CSDL chỉ lưu chuỗi băm của mã
-    const { otp, fullName, minutes } = renderEmail.mock.calls[0][1];
+    const { otp, fullName, minutes, website } = renderEmail.mock.calls[0][1];
     expect(renderEmail.mock.calls[0][0]).toBe("otp");
     expect(otp).toMatch(/^\d{6}$/);
     expect(fullName).toBe(account.fullName);
     expect(minutes).toBe(5);
+    expect(website.websiteName).toBe("TravelxHunter"); // tên, hotline trong thư theo Thông tin website (UC26)
     expect(ForgotPassword.deleteMany).toHaveBeenCalledWith({ email: EMAIL });
     const saved = ForgotPassword.create.mock.calls[0][0];
     expect(saved.otp).not.toBe(otp);

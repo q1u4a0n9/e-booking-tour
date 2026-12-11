@@ -1,6 +1,8 @@
 // Test API Thông tin website (UC26): xem cần setting-view, sửa cần setting-edit; logo qua UploadService.
 jest.mock("../../models/account-admin.model", () => ({ findOne: jest.fn() }));
-jest.mock("../../models/setting-website-info.model", () => ({ findOne: jest.fn(), findOneAndUpdate: jest.fn() }));
+jest.mock("../../models/setting-website-info.model", () => ({
+  findOne: jest.fn(), findOneAndUpdate: jest.fn(), load: jest.fn(), current: jest.fn(), clearCache: jest.fn()
+}));
 jest.mock("../../services/upload.service", () => ({ resolveImage: jest.fn() }));
 
 const request = require("supertest");
@@ -23,12 +25,9 @@ const as = (roleName, permissions) => {
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.JWT_SECRET = TEST_SECRET;
-  // GET đọc bằng .lean(); PATCH đọc bằng await thẳng.
-  SettingWebsiteInfo.findOne.mockImplementation(() => {
-    const query = Promise.resolve(SAVED);
-    query.lean = jest.fn().mockResolvedValue(SAVED);
-    return query;
-  });
+  SettingWebsiteInfo.load.mockResolvedValue(SAVED);
+  SettingWebsiteInfo.current.mockResolvedValue(SAVED);
+  SettingWebsiteInfo.findOne.mockResolvedValue(SAVED);
   SettingWebsiteInfo.findOneAndUpdate.mockResolvedValue({});
   uploadService.resolveImage.mockImplementation(async (file, kept, current) => (file ? "https://res.cloudinary.com/demo/moi.png" : current));
 });
@@ -86,6 +85,7 @@ describe("PATCH /admin/setting/website-info", () => {
     });
     expect(update.$set.updatedBy).toBeDefined();
     expect(options).toMatchObject({ upsert: true });
+    expect(SettingWebsiteInfo.clearCache).toHaveBeenCalled(); // trang và email dùng thông tin mới ngay
   });
 
   test("PATCH_ChiCoSettingView_Tra403", async () => {

@@ -3,6 +3,7 @@
 // Controller chỉ nhận request, gọi các hàm ở đây, trả JSON hoặc trang.
 const Role = require("../models/role.model");
 const AccountAdmin = require("../models/account-admin.model");
+const uploadService = require("./upload.service");
 const AppError = require("../helpers/app-error.helper");
 const { exactInsensitive, escapeRegex } = require("../helpers/string.helper");
 const { hashPassword } = require("../helpers/password.helper");
@@ -130,8 +131,9 @@ const ensureRoleExists = async (roleId) => {
 };
 
 // Tạo (không có id) hoặc sửa (có id) tài khoản (CLS-05: saveAccount(data)).
-// data đã qua Joi (validates/account.validate.js); actor là tài khoản đang thao tác.
-module.exports.saveAccount = async (data, actor, id = null) => {
+// data đã qua Joi (validates/account.validate.js); actor là tài khoản đang thao tác; file là ảnh đại
+// diện mới, chỉ tải lên Cloudinary sau khi kiểm tra email, nhóm quyền xong (không để lại ảnh rác).
+module.exports.saveAccount = async (data, actor, id = null, file = undefined) => {
   try {
     if (!id) {
       await ensureEmailFree(data.email);
@@ -144,6 +146,7 @@ module.exports.saveAccount = async (data, actor, id = null) => {
         password: await hashPassword(data.password),
         role: data.role,
         status: data.status,
+        avatar: await uploadService.resolveImage(file, data.avatar, "", "avatars"),
         createdBy: actor._id,
         updatedBy: actor._id
       });
@@ -174,6 +177,7 @@ module.exports.saveAccount = async (data, actor, id = null) => {
         account[key] = data[key];
       }
     });
+    account.avatar = await uploadService.resolveImage(file, data.avatar, account.avatar, "avatars");
     account.updatedBy = actor._id;
     return await account.save();
   } catch (error) {

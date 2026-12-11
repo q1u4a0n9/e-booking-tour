@@ -6,6 +6,7 @@ jest.mock("../../helpers/password.helper", () => ({ hashPassword: jest.fn(async 
 const AccountAdmin = require("../../models/account-admin.model");
 const Role = require("../../models/role.model");
 const accountService = require("../../services/account.service");
+const uploadService = require("../../services/upload.service");
 
 const ROLE_SALE = "6b1a7005b4c6817fe7c85a02";
 const ROLE_ADMIN = "6b1a7005b4c6817fe7c85a04";
@@ -65,7 +66,7 @@ describe("AccountService.saveAccount – tạo", () => {
     // Assert
     expect(AccountAdmin.create).toHaveBeenCalledWith({
       fullName: "Lê Thu Hà", email: "ha@x.test", phone: "", password: "hash(abc123)",
-      role: ROLE_SALE, status: "active", createdBy: "acc-admin", updatedBy: "acc-admin"
+      role: ROLE_SALE, status: "active", avatar: "", createdBy: "acc-admin", updatedBy: "acc-admin"
     });
   });
 
@@ -167,5 +168,56 @@ describe("AccountService.saveAccount – sửa, khóa", () => {
 
     // Act + Assert
     await expect(accountService.saveAccount({ status: "inactive" }, actor, "khong-co")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("AccountService.saveAccount – ảnh đại diện (UC24 bước 2)", () => {
+  const file = { originalname: "a.png" };
+  const NEW = "https://res.cloudinary.com/demo/moi.png";
+  const OLD = "https://res.cloudinary.com/demo/cu.png";
+  const data = { fullName: "Lê Thu Hà", email: "ha@x.test", phone: "", password: "abc123", role: ROLE_SALE, status: "active" };
+  let upload;
+
+  beforeEach(() => {
+    upload = jest.spyOn(uploadService, "upload").mockResolvedValue(NEW);
+  });
+  afterEach(() => upload.mockRestore());
+
+  test("saveAccount_TaoKemAnh_LuuDuongDanCloudinary", async () => {
+    // Arrange
+    AccountAdmin.findOne.mockResolvedValue(null);
+    Role.findOne.mockResolvedValue({ _id: ROLE_SALE });
+    AccountAdmin.create.mockImplementation(async (fields) => fields);
+
+    // Act
+    const account = await accountService.saveAccount(data, actor, null, file);
+
+    // Assert
+    expect(upload).toHaveBeenCalledWith(file, "avatars");
+    expect(account.avatar).toBe(NEW);
+  });
+
+  test("saveAccount_TrungEmailKemAnh_Bao409KhongTaiAnh", async () => {
+    // Arrange
+    AccountAdmin.findOne.mockResolvedValue({ _id: "khac" });
+
+    // Act + Assert: kiểm tra xong mới tải nên không để lại ảnh rác
+    await expect(accountService.saveAccount(data, actor, null, file)).rejects.toMatchObject({ status: 409 });
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["ChiKhoaTaiKhoan_GiuAnhCu", { status: "inactive" }, undefined, OLD],
+    ["BoAnh_XoaAnh", { avatar: "" }, undefined, ""],
+    ["ChonAnhMoi_ThayAnh", { avatar: "" }, file, NEW]
+  ])("saveAccount_Sua_%s", async (name, changes, newFile, expected) => {
+    // Arrange
+    AccountAdmin.findOne.mockResolvedValue(accountDoc({ _id: "acc-ha", email: "ha@x.test", role: ROLE_SALE, avatar: OLD }));
+
+    // Act
+    const account = await accountService.saveAccount(changes, actor, "acc-ha", newFile);
+
+    // Assert
+    expect(account.avatar).toBe(expected);
   });
 });
