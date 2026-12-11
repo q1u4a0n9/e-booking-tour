@@ -1711,6 +1711,8 @@ body { background-color: #F5F6FA; }
 .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
 .grid-2 > div > .card + .card { margin-top: 20px; }
 .grid-half { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+/* Hai thẻ nằm ngang đã cách nhau bằng gap: bỏ margin của .card + .card (dành cho thẻ xếp dọc) */
+.grid-half > .card + .card { margin-top: 0; }
 @media (max-width: 1199.98px) { .grid-2, .grid-half { grid-template-columns: 1fr; } }
 
 /* Tab trạng thái */

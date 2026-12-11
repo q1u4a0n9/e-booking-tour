@@ -152,6 +152,16 @@ window.FormKit = (function () {
     return textarea.id;
   };
 
+  // Gọi trước khi đọc nội dung để lưu: đợi mọi ảnh trong các ô soạn thảo tải lên xong. Bấm lưu lúc ảnh
+  // đang tải dở thì ảnh còn là chuỗi base64 rất dài nằm trong nội dung, server báo "Nội dung quá dài".
+  // Trả về false nếu còn ảnh chưa lên được (TinyMCE đã tự báo lý do và gỡ ảnh đó ra).
+  const imagesReady = async () => {
+    const editors = window.tinymce ? window.tinymce.get() : [];
+    const results = await Promise.all(editors.map((item) => item.uploadImages()));
+    return results.flat().every((result) => result.status)
+      && editors.every((item) => !/<img[^>]+src="(data|blob):/i.test(item.getContent()));
+  };
+
   // Nội dung HTML của ô soạn thảo (hoặc của textarea thường khi không có TinyMCE).
   const html = (textarea) => {
     const instance = window.tinymce && textarea.id ? window.tinymce.get(textarea.id) : null;
@@ -240,5 +250,5 @@ window.FormKit = (function () {
     };
   };
 
-  return { image: image, editor: editor, html: html, removeEditor: removeEditor, schedule: schedule };
+  return { image: image, editor: editor, html: html, imagesReady: imagesReady, removeEditor: removeEditor, schedule: schedule };
 })();

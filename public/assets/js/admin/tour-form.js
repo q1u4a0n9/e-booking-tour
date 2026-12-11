@@ -40,6 +40,13 @@
   }
 
   validation.onSuccess(async () => {
+    button.disabled = true;
+    const ready = await kit.imagesReady();
+    button.disabled = false;
+    if (!ready) {
+      ui.toast("Có ảnh trong nội dung chưa tải lên được, vui lòng chèn lại ảnh rồi lưu.", "error");
+      return;
+    }
     // UC15 bước 2: ít nhất một ngày lịch trình, mỗi ngày phải có tiêu đề.
     const schedules = schedule.get();
     const missing = schedules.findIndex((day) => !day.title);
