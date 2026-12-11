@@ -6,6 +6,7 @@ const AppError = require("../helpers/app-error.helper");
 const { parseDateVN, toInputDate, endOfDayVN, todayVN, addDays, daysBetween } = require("../helpers/date.helper");
 const { escapeRegex } = require("../helpers/string.helper");
 const { paginate } = require("../helpers/pagination.helper");
+const { priceOf } = require("../helpers/booking.helper");
 const fmt = require("../helpers/format.helper");
 const { DEPARTURE_STATUS } = require("../config/enum");
 
@@ -258,13 +259,30 @@ module.exports.summaryByTours = async (tourIds, now = new Date()) => {
 // Các lịch còn nhận đặt (Departure.isBookable: mở bán, còn chỗ, chưa quá hạn đặt R07) của nhiều tour,
 // xếp theo ngày đi. Trả Map tourId → [lịch]: thẻ tour lấy giá "từ", ngày đi, số chỗ còn từ đây (R04).
 // Một truy vấn cho cả trang thay vì mỗi tour một truy vấn.
-module.exports.openByTours = async (tourIds, now = new Date()) => {
-  const departures = await Departure.find({ ...Departure.bookableFilter(now), tourId: { $in: tourIds } })
+// criteria (bộ lọc của khách, UC01 bước 3, parseTourFilter): date – đi từ ngày này; guests – còn đủ chỗ;
+// locationId – đón khách ở điểm này; price [từ, đến] – giá người lớn đang bán.
+module.exports.openByTours = async (tourIds, now = new Date(), { date, guests, locationId, price } = {}) => {
+  const filter = { ...Departure.bookableFilter(now), tourId: { $in: tourIds } };
+  if (date) {
+    filter.departureDate = { $gte: date };
+  }
+  if (guests) {
+    filter.stock = { $gte: guests };
+  }
+  if (locationId) {
+    filter.locations = locationId;
+  }
+  const departures = await Departure.find(filter)
     .select("tourId departureDate stock priceAdult priceNewAdult")
     .sort({ departureDate: 1 })
     .lean();
   const byTour = new Map();
   departures.forEach((departure) => {
+    // Giá đang bán = giá giảm nếu có, không thì giá gốc: tính bằng priceOf cho thống nhất với thẻ tour.
+    const current = priceOf(departure, "Adult").price;
+    if (price && (current < price[0] || current > price[1])) {
+      return;
+    }
     const key = String(departure.tourId);
     if (!byTour.has(key)) {
       byTour.set(key, []);
