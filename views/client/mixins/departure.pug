@@ -1,0 +1,102 @@
+//- Một dòng lịch khởi hành ở trang chi tiết tour (chuyển từ rowHtml của FE-preview/tour-detail.js).
+//- row: toDepartureRow (helpers/departure-row.helper.js). Giá, số chỗ nằm trong data-* để tour-detail.js tính
+//- tạm tính và giới hạn số khách; con số thật khi đặt luôn do server tính lại.
+
+mixin leg(label, leg, date)
+  if leg && leg.type
+    - const vehicle = [leg.type, leg.code].filter(Boolean).join(" ")
+    .inner-leg
+      span= label
+      if leg.from || leg.to
+        span #[b= vehicle] · #{leg.from} #{leg.departTime} (#{fmt.dayMonth(date)}) → #{leg.to} #{leg.arriveTime}
+      else
+        span #[b= vehicle]#{leg.departTime ? ` · đi ${leg.departTime}` : ""}
+
+mixin price-row(label, hint, price)
+  tr
+    td
+      | #{label}
+      small= hint
+    td
+      if price.oldPrice !== null
+        span.text-old= fmt.money(price.oldPrice)
+      span.text-price= fmt.money(price.price)
+
+//- Bộ chọn số khách. key: adult | children | baby.
+mixin stepper(key, label, value, price)
+  .qty-row
+    span.inner-label= label
+    span.qty-stepper(data-key=key)
+      button(type="button" data-step="-1" aria-label=`Giảm ${label.toLowerCase()}`) −
+      span(data-value aria-live="polite")= value
+      button(type="button" data-step="1" aria-label=`Tăng ${label.toLowerCase()}`) +
+    span.inner-price × #{fmt.num(price)}
+
+mixin departure-item(row, visible, deadlineDays)
+  - const dates = `${fmt.weekday(row.departureDate)} ${fmt.date(row.departureDate)} – ${fmt.weekday(row.returnDate)} ${fmt.date(row.returnDate)}`
+  - const outbound = row.outbound || {}
+  .departure-item(
+    class=(row.bookable ? null : "is-off")
+    data-id=row.id
+    data-month=row.month
+    data-code=row.code
+    data-dates=dates
+    data-stock=row.stock
+    data-price-adult=row.prices.adult.price
+    data-price-children=row.prices.children.price
+    data-price-baby=row.prices.baby.price
+    hidden=!visible
+  )
+    .inner-row
+      .inner-date
+        b #{fmt.weekday(row.departureDate)} #{fmt.dayMonth(row.departureDate)}
+        small → #{fmt.weekday(row.returnDate)} #{fmt.date(row.returnDate)}
+      .inner-mid
+        span.mono= row.code
+        if outbound.type
+          small= [outbound.type, outbound.code].filter(Boolean).join(" ") + (outbound.departTime ? ` · đi ${outbound.departTime}` : "")
+      .inner-price
+        if row.prices.adult.oldPrice !== null
+          span.text-old= fmt.money(row.prices.adult.oldPrice)
+        span.text-price= fmt.money(row.prices.adult.price)
+      .inner-seat
+        span(class=`badge badge-${row.badge.color}`)= row.badge.text
+      .inner-actions
+        if row.bookable
+          a.btn.btn-primary.btn-sm(href=`/checkout?departureId=${row.id}`) Đặt ngay
+          button.btn.btn-outline.btn-sm(type="button" data-toggle aria-expanded="false") Chọn
+        else
+          span.btn.btn-primary.btn-sm.is-disabled(aria-disabled="true") Đặt ngay
+    if row.bookable
+      .inner-panel(hidden)
+        div
+          p.inner-sub Phương tiện
+          .leg-list
+            +leg("Chiều đi", row.outbound, row.departureDate)
+            +leg("Chiều về", row.inbound, row.returnDate)
+          p.inner-sub Giá bán
+          table.price-table
+            +price-row("Người lớn", "từ 12 tuổi", row.prices.adult)
+            +price-row("Trẻ em", "2–11 tuổi", row.prices.children)
+            +price-row("Em bé", "dưới 2 tuổi, không chiếm chỗ", row.prices.baby)
+          if row.note
+            .notice.notice-info #[b Ghi chú lịch:] #{row.note}
+          p.muted.inner-deadline Hạn nhận đặt: #{fmt.date(row.bookingDeadline)} (trước ngày đi #{deadlineDays} ngày)
+        .inner-form
+          .form-group
+            label.form-label(for=`loc-${row.id}`) Khởi hành tại
+            select.form-control(id=`loc-${row.id}` data-location)
+              each city in row.locations
+                option(value=city.id)= city.name
+          .qty-list
+            +stepper("adult", "Người lớn", 1, row.prices.adult.price)
+            +stepper("children", "Trẻ em", 0, row.prices.children.price)
+            +stepper("baby", "Em bé", 0, row.prices.baby.price)
+          .form-hint(data-seat-hint)
+          .inner-total
+            span Tạm tính
+            span.text-price(data-total)= fmt.money(row.prices.adult.price)
+          .inner-buttons
+            a.btn.btn-primary(href=`/checkout?departureId=${row.id}` data-book-panel)
+              | Đặt ngay
+              i.fa-solid.fa-arrow-right

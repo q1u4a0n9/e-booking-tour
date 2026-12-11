@@ -1,8 +1,11 @@
 // TourController (CLS-04): danh sách tour theo danh mục, tìm kiếm (UC01), chi tiết tour (UC02).
 const tourService = require("../../services/tour.service");
+const departureService = require("../../services/departure.service");
 const AppError = require("../../helpers/app-error.helper");
 const { queryString } = require("../../helpers/pagination.helper");
 const { toInputDate } = require("../../helpers/date.helper");
+const { toDepartureRow, groupByMonth } = require("../../helpers/departure-row.helper");
+const { toTourCard } = require("../../helpers/tour-card.helper");
 const { PRICE_RANGES, MAX_GUESTS } = require("../../helpers/tour-filter.helper");
 
 // Trang danh sách dùng chung cho hai đường dẫn. Link phân trang, sắp xếp giữ nguyên bộ lọc đang chọn;
@@ -51,5 +54,31 @@ module.exports.search = async (req, res) => {
     heading: searching ? "Kết quả tìm kiếm" : "Tất cả tour",
     crumbs: result.category ? categoryCrumbs(result.path) : [{ title: "Tìm kiếm tour", link: "/search" }],
     inCategory: false
+  });
+};
+
+// GET /tour/detail/:slug – nội dung tour và các lịch khởi hành theo tháng (UC02).
+// ?departureId=: mở sẵn dòng lịch đó (link từ giỏ hàng).
+module.exports.detail = async (req, res) => {
+  const now = new Date();
+  const { tour, path } = await tourService.getDetail(req.params.slug);
+  const departures = await departureService.listOpen(tour._id, now);
+  const rows = departures.map((departure) => toDepartureRow(departure, now));
+  const bookable = departures.filter((departure) => departure.isBookable(now));
+
+  // Tháng mở sẵn: tháng của lịch được chỉ định, không có thì tháng có lịch gần nhất còn nhận đặt.
+  const selected = rows.find((row) => row.bookable && row.id === req.query.departureId) || null;
+  const first = selected || rows.find((row) => row.bookable) || rows[0];
+
+  res.render("client/pages/tour-detail", {
+    pageTitle: tour.name,
+    tour,
+    images: tour.images.length ? tour.images : [tour.avatar].filter(Boolean),
+    rows,
+    months: groupByMonth(rows),
+    month: first ? first.month : "",
+    selectedId: selected ? selected.id : "",
+    from: toTourCard(tour, bookable), // giá "từ" ở khung bên phải
+    breadcrumb: [{ title: "Trang chủ", link: "/" }, ...categoryCrumbs(path), { title: tour.name }]
   });
 };

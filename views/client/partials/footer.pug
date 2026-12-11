@@ -1,4 +1,10 @@
 //- Footer trang khách: đăng ký nhận tin (UC08), liên kết (menuCategories khai báo ở header.pug), mạng xã hội.
+include ../mixins/cancel-policy.pug
+
+//- Nội dung hộp thoại "Chính sách hủy tour" (layout.js mở khi bấm link data-policy).
+template#policy-template
+  +cancel-policy(typeof cancelPolicy !== "undefined" ? cancelPolicy : [])
+
 footer.footer#lien-he
   .container
     .inner-top
