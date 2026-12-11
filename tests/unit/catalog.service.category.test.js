@@ -1,10 +1,12 @@
 // Unit test CatalogService phần danh mục (UC14). Model và UploadService giả.
 jest.mock("../../models/category.model", () => ({
-  find: jest.fn(), findOne: jest.fn(), create: jest.fn(), countDocuments: jest.fn()
+  find: jest.fn(), findOne: jest.fn(), create: jest.fn(), countDocuments: jest.fn(), distinct: jest.fn(), updateMany: jest.fn()
 }));
+jest.mock("../../models/account-admin.model", () => ({ find: jest.fn() }));
 jest.mock("../../services/upload.service", () => ({ resolveImage: jest.fn() }));
 
 const Category = require("../../models/category.model");
+const AccountAdmin = require("../../models/account-admin.model");
 const uploadService = require("../../services/upload.service");
 const catalogService = require("../../services/catalog.service");
 const { chain, doc } = require("../helpers/model-mocks");
@@ -188,12 +190,131 @@ describe("CatalogService.categoryOptions, listCategories", () => {
     expect(rows.map((r) => r.category.name)).toEqual(["Tour trong nước"]);
   });
 
-  test("listCategories_ChuaXoa_TheoThuTuCayKemNguoiSua", async () => {
+  test("listCategories_KhongLoc_TheoThuTuCayKemPhanTrang", async () => {
     // Act
-    const rows = await catalogService.listCategories();
+    const { rows, pagination } = await catalogService.listCategories();
 
     // Assert
     expect(Category.find).toHaveBeenCalledWith({ deleted: false });
     expect(rows.map((r) => r.depth)).toEqual([0, 1, 2]);
+    expect(pagination).toMatchObject({ page: 1, totalPage: 1, total: 3, from: 1, to: 3 });
+  });
+});
+
+describe("CatalogService.listCategories – lọc, tìm kiếm", () => {
+  test("listCategories_DuBoLoc_DungDieuKienMongo", async () => {
+    // Act
+    await catalogService.listCategories({
+      keyword: " sa (pa ", status: "inactive", createdBy: "64b7f0a1c2d3e4f5a6b7c8d9",
+      dateFrom: "2026-12-01", dateTo: "2026-12-10"
+    });
+
+    // Assert
+    const filter = Category.find.mock.calls[0][0];
+    expect(filter.status).toBe("inactive");
+    expect(filter.createdBy).toBe("64b7f0a1c2d3e4f5a6b7c8d9");
+    expect(filter.createdAt.$gte.toISOString()).toBe("2026-11-30T17:00:00.000Z");
+    expect(filter.createdAt.$lte.toISOString()).toBe("2026-12-10T16:59:59.999Z");
+    // Từ khóa đã thoát ký tự đặc biệt: "(" không làm RegExp lỗi (Y1)
+    expect(filter.$or[0].name.source).toBe("sa \\(pa");
+    expect(filter.$or[0].name.flags).toBe("i");
+  });
+
+  test("listCategories_GiaTriLa_BoQuaKhongDuaVaoTruyVan", async () => {
+    // Act: kiểu ?status[$ne]=x, người tạo không phải ObjectId, ngày sai
+    await catalogService.listCategories({ status: { $ne: "x" }, createdBy: "abc", dateFrom: "hom-qua" });
+
+    // Assert
+    expect(Category.find.mock.calls[0][0]).toEqual({ deleted: false });
+  });
+
+  test("listCategories_Trang2_CatDungTrang", async () => {
+    // Arrange: 25 danh mục gốc
+    const many = Array.from({ length: 25 }, (_, i) => ({ _id: `c${i}`, name: `Danh mục ${i}`, parentId: null, position: i }));
+    Category.find.mockImplementation(() => chain(many));
+
+    // Act
+    const { rows, pagination } = await catalogService.listCategories({ page: "2" });
+
+    // Assert: 20 mỗi trang
+    expect(rows.map((r) => r.category.name)).toEqual(["Danh mục 20", "Danh mục 21", "Danh mục 22", "Danh mục 23", "Danh mục 24"]);
+    expect(pagination).toMatchObject({ page: 2, totalPage: 2, from: 21, to: 25 });
+  });
+
+  test("categoryCreators_CoNguoiTao_TraTenNguoiTao", async () => {
+    // Arrange
+    Category.distinct.mockResolvedValue(["a1"]);
+    AccountAdmin.find.mockImplementation(() => chain([{ _id: "a1", fullName: "Nguyễn Hoàng Nam" }]));
+
+    // Act
+    const people = await catalogService.categoryCreators();
+
+    // Assert
+    expect(AccountAdmin.find).toHaveBeenCalledWith({ _id: { $in: ["a1"] } });
+    expect(people[0].fullName).toBe("Nguyễn Hoàng Nam");
+  });
+
+  test("categoryCreators_ChuaCoDanhMuc_KhongHoiBangTaiKhoan", async () => {
+    // Arrange
+    Category.distinct.mockResolvedValue([]);
+
+    // Act + Assert
+    expect(await catalogService.categoryCreators()).toEqual([]);
+    expect(AccountAdmin.find).not.toHaveBeenCalled();
+  });
+});
+
+describe("CatalogService.changeMultiCategory", () => {
+  test("changeMultiCategory_DoiTrangThai_UpdateManyGhiNguoiSua", async () => {
+    // Arrange
+    Category.find.mockImplementation(() => chain([TREE[1], TREE[2]]));
+
+    // Act
+    const count = await catalogService.changeMultiCategory("inactive", [ID.bac, ID.sapa], actor);
+
+    // Assert
+    expect(count).toBe(2);
+    expect(Category.updateMany).toHaveBeenCalledWith(
+      { _id: { $in: [ID.bac, ID.sapa] }, deleted: false }, { status: "inactive", updatedBy: "acc-dieuhanh" }
+    );
+  });
+
+  test("changeMultiCategory_XoaChaMaConKhongDuocChon_Bao409", async () => {
+    // Arrange: chọn "Miền Bắc", con "Sa Pa" không được chọn
+    Category.find
+      .mockImplementationOnce(() => chain([TREE[1]]))
+      .mockImplementationOnce(() => chain([TREE[2]]));
+
+    // Act
+    const error = await catalogService.changeMultiCategory("delete", [ID.bac], actor).catch((e) => e);
+
+    // Assert
+    expect(error.status).toBe(409);
+    expect(error.message).toContain("Miền Bắc");
+    expect(Category.updateMany).not.toHaveBeenCalled();
+  });
+
+  test("changeMultiCategory_XoaCaChaVaCon_XoaMemTatCa", async () => {
+    // Arrange
+    Category.find
+      .mockImplementationOnce(() => chain([TREE[1], TREE[2]]))
+      .mockImplementationOnce(() => chain([TREE[2]]));
+
+    // Act
+    await catalogService.changeMultiCategory("delete", [ID.bac, ID.sapa], actor);
+
+    // Assert
+    const [filter, update] = Category.updateMany.mock.calls[0];
+    expect(filter).toEqual({ _id: { $in: [ID.bac, ID.sapa] }, deleted: false });
+    expect(update).toMatchObject({ deleted: true, deletedBy: "acc-dieuhanh" });
+    expect(update.deletedAt).toBeInstanceOf(Date);
+  });
+
+  test("changeMultiCategory_KhongTimThayMucNao_Bao404", async () => {
+    // Arrange
+    Category.find.mockImplementation(() => chain([]));
+
+    // Act + Assert
+    await expect(catalogService.changeMultiCategory("active", [ID.bac], actor)).rejects.toMatchObject({ status: 404 });
   });
 });

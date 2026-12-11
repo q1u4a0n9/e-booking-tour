@@ -27,3 +27,17 @@ module.exports.position = Joi.number().integer().min(0).max(100000).empty("").de
     "number.min": "Vị trí phải là số nguyên không âm!",
     "number.max": "Vị trí quá lớn!"
   });
+
+// Đổi trạng thái hoặc xóa nhiều bản ghi một lần (PATCH .../change-multi của danh mục, tour).
+module.exports.changeMulti = Joi.object({
+  action: Joi.string().valid("active", "inactive", "delete").required()
+    .messages({ "any.only": "Hành động không hợp lệ!", "any.required": "Vui lòng chọn hành động!", "string.base": "Hành động không hợp lệ!" }),
+  ids: Joi.array().items(module.exports.objectId("Mục đã chọn không hợp lệ!")).min(1).max(100).unique().required()
+    .messages({
+      "array.base": "Vui lòng chọn ít nhất một mục!",
+      "array.min": "Vui lòng chọn ít nhất một mục!",
+      "array.max": "Chỉ chọn tối đa 100 mục mỗi lần!",
+      "array.unique": "Mục đã chọn bị trùng!",
+      "any.required": "Vui lòng chọn ít nhất một mục!"
+    })
+});

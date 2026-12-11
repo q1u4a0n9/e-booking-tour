@@ -4,6 +4,7 @@
 const router = require("express").Router();
 const categoryController = require("../../controllers/admin/category.controller");
 const categoryValidate = require("../../validates/category.validate");
+const { changeMulti } = require("../../validates/common.validate");
 const { validate } = require("../../middlewares/validate.middleware");
 const { requirePermission } = require("../../middlewares/permission.middleware");
 const { uploadSingle } = require("../../middlewares/upload.middleware");
@@ -20,5 +21,10 @@ router.patch("/edit/:id", requirePermission("category-edit"), uploadSingle("avat
   validate(categoryValidate.save), asyncHandler(categoryController.update));
 
 router.patch("/delete/:id", requirePermission("category-delete"), asyncHandler(categoryController.softDelete));
+
+// Đổi trạng thái (cần category-edit) hoặc xóa nhiều (cần category-delete): route nhận một trong hai,
+// controller kiểm đúng quyền của hành động được chọn.
+router.patch("/change-multi", requirePermission("category-edit", "category-delete"),
+  validate(changeMulti), asyncHandler(categoryController.changeMulti));
 
 module.exports = router;
