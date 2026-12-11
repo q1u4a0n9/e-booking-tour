@@ -1,0 +1,101 @@
+//- A5 Danh sách tour (UC15), chuyển từ FE-preview/admin/tour-list.html + catalog.js.
+//- Biến: tours (đã populate categoryId, updatedBy), pagination, filter, baseQuery, categoryOptions,
+//-       creators, can { create, edit, delete, trash, departures }.
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+block main
+  - const actions = []
+  - if (can.trash) actions.push({ href: "/admin/tour/trash", text: "Thùng rác", icon: "fa-regular fa-trash-can", cls: "btn-light" })
+  - if (can.create) actions.push({ href: "/admin/tour/create", text: "Thêm tour", icon: "fa-solid fa-plus" })
+  +page-head("Quản lý tour", actions)
+  p.page-sub Giá, số chỗ và ngày đi nằm ở từng lịch khởi hành của tour (R04, R05).
+  +toolbar("Tìm tên hoặc mã tour", filter.keyword)
+    .inner-item
+      select(name="categoryId" aria-label="Danh mục" data-auto-submit)
+        option(value="") Danh mục
+        each row in categoryOptions
+          option(value=String(row.category._id) selected=(String(row.category._id) === filter.categoryId))= `${"— ".repeat(row.depth)}${row.category.name}`
+    .inner-item
+      select(name="status" aria-label="Trạng thái" data-auto-submit)
+        option(value="") Trạng thái
+        option(value="active" selected=(filter.status === "active")) Hoạt động
+        option(value="inactive" selected=(filter.status === "inactive")) Dừng hoạt động
+    .inner-item
+      select(name="createdBy" aria-label="Người tạo" data-auto-submit)
+        option(value="") Người tạo
+        each person in creators
+          option(value=String(person._id) selected=(String(person._id) === filter.createdBy))= person.fullName
+    .inner-item
+      input(type="date" name="dateFrom" value=filter.dateFrom aria-label="Tạo từ ngày" title="Tạo từ ngày" data-auto-submit)
+      span -
+      input(type="date" name="dateTo" value=filter.dateTo aria-label="Tạo đến ngày" title="Tạo đến ngày" data-auto-submit)
+    a.inner-item.inner-reset(href="/admin/tour/list")
+      i.fa-solid.fa-rotate-left
+      |  Xóa bộ lọc
+  - const bulk = can.edit || can.delete
+  if bulk
+    .toolbar
+      .section-4
+        .inner-wrap
+          .inner-item
+            select#bulk-action(aria-label="Hành động với tour đã chọn")
+              option(value="") -- Hành động với tour đã chọn --
+              if can.edit
+                option(value="active") Hoạt động
+                option(value="inactive") Dừng hoạt động
+              if can.delete
+                option(value="delete") Xóa (vào thùng rác)
+          .inner-item
+            button.btn.btn-primary.btn-sm#bulk-apply(type="button") Áp dụng
+  .section-6
+    .table-2
+      table
+        thead
+          tr
+            if bulk
+              th.inner-check
+                input#check-all(type="checkbox" aria-label="Chọn tất cả")
+            th Ảnh
+            th Tên tour
+            th Danh mục
+            th Trạng thái
+            th Cập nhật
+            th Hành động
+        tbody#tour-rows
+          if tours.length
+            each tour in tours
+              tr
+                if bulk
+                  td.inner-check
+                    input(type="checkbox" data-id=String(tour._id) aria-label=`Chọn ${tour.code}`)
+                td
+                  img.inner-thumb(src=(tour.avatar || "/assets/images/banner-8.jpg") alt="")
+                td
+                  b= tour.name
+                  .inner-sub.mono #{tour.code}#{tour.time ? ` · ${tour.time}` : ""}
+                td= tour.categoryId ? tour.categoryId.name : "–"
+                td
+                  if tour.status === "active"
+                    span.badge.badge-green Hoạt động
+                  else
+                    span.badge.badge-gray Dừng hoạt động
+                td.inner-nowrap
+                  | #{tour.updatedBy ? tour.updatedBy.fullName : "–"}
+                  .inner-sub= fmt.dateTime(tour.updatedAt)
+                td
+                  .row-actions
+                    if can.edit
+                      a.btn.btn-light.btn-sm(href=`/admin/tour/edit/${tour._id}`) Sửa
+                    if can.delete
+                      button.btn.btn-danger.btn-sm(type="button" data-delete=String(tour._id) data-name=tour.name) Xóa
+          else
+            tr
+              td(colspan="7")
+                .empty
+                  i.fa-regular.fa-folder-open
+                  | Không có tour nào khớp tìm kiếm, bộ lọc.
+  +pager(pagination, baseQuery)
+
+block scripts
+  script(src="/assets/js/admin/tour-list.js")

@@ -7,6 +7,11 @@ jest.mock("../../models/category.model", () => {
   return { find: jest.fn(() => chain([])), distinct: jest.fn(() => chain([])) };
 });
 
+jest.mock("../../models/tour.model", () => {
+  const { chain } = require("../helpers/model-mocks");
+  return { find: jest.fn(() => chain([])), countDocuments: jest.fn(() => chain(0)), distinct: jest.fn(() => chain([])), aggregate: jest.fn(() => chain([])) };
+});
+
 const request = require("supertest");
 const app = require("../../app");
 const AccountAdmin = require("../../models/account-admin.model");

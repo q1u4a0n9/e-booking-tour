@@ -3,10 +3,13 @@ jest.mock("../../models/category.model", () => ({
   find: jest.fn(), findOne: jest.fn(), create: jest.fn(), countDocuments: jest.fn(), distinct: jest.fn(), updateMany: jest.fn()
 }));
 jest.mock("../../models/account-admin.model", () => ({ find: jest.fn() }));
+jest.mock("../../models/tour.model", () => ({ aggregate: jest.fn() }));
+jest.mock("../../models/city.model", () => ({}));
 jest.mock("../../services/upload.service", () => ({ resolveImage: jest.fn() }));
 
 const Category = require("../../models/category.model");
 const AccountAdmin = require("../../models/account-admin.model");
+const Tour = require("../../models/tour.model");
 const uploadService = require("../../services/upload.service");
 const catalogService = require("../../services/catalog.service");
 const { chain, doc } = require("../helpers/model-mocks");
@@ -30,6 +33,7 @@ beforeEach(() => {
   uploadService.resolveImage.mockResolvedValue("https://res.cloudinary.com/demo/bac.jpg");
   Category.create.mockImplementation(async (fields) => fields);
   Category.find.mockImplementation(() => chain(TREE));
+  Tour.aggregate.mockResolvedValue([{ _id: ID.bac, count: 4 }]);
 });
 
 describe("CatalogService.saveCategory – tạo mới", () => {
@@ -197,6 +201,7 @@ describe("CatalogService.categoryOptions, listCategories", () => {
     // Assert
     expect(Category.find).toHaveBeenCalledWith({ deleted: false });
     expect(rows.map((r) => r.depth)).toEqual([0, 1, 2]);
+    expect(rows.map((r) => r.tourCount)).toEqual([0, 4, 0]); // số tour của từng danh mục (UC14 luồng 6a)
     expect(pagination).toMatchObject({ page: 1, totalPage: 1, total: 3, from: 1, to: 3 });
   });
 });
