@@ -6,7 +6,7 @@ jest.mock("../../models/tour.model", () => ({
 }));
 jest.mock("../../models/category.model", () => ({ find: jest.fn(), findOne: jest.fn() }));
 jest.mock("../../models/city.model", () => ({ find: jest.fn(), countDocuments: jest.fn() }));
-jest.mock("../../services/upload.service", () => ({ resolveImage: jest.fn(), resolveImages: jest.fn() }));
+jest.mock("../../services/upload.service", () => ({ resolveImage: jest.fn(), resolveImages: jest.fn(), upload: jest.fn() }));
 jest.mock("../../models/departure.model", () => ({ aggregate: jest.fn() }));
 
 const request = require("supertest");
@@ -204,5 +204,48 @@ describe("Xóa tour, đổi trạng thái nhiều", () => {
     // Assert
     expect(res.status).toBe(200);
     expect(res.body.message).toBe("Đã chuyển sang Dừng hoạt động 1 tour.");
+  });
+});
+
+describe("POST /admin/upload/image (TinyMCE)", () => {
+  test.each([["Kế toán"], ["Điều hành"]])("POST_Nhom %s_CoAnh_TraLocation", async (roleName) => {
+    // Arrange: bản Thiết kế 4.2 ghi quyền "Nhân viên": ai đã đăng nhập cũng được
+    uploadService.upload.mockResolvedValue("https://res.cloudinary.com/demo/editor/a.jpg");
+
+    // Act
+    const res = await request(app).post("/admin/upload/image").set("Cookie", as(roleName))
+      .attach("file", PNG, { filename: "a.png", contentType: "image/png" });
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(res.body.location).toBe("https://res.cloudinary.com/demo/editor/a.jpg");
+    expect(uploadService.upload.mock.calls[0][1]).toBe("editor");
+  });
+
+  test("POST_KhongCoFile_Tra400", async () => {
+    // Act
+    const res = await request(app).post("/admin/upload/image").set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe("Chưa chọn ảnh để tải lên!");
+  });
+
+  test("POST_FileKhongPhaiAnh_Tra400", async () => {
+    // Act
+    const res = await request(app).post("/admin/upload/image").set("Cookie", as("Điều hành"))
+      .attach("file", Buffer.from("<svg onload=alert(1)>"), { filename: "x.svg", contentType: "image/svg+xml" });
+
+    // Assert
+    expect(res.status).toBe(400);
+    expect(uploadService.upload).not.toHaveBeenCalled();
+  });
+
+  test("POST_ChuaDangNhap_Tra401", async () => {
+    // Act
+    const res = await request(app).post("/admin/upload/image").attach("file", PNG, { filename: "a.png", contentType: "image/png" });
+
+    // Assert
+    expect(res.status).toBe(401);
   });
 });
