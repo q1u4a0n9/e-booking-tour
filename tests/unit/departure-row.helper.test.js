@@ -52,3 +52,21 @@ describe("groupByMonth", () => {
     expect(months).toEqual([{ key: "2026-12", label: "12/2026", count: 2 }, { key: "2027-01", label: "01/2027", count: 1 }]);
   });
 });
+
+describe("unavailableReason – vì sao lịch không đặt được (UC03 luồng 5a)", () => {
+  const { unavailableReason } = require("../../helpers/departure-row.helper");
+  const tour = (active) => ({ isActive: () => active });
+
+  test.each([
+    ["KhongTonTai", null, "lịch khởi hành không còn tồn tại"],
+    ["TourNgungBan", departure({ tourId: tour(false) }), "tour đã ngừng bán"],
+    ["DatDuoc", departure({ tourId: tour(true) }), null],
+    ["DaHuy", departure({ tourId: tour(true), status: "cancelled" }, false), "lịch đã bị hủy"],
+    ["DaChotDoan", departure({ tourId: tour(true), status: "closed" }, false), "lịch đã chốt đoàn"],
+    ["HetCho", departure({ tourId: tour(true), stock: 0 }, false), "lịch đã hết chỗ"],
+    ["QuaHan", departure({ tourId: tour(true) }, false), "đã quá hạn nhận đặt (19/12/2026)"]
+  ])("unavailableReason_%s", (name, item, expected) => {
+    // Act + Assert
+    expect(unavailableReason(item, NOW)).toBe(expected);
+  });
+});

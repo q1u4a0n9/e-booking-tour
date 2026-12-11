@@ -4,8 +4,8 @@
 //   ?to=( (ký tự đặc biệt của RegExp, lỗi Y1) → thoát bằng escapeRegex trước khi tìm.
 const { parseDateVN, toInputDate, todayVN } = require("./date.helper");
 const { escapeRegex, slugify } = require("./string.helper");
+const { MAX_GUESTS } = require("./booking.helper"); // R11: tối đa 10 khách mỗi đơn
 
-const MAX_GUESTS = 10; // R11: tối đa 10 khách mỗi đơn
 const SORTS = ["date", "price-asc", "price-desc"];
 
 // Khoảng giá người lớn ở bộ lọc (như FE-preview), dạng "từ-đến".

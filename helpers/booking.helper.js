@@ -102,13 +102,33 @@ const seatsOf = (item) => {
   return checkQuantity(item.quantityAdult) + checkQuantity(item.quantityChildren);
 };
 
+// Số khách tối đa của một đơn (R11).
+const MAX_GUESTS = 10;
+
+// Giảm số khách của một dòng trong giỏ cho vừa số chỗ còn (UC03 luồng 5b). Thiếu chỗ thì bớt trẻ em trước,
+// rồi tới người lớn, luôn giữ ít nhất 1 người lớn (R11); em bé không chiếm chỗ (R06) nên không bị bớt vì
+// thiếu chỗ. Sau đó cả ba loại không quá 10 khách. stock phải từ 1 trở lên (lịch còn nhận đặt).
+const fitQuantity = ({ adult, children, baby }, stock) => {
+  const result = { adult: Math.max(1, checkQuantity(adult)), children: checkQuantity(children), baby: checkQuantity(baby) };
+  const cut = (key, over, min = 0) => {
+    const amount = Math.min(Math.max(0, over), result[key] - min);
+    result[key] -= amount;
+    return over - amount;
+  };
+  cut("adult", cut("children", result.adult + result.children - stock), 1);
+  cut("adult", cut("children", cut("baby", result.adult + result.children + result.baby - MAX_GUESTS)), 1);
+  return result;
+};
+
 // Lịch khởi hành còn đủ chỗ cho dòng này không.
 const hasEnoughSeats = (seatsLeft, item) => seatsOf(item) <= seatsLeft;
 
 module.exports = {
   DEPOSIT_PERCENT,
   REMAINING_DUE_DAYS,
+  MAX_GUESTS,
   priceOf,
+  fitQuantity,
   lineTotal,
   orderTotal,
   depositOf,

@@ -2,6 +2,7 @@
 // còn nhận đặt hay chỉ xem. Hàm thuần, có test.
 const { priceOf } = require("./booking.helper");
 const { toInputDate } = require("./date.helper");
+const fmt = require("./format.helper");
 
 const FEW_SEATS = 5; // còn từ 5 chỗ trở xuống: nhãn cam cho khách chú ý
 
@@ -20,6 +21,26 @@ const badgeOf = (departure, bookable) => {
     return { text: "Hết chỗ", color: "red" };
   }
   return { text: "Hết hạn đặt", color: "gray" };
+};
+
+// Vì sao không đặt được lịch này (giỏ hàng UC03 luồng 5a; GĐ5 dùng lại khi tạo đơn). null: đặt được.
+// departure.tourId đã populate: tour ngừng bán hoặc bị xóa thì mọi lịch của nó cũng không đặt được.
+const unavailableReason = (departure, now = new Date()) => {
+  if (!departure) {
+    return "lịch khởi hành không còn tồn tại";
+  }
+  if (!departure.tourId || !departure.tourId.isActive()) {
+    return "tour đã ngừng bán";
+  }
+  if (departure.isBookable(now)) {
+    return null;
+  }
+  return {
+    cancelled: "lịch đã bị hủy",
+    closed: "lịch đã chốt đoàn",
+    full: "lịch đã hết chỗ"
+  }[departure.status === "open" && departure.stock <= 0 ? "full" : departure.status]
+    || `đã quá hạn nhận đặt (${fmt.date(departure.bookingDeadline)})`;
 };
 
 // departure: document Mongoose (cần isBookable), locations đã populate tên thành phố.
@@ -54,4 +75,4 @@ const groupByMonth = (rows) => {
   return [...months].map(([key, count]) => ({ key, label: key.split("-").reverse().join("/"), count }));
 };
 
-module.exports = { toDepartureRow, groupByMonth };
+module.exports = { toDepartureRow, groupByMonth, unavailableReason };
