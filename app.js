@@ -6,6 +6,7 @@ const routes = require("./routes/index.route");
 const websiteDefault = require("./config/website");
 const { notFound, errorHandler } = require("./middlewares/error.middleware");
 const settingMiddleware = require("./middlewares/setting.middleware");
+const categoryMiddleware = require("./middlewares/category.middleware");
 
 const app = express();
 
@@ -37,6 +38,9 @@ app.use(cookieParser());
 // Thông tin website (tên, liên hệ, logo, tài khoản ngân hàng) do quản trị sửa ở UC26:
 // nạp vào res.locals.settingWebsiteInfo cho mọi trang (có bộ nhớ tạm 60 giây).
 app.use(settingMiddleware.websiteInfo);
+
+// Cây danh mục đang hoạt động cho menu, footer trang khách: res.locals.categoryTree (bộ nhớ tạm 60 giây).
+app.use(categoryMiddleware.categoryTree);
 
 // Gắn các đường dẫn của website.
 app.use("/", routes);

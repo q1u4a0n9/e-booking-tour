@@ -1,4 +1,4 @@
-//- Footer trang khách: đăng ký nhận tin (UC08, nối API POST /contact/create ở GĐ4), liên kết, mạng xã hội.
+//- Footer trang khách: đăng ký nhận tin (UC08), liên kết (menuCategories khai báo ở header.pug), mạng xã hội.
 footer.footer#lien-he
   .container
     .inner-top
@@ -10,8 +10,8 @@ footer.footer#lien-he
       nav.inner-links
         ul
           li: a(href="/") Trang Chủ
-          li: a(href="/category/tour-trong-nuoc") Tour Trong Nước
-          li: a(href="/category/tour-nuoc-ngoai") Tour Nước Ngoài
+          each category in menuCategories.slice(0, 3)
+            li: a(href=`/category/${category.slug}`)= category.name
           li: a(href="/order/lookup") Tra Cứu Đơn
           li: a(href="#lien-he") Liên Hệ
       nav.inner-socials
