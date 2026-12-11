@@ -182,7 +182,7 @@ describe("PATCH /admin/category/delete/:id", () => {
 
     // Assert
     expect(res.status).toBe(200);
-    expect(res.body.message).toBe("Đã xóa danh mục Miền Bắc.");
+    expect(res.body.message).toBe("Đã chuyển danh mục Miền Bắc vào thùng rác.");
     expect(category.softDelete).toHaveBeenCalled();
   });
 

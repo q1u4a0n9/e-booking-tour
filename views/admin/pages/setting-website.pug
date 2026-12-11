@@ -1,0 +1,68 @@
+//- A17 Thông tin website (UC26), chuyển từ FE-preview/admin/setting-website.html + system.js.
+//- Biến: info (bản ghi trong CSDL ghép lên giá trị mặc định), banks [{ name, bin }],
+//-       readOnly (chỉ có setting-view: form chỉ xem, không có nút lưu – UC26 luồng 1a).
+extends ../layouts/default.pug
+include ../mixins/list.pug
+include ../mixins/form-kit.pug
+
+mixin field(id, name, label, value, full, extra)
+  .form-group(class=(full ? "is-full" : null))
+    label.form-label(for=id)!= label
+    input.form-control(id=id name=name value=value)&attributes(extra || {})
+
+block head
+  if !readOnly
+    +form-kit-styles()
+
+block main
+  +page-head("Thông tin website", [{ href: "/admin/setting/list", text: "← Cài đặt chung", cls: "btn-light" }])
+  if readOnly
+    .readonly-note Bạn chỉ có quyền xem (setting-view). Cần quyền setting-edit để sửa.
+  form.card#website-form(novalidate data-readonly=(readOnly ? "1" : ""))
+    fieldset(disabled=readOnly style="border:0;padding:0;margin:0")
+      .form-grid
+        +field("s-name", "websiteName", 'Tên website <span class="req">*</span>', info.websiteName, false, { maxlength: 100 })
+        +field("s-phone", "phone", "Số điện thoại", info.phone, false, { maxlength: 30 })
+        +field("s-email", "email", "Email", info.email, false, { type: "email", maxlength: 100 })
+        +field("s-hours", "officeHours", "Giờ làm việc", info.officeHours, false, { maxlength: 100 })
+        +field("s-address", "address", "Địa chỉ văn phòng", info.address, true, { maxlength: 200 })
+        .form-group
+          label.form-label(for="s-logo") Logo
+          if readOnly
+            if info.logo
+              img(src=info.logo alt="Logo" style="max-width:150px;max-height:150px")
+            else
+              span.muted Chưa có logo
+          else
+            .inner-upload-image
+              input#s-logo(type="file" accept="image/*" data-default=info.logo)
+          span.form-hint Để trống thì trang khách dùng biểu tượng máy bay.
+        .form-group
+          label.form-label(for="s-favicon") Favicon
+          if readOnly
+            if info.favicon
+              img(src=info.favicon alt="Favicon" style="width:48px;height:48px")
+            else
+              span.muted Chưa có favicon
+          else
+            .inner-upload-image
+              input#s-favicon(type="file" accept="image/*" data-default=info.favicon)
+          span.form-hint Ảnh vuông nhỏ (PNG, ICO) hiện trên tab trình duyệt.
+      p.form-label(style="margin:24px 0 10px") Thông tin chuyển khoản (hiện ở trang Đặt tour thành công, trang Tra cứu đơn, email nhắc trả phần còn lại; tạo mã VietQR)
+      .form-grid.cols-3
+        .form-group
+          label.form-label(for="s-bank") Ngân hàng
+          select.form-control#s-bank(name="bankName")
+            option(value="") -- Chọn ngân hàng --
+            each bank in banks
+              option(value=bank.name selected=(bank.name === info.bankName))= bank.name
+        +field("s-account", "bankAccount", "Số tài khoản", info.bankAccount, false, { maxlength: 20, inputmode: "numeric" })
+        +field("s-owner", "bankOwner", "Chủ tài khoản", info.bankOwner, false, { maxlength: 100, placeholder: "CONG TY TNHH TRAVELXHUNTER" })
+      if !readOnly
+        .form-actions
+          button.btn.btn-primary(type="submit") Lưu thông tin
+
+block scripts
+  if !readOnly
+    +form-kit-scripts()
+    script(src="/assets/js/admin/setting-website.js")

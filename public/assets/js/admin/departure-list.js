@@ -269,7 +269,7 @@
       const deleteButton = event.target.closest("[data-delete]");
       if (deleteButton) {
         const { code, info } = deleteButton.dataset;
-        if (window.confirm(`Xóa lịch ${code} (ngày đi ${info})?\nLịch sẽ mất khỏi danh sách, sau đó vẫn thêm lại được ngày này.`)) {
+        if (window.confirm(`Chuyển lịch ${code} (ngày đi ${info}) vào thùng rác?\nCó thể khôi phục trong Thùng rác.`)) {
           await patchRow(deleteButton, `/admin/departure/${deleteButton.dataset.delete}/delete`);
         }
         return;

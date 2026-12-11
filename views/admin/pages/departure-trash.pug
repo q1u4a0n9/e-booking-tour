@@ -1,0 +1,49 @@
+//- Thùng rác lịch khởi hành (đề xuất số 17), cùng bố cục với thùng rác tour (A7).
+//- Biến: departures (populate tourId, deletedBy), pagination, keyword, baseQuery.
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+block main
+  +page-head("Thùng rác lịch khởi hành", [{ href: "/admin/departure/list", text: "← Lịch khởi hành", cls: "btn-light" }])
+  p.page-sub Chỉ có lịch chưa ai đặt. Không khôi phục được nếu ngày đó tour đã có lịch khác, hoặc tour đang trong thùng rác.
+  +toolbar("Tìm mã lịch, tên hoặc mã tour", keyword)
+  .section-6
+    .table-2
+      table
+        thead
+          tr
+            th Mã lịch
+            th Tour
+            th Ngày đi – về
+            th.inner-center Số chỗ
+            th Người xóa
+            th Thời gian xóa
+            th Hành động
+        tbody#trash-rows
+          if departures.length
+            each d in departures
+              tr
+                td
+                  b.mono= d.code
+                td
+                  | #{d.tourId ? d.tourId.name : "–"}
+                  if d.tourId && d.tourId.deleted
+                    .inner-sub Tour đang trong thùng rác
+                td.inner-nowrap #{fmt.date(d.departureDate)} – #{fmt.date(d.returnDate)}
+                td.inner-center= d.seats
+                td= d.deletedBy ? d.deletedBy.fullName : "–"
+                td.inner-nowrap= fmt.dateTime(d.deletedAt)
+                td
+                  .row-actions
+                    button.btn.btn-outline.btn-sm(type="button" data-patch=`/admin/departure/${d._id}/undo`) Khôi phục
+                    button.btn.btn-danger.btn-sm(type="button" data-patch=`/admin/departure/${d._id}/delete-destroy` data-confirm=`Xóa hẳn lịch ${d.code}? Không khôi phục được.`) Xóa vĩnh viễn
+          else
+            tr
+              td(colspan="7")
+                .empty
+                  i.fa-regular.fa-trash-can
+                  | #{keyword ? "Không có lịch nào khớp ô tìm kiếm." : "Thùng rác trống."}
+  +pager(pagination, baseQuery)
+
+block scripts
+  script(src="/assets/js/admin/trash-list.js")

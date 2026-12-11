@@ -5,7 +5,10 @@ extends ../layouts/default.pug
 include ../mixins/list.pug
 
 block main
-  +page-head("Danh mục tour", can.create ? [{ href: "/admin/category/create", text: "Thêm danh mục", icon: "fa-solid fa-plus" }] : [])
+  - const actions = []
+  - if (can.delete) actions.push({ href: "/admin/category/trash", text: "Thùng rác", icon: "fa-regular fa-trash-can", cls: "btn-light" })
+  - if (can.create) actions.push({ href: "/admin/category/create", text: "Thêm danh mục", icon: "fa-solid fa-plus" })
+  +page-head("Danh mục tour", actions)
   //- Bộ lọc như code mẫu: trạng thái, người tạo, ngày tạo, xóa lọc; ô tìm kiếm cùng hàng.
   +toolbar("Tìm tên danh mục", filter.keyword)
     .inner-item

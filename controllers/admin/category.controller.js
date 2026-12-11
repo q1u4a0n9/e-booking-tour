@@ -51,7 +51,7 @@ module.exports.changeMulti = async (req, res) => {
     return res.status(403).json({ code: "error", message: FORBIDDEN_MESSAGE });
   }
   const count = await catalogService.changeMultiCategory(action, ids, req.account);
-  const done = { active: "chuyển sang Hoạt động", inactive: "chuyển sang Dừng hoạt động", delete: "xóa" }[action];
+  const done = { active: "chuyển sang Hoạt động", inactive: "chuyển sang Dừng hoạt động", delete: "chuyển vào thùng rác" }[action];
   return res.json({ code: "success", message: `Đã ${done} ${count} danh mục.` });
 };
 
@@ -102,5 +102,31 @@ module.exports.update = async (req, res) => {
 // PATCH /admin/category/delete/:id: xóa mềm.
 module.exports.softDelete = async (req, res) => {
   const category = await catalogService.softDeleteCategory(req.params.id, req.account);
-  res.json({ code: "success", message: `Đã xóa danh mục ${category.name}.` });
+  res.json({ code: "success", message: `Đã chuyển danh mục ${category.name} vào thùng rác.` });
+};
+
+// GET /admin/category/trash?keyword=&page=: thùng rác danh mục.
+module.exports.trash = async (req, res) => {
+  const keyword = str(req.query.keyword);
+  const { rows, pagination } = await catalogService.listCategoryTrash({ keyword, page: str(req.query.page) });
+  res.render("admin/pages/category-trash", {
+    pageTitle: "Thùng rác danh mục",
+    activeMenu: "category",
+    rows,
+    pagination,
+    keyword,
+    baseQuery: queryString({ keyword })
+  });
+};
+
+// PATCH /admin/category/undo/:id: khôi phục.
+module.exports.restore = async (req, res) => {
+  const category = await catalogService.restoreCategory(req.params.id, req.account);
+  res.json({ code: "success", message: `Đã khôi phục danh mục ${category.name}.` });
+};
+
+// PATCH /admin/category/delete-destroy/:id: xóa vĩnh viễn.
+module.exports.destroy = async (req, res) => {
+  const category = await catalogService.destroyCategory(req.params.id);
+  res.json({ code: "success", message: `Đã xóa vĩnh viễn danh mục ${category.name}.` });
 };

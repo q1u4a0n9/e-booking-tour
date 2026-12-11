@@ -29,7 +29,7 @@ window.FormKit = (function () {
     registered = true;
   };
 
-  // image(input, { multi, max, defaults: [đường dẫn ảnh đang có] }) trả về:
+  // image(input, { multi, max, types, defaults: [đường dẫn ảnh đang có] }) trả về:
   //   value()             : giá trị gửi trong payload. Ảnh đơn: đường dẫn ảnh cũ đang giữ, "" nếu đã bỏ.
   //                         Album: danh sách theo thứ tự đang hiện, ảnh cũ là đường dẫn, ảnh mới là "new".
   //   append(formData, f) : thêm các file ảnh mới vào FormData ở ô f, đúng thứ tự các chữ "new".
@@ -62,7 +62,7 @@ window.FormKit = (function () {
       allowReorder: multi,
       maxFiles: multi ? (options.max || 10) : 1,
       credits: false,
-      acceptedFileTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"],
+      acceptedFileTypes: options.types || ["image/jpeg", "image/png", "image/webp", "image/gif"],
       maxFileSize: MAX_SIZE,
       // Ảnh đang có: FilePond tải về để hiện ảnh xem trước; metadata.src giữ đường dẫn gốc.
       files: defaults.map((url) => ({ source: url, options: { type: "local", metadata: { src: url } } })),

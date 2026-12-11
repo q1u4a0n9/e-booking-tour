@@ -256,7 +256,7 @@ describe("Xóa lịch tạo nhầm (UC15.1 luồng 6b)", () => {
 
     // Assert
     expect(res.status).toBe(200);
-    expect(res.body.message).toBe("Đã xóa lịch HG001-201226.");
+    expect(res.body.message).toBe("Đã chuyển lịch HG001-201226 vào thùng rác.");
   });
 
   test("BanHang_KhongCoNutXoaVaPatchTra403", async () => {
