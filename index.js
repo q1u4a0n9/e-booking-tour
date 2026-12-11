@@ -5,6 +5,7 @@ require("dotenv").config();
 
 const app = require("./app");
 const database = require("./config/database");
+const Departure = require("./models/departure.model");
 
 const port = process.env.PORT || 3000;
 
@@ -24,6 +25,9 @@ const start = async () => {
     console.error("Kết nối DB thất bại:", error.message);
     process.exit(1);
   }
+
+  // Index của lịch khởi hành đổi ở GĐ3 (chỉ cấm trùng với lịch chưa xóa).
+  await database.syncIndexes([Departure]);
 
   app.listen(port, () => {
     console.log(`Website đang chạy trên cổng ${port}`);

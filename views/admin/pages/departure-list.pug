@@ -126,6 +126,9 @@ block main
                       button.btn.btn-outline.btn-sm(type="button" data-close=String(d._id) data-code=d.code data-info=`${fmt.date(d.departureDate)} (đã có ${booked} / ${d.seats} khách)`) Chốt đoàn
                     if can.view
                       a.btn.btn-light.btn-sm(href=`/admin/departure/${d._id}/group-list`) Danh sách đoàn
+                    //- Chỉ lịch chưa có ai giữ chỗ mới xóa được (R08); server kiểm lại.
+                    if can.edit && d.status !== "cancelled" && booked === 0
+                      button.btn.btn-danger.btn-sm(type="button" data-delete=String(d._id) data-code=d.code data-info=fmt.date(d.departureDate)) Xóa
           else
             tr
               td(colspan="7")

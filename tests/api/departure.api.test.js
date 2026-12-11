@@ -3,7 +3,7 @@
 jest.mock("../../models/account-admin.model", () => ({ findOne: jest.fn() }));
 jest.mock("../../services/departure.service", () => ({
   list: jest.fn(), templateFor: jest.fn(), create: jest.fn(), createBulk: jest.fn(), update: jest.fn(), summaryByTours: jest.fn(),
-  close: jest.fn(), getDeparture: jest.fn(), daysLeft: jest.fn(), MIN_GROUP: 10, WARN_DAYS: 10, CANCEL_DAYS: 7
+  close: jest.fn(), softDelete: jest.fn(), getDeparture: jest.fn(), daysLeft: jest.fn(), MIN_GROUP: 10, WARN_DAYS: 10, CANCEL_DAYS: 7
 }));
 jest.mock("../../services/catalog.service", () => ({ tourOptions: jest.fn(), cityOptions: jest.fn(), getTour: jest.fn() }));
 
@@ -226,5 +226,50 @@ describe("GET /admin/departure/:id/group-list (khung UC20)", () => {
 
     // Assert: Giám đốc không có departure-view (chốt 26/11/2026)
     expect(res.status).toBe(403);
+  });
+});
+
+describe("Xóa lịch tạo nhầm (UC15.1 luồng 6b)", () => {
+  const listWith = (extra) => departureService.list.mockResolvedValue({ months: [], month: "", departures: [{ ...DEP, ...extra }] });
+
+  test.each([
+    ["ChuaAiDat_CoNutXoa", { stock: 20 }, true],
+    ["DaCoKhach_KhongCoNutXoa", { stock: 6 }, false],
+    ["DaHuy_KhongCoNutXoa", { stock: 20, status: "cancelled" }, false]
+  ])("GET_Lich%s", async (name, extra, expected) => {
+    // Arrange
+    listWith(extra);
+
+    // Act
+    const res = await request(app).get(`/admin/tour/${TOUR_ID}/departures`).set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.text.includes(`data-delete="${DEP._id}"`)).toBe(expected);
+  });
+
+  test("PATCH_DieuHanh_XoaLich", async () => {
+    // Arrange
+    departureService.softDelete.mockResolvedValue({ code: "HG001-201226" });
+
+    // Act
+    const res = await request(app).patch(`/admin/departure/${DEP._id}/delete`).set("Cookie", as("Điều hành"));
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe("Đã xóa lịch HG001-201226.");
+  });
+
+  test("BanHang_KhongCoNutXoaVaPatchTra403", async () => {
+    // Arrange
+    listWith({ stock: 20 });
+
+    // Act
+    const page = await request(app).get("/admin/departure/list").set("Cookie", as("Bán hàng"));
+    const res = await request(app).patch(`/admin/departure/${DEP._id}/delete`).set("Cookie", as("Bán hàng"));
+
+    // Assert: chỉ departure-edit (Điều hành) được xóa
+    expect(page.text).not.toContain("data-delete=");
+    expect(res.status).toBe(403);
+    expect(departureService.softDelete).not.toHaveBeenCalled();
   });
 });
