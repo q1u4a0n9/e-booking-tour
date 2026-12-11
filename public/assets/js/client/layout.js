@@ -108,7 +108,40 @@ window.ClientUI = (function () {
     foot.lastElementChild.focus();
   };
 
-  return { element, modal };
+  // Hỏi lại trước khi làm (xóa khỏi giỏ...).
+  const confirm = ({ title, body, okLabel, onOk }) => modal({
+    title, body, actions: [{ label: "Hủy bỏ", cls: "btn-light" }, { label: okLabel, cls: "btn-danger", onClick: onOk }]
+  });
+
+  // Thông báo nhỏ góc màn hình, tự ẩn sau 3,5 giây.
+  const ICONS = { success: "fa-circle-check", error: "fa-circle-exclamation", warning: "fa-triangle-exclamation" };
+  const toast = (message, type = "success") => {
+    let box = document.querySelector(".toast-box");
+    if (!box) {
+      box = element("div", "toast-box");
+      box.setAttribute("role", "status");
+      document.body.appendChild(box);
+    }
+    const item = element("div", `toast toast-${type}`);
+    item.append(element("i", `fa-solid ${ICONS[type]}`), element("span", "", message));
+    box.appendChild(item);
+    setTimeout(() => {
+      item.classList.add("is-hide");
+      setTimeout(() => item.remove(), 300);
+    }, 3500);
+  };
+
+  // Gửi JSON, trả về { code, message, ... } của server; mất mạng cũng trả code "error" để nơi gọi xử lý một kiểu.
+  const sendJson = async (method, url, body) => {
+    try {
+      const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      return await response.json();
+    } catch {
+      return { code: "error", message: "Không kết nối được máy chủ, vui lòng thử lại." };
+    }
+  };
+
+  return { element, modal, confirm, toast, sendJson };
 })();
 
 // Link "Chính sách hủy tour" ở footer: mở hộp thoại, nội dung server render sẵn trong <template>.

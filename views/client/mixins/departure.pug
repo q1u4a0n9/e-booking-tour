@@ -97,6 +97,9 @@ mixin departure-item(row, visible, deadlineDays)
             span Tạm tính
             span.text-price(data-total)= fmt.money(row.prices.adult.price)
           .inner-buttons
+            button.btn.btn-outline(type="button" data-add-cart)
+              i.fa-solid.fa-cart-plus
+              | Thêm vào giỏ
             a.btn.btn-primary(href=`/checkout?departureId=${row.id}` data-book-panel)
               | Đặt ngay
               i.fa-solid.fa-arrow-right

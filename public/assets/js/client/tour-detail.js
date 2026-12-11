@@ -1,5 +1,5 @@
-// TourDetailPage (CLS-03, màn hình C3): selectDeparture(departureId), bookNow(departureId).
-// UC02 bước 3–6. Các dòng lịch do server render (views/client/mixins/departure.pug); file này đổi tháng,
+// TourDetailPage (CLS-03, màn hình C3): selectDeparture(departureId), addToCart(), bookNow(departureId).
+// UC02 bước 3–6, UC03 bước 1–3. Các dòng lịch do server render (views/client/mixins/departure.pug); file này đổi tháng,
 // mở dòng lịch, chọn số khách và cập nhật tạm tính.
 
 // Thư viện ảnh: bấm ảnh nhỏ thì đổi ảnh lớn.
@@ -38,7 +38,7 @@
 
 // Lịch khởi hành theo tháng.
 (function () {
-  const { Quantity } = window;
+  const { Quantity, CartStore, ClientUI } = window;
   const list = document.querySelector("#dep-list");
   document.querySelectorAll("[data-go-dates]").forEach((button) => button.addEventListener("click", () => {
     document.querySelector("#lich-khoi-hanh").scrollIntoView({ behavior: "smooth" });
@@ -106,6 +106,28 @@
     }
   };
 
+  // addToCart(): lưu lịch vào giỏ ở trình duyệt; lịch đã có trong giỏ thì cập nhật số khách (UC03 bước 3).
+  const addToCart = (item) => {
+    const quantity = quantityOf(item);
+    if (quantity.adult < 1) {
+      ClientUI.toast("Mỗi tour cần ít nhất 1 người lớn", "error");
+      return;
+    }
+    const location = item.querySelector("[data-location]");
+    const updated = CartStore.add({ departureId: item.dataset.id, locationFrom: location.value, ...quantity });
+    const body = ClientUI.element("div");
+    body.append(
+      ClientUI.element("p", "", document.querySelector("#tour-detail").dataset.name),
+      ClientUI.element("p", "", `${item.dataset.dates} · ${Quantity.text(quantity)} · khởi hành tại ${location.selectedOptions[0].textContent}`),
+      ClientUI.element("p", "muted", "Chỗ chưa được giữ cho tới khi bạn đặt tour.")
+    );
+    ClientUI.modal({
+      title: updated ? "Đã cập nhật giỏ hàng" : "Đã thêm vào giỏ hàng",
+      body,
+      actions: [{ label: "Xem tiếp", cls: "btn-light" }, { label: "Xem giỏ hàng", onClick: () => { window.location.href = "/cart"; } }]
+    });
+  };
+
   list.addEventListener("click", (event) => {
     const item = event.target.closest(".departure-item");
     if (!item || item.classList.contains("is-off")) {
@@ -115,6 +137,10 @@
     if (step) {
       quantityOf(item)[step.closest(".qty-stepper").dataset.key] += Number(step.dataset.step);
       render(item);
+      return;
+    }
+    if (event.target.closest("[data-add-cart]")) {
+      addToCart(item);
       return;
     }
     // Bấm vào dòng (trừ link "Đặt ngay") hoặc nút Chọn / Thu gọn.
