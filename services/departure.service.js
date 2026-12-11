@@ -292,6 +292,13 @@ module.exports.openByTours = async (tourIds, now = new Date(), { date, guests, l
   return byTour;
 };
 
+// Các lịch của một tour cho trang chi tiết (CLS-04: listOpen(tourId), UC02 bước 2): đi từ hôm nay trở đi,
+// gồm cả lịch hết chỗ, đã chốt đoàn, quá hạn đặt để khách biết (R08) nhưng chỉ xem; không gồm lịch công ty đã hủy.
+module.exports.listOpen = (tourId, now = new Date()) => Departure
+  .find({ tourId: tourId, deleted: false, status: { $ne: "cancelled" }, departureDate: { $gte: todayVN(now) } })
+  .populate("locations", "name")
+  .sort({ departureDate: 1 });
+
 module.exports.departureCode = departureCode;
 module.exports.bookingDeadlineOf = bookingDeadlineOf;
 module.exports.weeklyDates = weeklyDates;

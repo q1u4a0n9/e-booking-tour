@@ -446,3 +446,18 @@ describe("DepartureService.openByTours – bộ lọc của khách (UC01 bước
     expect(map.get("t1").map((d) => d.code)).toEqual(["A"]);
   });
 });
+
+describe("DepartureService.listOpen – lịch hiện ở trang chi tiết (UC02 bước 2)", () => {
+  test("listOpen_LayTuHomNayTruLichDaHuy", async () => {
+    // Arrange: 23:30 ngày 12/12 giờ Việt Nam
+    const now = new Date("2026-12-12T16:30:00Z");
+
+    // Act
+    await departureService.listOpen("t1", now);
+
+    // Assert: gồm lịch hết chỗ, đã chốt đoàn (chỉ xem), không gồm lịch công ty hủy
+    expect(Departure.find).toHaveBeenCalledWith({
+      tourId: "t1", deleted: false, status: { $ne: "cancelled" }, departureDate: { $gte: parseDateVN("2026-12-12") }
+    });
+  });
+});

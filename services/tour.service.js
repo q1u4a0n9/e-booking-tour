@@ -5,6 +5,7 @@ const Tour = require("../models/tour.model");
 const Category = require("../models/category.model");
 const City = require("../models/city.model");
 const departureService = require("./departure.service");
+const AppError = require("../helpers/app-error.helper");
 const { descendantIds, pathTo } = require("../helpers/category.helper");
 const { toTourCard, byFirstDate, byPrice } = require("../helpers/tour-card.helper");
 const { parseTourFilter, destinationFilter } = require("../helpers/tour-filter.helper");
@@ -108,4 +109,16 @@ module.exports.search = async (query = {}, now = new Date()) => {
     path: category ? pathTo(categories, category._id).filter((item) => item.status === "active") : [],
     ...options
   };
+};
+
+// Nội dung một tour theo đường dẫn (CLS-04: getDetail(slug), UC02 bước 1), kèm đường dẫn danh mục cho
+// breadcrumb. Lịch khởi hành lấy riêng bằng DepartureService.listOpen.
+module.exports.getDetail = async (slug) => {
+  const tour = await Tour.findOne({ ...ACTIVE_TOUR, slug: String(slug) }).populate("locations", "name");
+  if (!tour) {
+    // Luồng 1a: không tồn tại, ngừng bán hay đã xóa đều báo như nhau.
+    throw new AppError("Không tìm thấy tour, có thể tour đã ngừng bán.", 404);
+  }
+  const path = pathTo(await loadCategories(), tour.categoryId).filter((item) => item.status === "active");
+  return { tour, path };
 };

@@ -64,3 +64,29 @@ describe("category.helper", () => {
     expect([...descendantIds(CATEGORIES, "sapa")]).toEqual(["sapa"]);
   });
 });
+
+describe("pathTo – đường dẫn danh mục cho breadcrumb", () => {
+  const { pathTo } = require("../../helpers/category.helper");
+  const categories = [
+    { _id: "c1", name: "Tour trong nước", parentId: null },
+    { _id: "c2", name: "Tour miền Bắc", parentId: "c1" }
+  ];
+
+  test("pathTo_DanhMucCon_TraTuGocToiNo", () => {
+    // Act + Assert
+    expect(pathTo(categories, "c2").map((item) => item.name)).toEqual(["Tour trong nước", "Tour miền Bắc"]);
+  });
+
+  test("pathTo_DuLieuCoVong_KhongLapVoHan", () => {
+    // Arrange
+    const loop = [{ _id: "a", parentId: "b" }, { _id: "b", parentId: "a" }];
+
+    // Act + Assert
+    expect(pathTo(loop, "a")).toHaveLength(2);
+  });
+
+  test("pathTo_KhongTimThay_TraRong", () => {
+    // Act + Assert
+    expect(pathTo(categories, "x")).toEqual([]);
+  });
+});
