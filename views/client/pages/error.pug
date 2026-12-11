@@ -8,5 +8,8 @@ block main
       img(src="/assets/images/error-404.svg" alt="")
       h1.inner-title= status === 404 ? "Không tìm thấy trang" : "Đã có lỗi xảy ra"
       p.inner-desc= message
-      a.button-outline(href="/") Về trang chủ
+      .actions.is-center
+        a.button-outline(href="/") Về trang chủ
+        if status === 404
+          a.button-outline(href="/search") Xem các tour
       p.inner-code Mã lỗi #{status}

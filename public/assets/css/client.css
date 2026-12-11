@@ -3314,3 +3314,14 @@ textarea.form-control { min-height: 84px; resize: vertical; }
 /* ===== Website khách (GĐ4, 12/12/2026) ===== */
 .product-item .inner-content .inner-price-new .inner-price-from { font-weight: 400; font-size: 12px; color: #8C8C8C; margin-right: 4px; }
 .product-item .inner-dates .inner-more { margin-left: 4px; }
+/* Danh sách tour: sắp xếp, phân trang là liên kết (server render) thay cho nút của FE-preview */
+.section-9 .inner-info-2 .inner-sort .inner-list a { font-size: 12px; color: #747578; }
+.section-9 .inner-info-2 .inner-sort .inner-list a.active, .section-9 .inner-info-2 .inner-sort .inner-list a:hover { color: #F9313D; }
+.box-pagination a { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--color-primary); border-right-width: 0; font-size: 14px; color: var(--color-primary); }
+.box-pagination a i { font-size: 10px; }
+.box-pagination a:first-child { border-radius: 5px 0 0 5px; }
+.box-pagination a:last-child { border-right-width: 1px; border-radius: 0 5px 5px 0; }
+.box-pagination a.active, .box-pagination a:hover { color: #F8F6EB; background-color: var(--color-primary); }
+.box-filter .inner-group input[type="number"] { height: 38px; border: 1px solid #898B8D; border-radius: 5px; padding-left: 14px; font-size: 14px; color: #898B8D; }
+.box-filter .inner-button-reset { display: flex; align-items: center; justify-content: center; height: 38px; border: 1px solid var(--color-primary); border-radius: 5px; font-weight: 500; font-size: 14px; color: var(--color-primary); }
+@media (max-width: 991.98px) { .section-9 .inner-left.active .box-filter { overflow-y: auto; } }

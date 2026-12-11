@@ -14,7 +14,7 @@ block main
           br
           | Đi nơi đâu bạn muốn
         p.inner-desc Hãy cùng #{site.websiteName} đi chinh phục những thử thách mới nào!!!
-        form.inner-form#search-form(action="/search" method="GET")
+        form.inner-form#search-form(action="/search" method="GET" data-skip-empty)
           .inner-box.inner-from
             .inner-input-group
               img.inner-icon(alt="" src="/assets/images/icon-address.svg")
