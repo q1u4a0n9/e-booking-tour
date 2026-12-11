@@ -1,4 +1,5 @@
-// A19 Thông tin cá nhân, đổi mật khẩu (UC13): JustValidate kiểm nhanh ở trình duyệt rồi gửi bằng fetch.
+// A19 Thông tin cá nhân, đổi mật khẩu (UC13): JustValidate kiểm nhanh ở trình duyệt rồi gửi bằng fetch;
+// hồ sơ gửi FormData vì có ảnh đại diện (GĐ3, UploadService).
 // Server kiểm lại bằng Joi, đổi mật khẩu còn so mật khẩu hiện tại (AccountService.changePassword).
 (function () {
   const ui = window.AdminUI; // hàm dùng chung trong layout.js
@@ -9,13 +10,19 @@
   }
 
   // Gửi form: khóa nút trong lúc chờ, trả về dữ liệu server.
-  const submit = async (form, url, body) => {
+  const submit = async (form, url, body, appendFiles) => {
     const button = form.querySelector("button[type=submit]");
     button.disabled = true;
-    const data = await ui.sendJson("PATCH", url, body);
+    const data = appendFiles
+      ? await ui.sendForm("PATCH", url, body, appendFiles)
+      : await ui.sendJson("PATCH", url, body);
     button.disabled = false;
     return data;
   };
+
+  // Ảnh đại diện bằng FilePond (form-kit.js): hiện sẵn ảnh đang có.
+  const avatarInput = document.getElementById("pf-avatar");
+  const avatar = window.FormKit.image(avatarInput, { defaults: [avatarInput.dataset.default] });
 
   new JustValidate("#profile-form")
     .addField("#pf-name", [
@@ -27,10 +34,12 @@
       { validator: (value) => /^(0\d{9})?$/.test(value.trim()), errorMessage: "Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0!" }
     ])
     .onSuccess(async () => {
+      // Ảnh mới đi trong FormData ở ô "avatar"; payload giữ đường dẫn ảnh cũ ("" là đã bỏ ảnh).
       const data = await submit(profileForm, "/admin/profile/edit", {
         fullName: profileForm.elements.fullName.value.trim(),
-        phone: profileForm.elements.phone.value.trim()
-      });
+        phone: profileForm.elements.phone.value.trim(),
+        avatar: avatar.value()
+      }, (formData) => avatar.append(formData, "avatar"));
       if (data.code === "success") {
         // Tải lại để tên trên header đổi theo; thông báo hiện ở trang tải lại.
         ui.flash(data.message);

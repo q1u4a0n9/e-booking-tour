@@ -74,14 +74,10 @@ window.AdminUI = (function () {
     }
   };
 
-  // Gửi JSON tới server, trả về { code, message, ... }. Hết phiên đăng nhập (401) thì về trang đăng nhập.
-  const sendJson = async (method, url, body) => {
+  // Gửi request, trả về { code, message, ... }. Hết phiên đăng nhập (401) thì về trang đăng nhập.
+  const send = async (method, url, options) => {
     try {
-      const response = await fetch(url, {
-        method: method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body || {})
-      });
+      const response = await fetch(url, { method: method, ...options });
       const data = await response.json();
       if (response.status === 401 && data.redirect) {
         window.location.href = data.redirect;
@@ -90,6 +86,24 @@ window.AdminUI = (function () {
     } catch {
       return { code: "error", message: "Không kết nối được máy chủ, vui lòng thử lại." };
     }
+  };
+
+  // Gửi JSON (form không có ảnh).
+  const sendJson = (method, url, body) => send(method, url, {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {})
+  });
+
+  // Gửi form có ảnh: FormData gồm các file và ô "payload" là JSON của các trường còn lại
+  // (server đọc lại bằng parsePayload trong middlewares/upload.middleware.js).
+  // Không tự đặt Content-Type: trình duyệt tự ghi multipart/form-data kèm boundary.
+  const sendForm = (method, url, body, appendFiles) => {
+    const formData = new FormData();
+    formData.append("payload", JSON.stringify(body || {}));
+    if (appendFiles) {
+      appendFiles(formData);
+    }
+    return send(method, url, { body: formData });
   };
 
   // Hiện thông báo của trang trước (nếu có).
@@ -103,7 +117,7 @@ window.AdminUI = (function () {
     // bỏ qua
   }
 
-  return { toast, flash, sendJson };
+  return { toast, flash, sendJson, sendForm };
 })();
 
 // Bộ lọc trên thanh công cụ: chọn xong là lọc luôn (gửi form GET), không cần bấm nút.

@@ -4,6 +4,7 @@ jest.mock("../../models/account-admin.model", () => ({ findOne: jest.fn() }));
 const request = require("supertest");
 const app = require("../../app");
 const AccountAdmin = require("../../models/account-admin.model");
+const uploadService = require("../../services/upload.service");
 const { TEST_SECRET, PASSWORD, makeAccount, tokenCookie } = require("../helpers/admin-fixtures");
 
 let me;
@@ -89,6 +90,74 @@ describe("PATCH /admin/profile/edit", () => {
 
     // Assert
     expect(res.status).toBe(401);
+  });
+});
+
+describe("PATCH /admin/profile/edit kèm ảnh đại diện (UploadService)", () => {
+  const PNG = Buffer.from("89504e470d0a1a0a", "hex");
+  const OLD = "https://res.cloudinary.com/demo/cu.jpg";
+  const NEW = "https://res.cloudinary.com/demo/moi.jpg";
+
+  beforeEach(() => {
+    me.avatar = OLD;
+    jest.spyOn(uploadService, "upload").mockResolvedValue(NEW);
+  });
+
+  afterEach(() => uploadService.upload.mockRestore());
+
+  test("PATCH_CoFileAnhMoi_TaiLenCloudinaryVaLuuDuongDanMoi", async () => {
+    // Act
+    const res = await request(app).patch("/admin/profile/edit").set("Cookie", tokenCookie(me))
+      .field("payload", JSON.stringify({ fullName: "Vũ Quốc Bảo", phone: "", avatar: "" }))
+      .attach("avatar", PNG, { filename: "a.png", contentType: "image/png" });
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(uploadService.upload).toHaveBeenCalledWith(expect.objectContaining({ originalname: "a.png" }), "avatars");
+    expect(me.avatar).toBe(NEW);
+  });
+
+  test("PATCH_PayloadAvatarRong_BoAnhKhongTaiGi", async () => {
+    // Act
+    const res = await request(app).patch("/admin/profile/edit").set("Cookie", tokenCookie(me))
+      .field("payload", JSON.stringify({ fullName: "Vũ Quốc Bảo", phone: "", avatar: "" }));
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(uploadService.upload).not.toHaveBeenCalled();
+    expect(me.avatar).toBe("");
+  });
+
+  test("PATCH_FileKhongPhaiAnh_Tra400KhongLuu", async () => {
+    // Act
+    const res = await request(app).patch("/admin/profile/edit").set("Cookie", tokenCookie(me))
+      .field("payload", JSON.stringify({ fullName: "Vũ Quốc Bảo" }))
+      .attach("avatar", Buffer.from("<script>"), { filename: "x.html", contentType: "text/html" });
+
+    // Assert
+    expect(res.status).toBe(400);
+    expect(uploadService.upload).not.toHaveBeenCalled();
+    expect(me.save).not.toHaveBeenCalled();
+  });
+
+  test("PATCH_HoTenSaiKemAnh_Tra400ChuaTaiAnhLenCloudinary", async () => {
+    // Act: Joi chạy trước khi tải ảnh nên form sai không để lại ảnh rác
+    const res = await request(app).patch("/admin/profile/edit").set("Cookie", tokenCookie(me))
+      .field("payload", JSON.stringify({ fullName: "" }))
+      .attach("avatar", PNG, { filename: "a.png", contentType: "image/png" });
+
+    // Assert
+    expect(res.status).toBe(400);
+    expect(uploadService.upload).not.toHaveBeenCalled();
+  });
+
+  test("GET_TrangHoSo_CoOAnhVaAnhDangCo", async () => {
+    // Act
+    const res = await request(app).get("/admin/profile/edit").set("Cookie", tokenCookie(me));
+
+    // Assert
+    expect(res.text).toContain(`id="pf-avatar" type="file" accept="image/*" data-default="${OLD}"`);
+    expect(res.text).toContain("filepond.min.js");
   });
 });
 

@@ -186,12 +186,16 @@ module.exports.saveAccount = async (data, actor, id = null) => {
 
 // ---------- Hồ sơ cá nhân, đổi mật khẩu (UC13) ----------
 
-// Sửa hồ sơ của chính mình (CLS-05: updateProfile(id, data)). Chỉ chép họ tên, số điện thoại:
-// nhóm quyền, trạng thái, email gửi kèm cũng bị bỏ qua (UC13 luồng 3b; Joi đã lọc một lần).
+// Sửa hồ sơ của chính mình (CLS-05: updateProfile(id, data)). Chỉ chép họ tên, số điện thoại
+// và ảnh đại diện (đường dẫn Cloudinary do controller lấy qua UploadService): nhóm quyền,
+// trạng thái, email gửi kèm cũng bị bỏ qua (UC13 luồng 3b; Joi đã lọc một lần).
 module.exports.updateProfile = async (id, data) => {
   const account = await module.exports.getAccount(id);
   account.fullName = data.fullName;
   account.phone = data.phone;
+  if (data.avatar !== undefined) {
+    account.avatar = data.avatar;
+  }
   account.updatedBy = account._id;
   return account.save();
 };

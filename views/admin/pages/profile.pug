@@ -3,6 +3,10 @@
 //- Email, nhóm quyền, trạng thái chỉ để xem: quản trị đổi ở Tài khoản nhân viên (UC24).
 extends ../layouts/default.pug
 include ../mixins/list.pug
+include ../mixins/form-kit.pug
+
+block head
+  +form-kit-styles()
 
 block main
   +page-head(pageTitle)
@@ -25,6 +29,12 @@ block main
         .form-group
           label.form-label(for="pf-status") Trạng thái
           input.form-control#pf-status(value=(profile.status === "active" ? "Hoạt động" : "Đã khóa") readonly)
+        .form-group
+          label.form-label(for="pf-avatar") Ảnh đại diện
+          //- data-default: ảnh đang có, FilePond hiện sẵn; chọn ảnh mới để thay, bấm xóa để bỏ ảnh.
+          .inner-upload-image
+            input#pf-avatar(type="file" accept="image/*" data-default=profile.avatar)
+          span.form-hint JPG, PNG, WEBP; tối đa 5 MB.
       p.form-hint Email, nhóm quyền và trạng thái do quản trị đổi ở mục Tài khoản nhân viên.
       .form-actions
         button.btn.btn-primary(type="submit") Lưu hồ sơ
@@ -47,4 +57,5 @@ block main
         button.btn.btn-primary(type="submit") Đổi mật khẩu
 
 block scripts
+  +form-kit-scripts()
   script(src="/assets/js/admin/profile.js")
