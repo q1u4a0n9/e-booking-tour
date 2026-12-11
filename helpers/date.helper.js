@@ -35,4 +35,11 @@ const addDays = (date, days) => new Date(date.getTime() + days * DAY_MS);
 // Số ngày từ ngày a tới ngày b (cả hai là đầu ngày giờ Việt Nam).
 const daysBetween = (a, b) => Math.round((b.getTime() - a.getTime()) / DAY_MS);
 
-module.exports = { parseDateVN, toInputDate, endOfDayVN, todayVN, addDays, daysBetween, DAY_MS };
+// Giây cuối cùng của tháng (giờ Việt Nam) chứa now: mốc kết thúc "Ưu đãi giờ chót" ở trang chủ.
+const endOfMonthVN = (now = new Date()) => {
+  const [year, month] = toInputDate(now).split("-").map(Number);
+  const nextMonth = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  return new Date(parseDateVN(nextMonth).getTime() - 1);
+};
+
+module.exports = { parseDateVN, toInputDate, endOfDayVN, endOfMonthVN, todayVN, addDays, daysBetween, DAY_MS };

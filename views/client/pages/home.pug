@@ -1,7 +1,8 @@
 //- Trang chủ (màn hình C1, UC01, UC08), chuyển từ FE-preview/index.html.
-//- GĐ1: nội dung tĩnh. GĐ4 nối dữ liệu: điểm khởi hành cho ô tìm kiếm (City),
-//- ưu đãi giờ chót, danh sách tour trong nước / nước ngoài (giá "từ" theo lịch gần nhất).
+//- Biến từ TourService.home: cities, destinations (ô tìm kiếm), deals, dealMax, dealEndsAt (ưu đãi giờ chót),
+//- sections (mỗi danh mục gốc một khối tour), today ("2026-12-20", ngày nhỏ nhất của ô ngày đi).
 extends ../layouts/default.pug
+include ../mixins/product-item.pug
 
 block main
   //- Section 1: ô tìm kiếm (UC01) – gửi GET /search
@@ -18,13 +19,16 @@ block main
             .inner-input-group
               img.inner-icon(alt="" src="/assets/images/icon-address.svg")
               select.inner-input#search-from(name="from" aria-label="Khởi hành từ")
-                option(value="") Khởi hành từ
+                option(value="") Khởi hành từ: tất cả
                 each city in (cities || [])
-                  option(value=city.id)= city.name
+                  option(value=String(city._id)) Khởi hành từ #{city.name}
           .inner-box.inner-address
             .inner-input-group
               img.inner-icon(alt="" src="/assets/images/icon-address.svg")
-              input.inner-input#search-to(placeholder="Bạn muốn đi đâu?" type="text" name="to" aria-label="Điểm đến")
+              input.inner-input#search-to(placeholder="Bạn muốn đi đâu?" type="text" name="to" list="dest-list" autocomplete="off" maxlength="100" aria-label="Điểm đến")
+              datalist#dest-list
+                each destination in (destinations || [])
+                  option(value=destination)
           .inner-box.inner-user
             .inner-input-group
               img.inner-icon(alt="" src="/assets/images/icon-user.svg")
@@ -35,38 +39,58 @@ block main
           .inner-box.inner-calendar
             .inner-input-group
               img.inner-icon(alt="" src="/assets/images/icon-calendar.svg")
-              input.inner-input#search-date(type="date" name="date" aria-label="Ngày đi từ")
+              input.inner-input#search-date(type="date" name="date" min=today aria-label="Ngày đi từ")
           button.inner-button(type="submit")
             i.fa-solid.fa-magnifying-glass
             | Tìm Kiếm
 
-  //- Section 4: tour trong nước (GĐ4 đổ dữ liệu)
-  .section-4
-    .container
-      h2.box-title Tour Trong Nước
-      .empty-box Danh sách tour đang được cập nhật.
-      .inner-button
-        a.button-outline(href="/category/tour-trong-nuoc") Xem tất cả
+  //- Section 2: ưu đãi giờ chót – các tour giảm giá nhiều nhất, đếm ngược tới cuối tháng (home.js)
+  if deals && deals.length
+    .section-2
+      .container
+        .inner-wrap
+          .inner-info
+            h2.inner-title
+              | ƯU ĐÃI #{fmt.date(dealEndsAt).slice(-4)}
+              br
+              | TOUR GIỜ CHÓT
+            p.inner-desc Nhanh chóng đặt tour nào
+            .inner-clock-title Kết thúc sau
+            .inner-clock-number#deal-clock(data-end=dealEndsAt.toISOString())
+              each label in ["Ngày", "Giờ", "Phút", "Giây"]
+                .inner-item
+                  .inner-number 00
+                  .inner-label= label
+            .inner-discount-title GIẢM ĐẾN
+            .inner-discount-price
+              = fmt.num(dealMax)
+              span.inner-unit đ
+          .inner-list
+            .deal-grid
+              each card in deals
+                +product-item(card)
 
-  .section-5
-    .container
-      .inner-image
-        a(href="/category/tour-trong-nuoc")
-          img(alt="Tour trong nước" src="/assets/images/banner-4.jpg")
-
-  //- Section 6: tour nước ngoài (GĐ4 đổ dữ liệu)
-  .section-4
-    .container
-      h2.box-title Tour Nước Ngoài
-      .empty-box Danh sách tour đang được cập nhật.
-      .inner-button
-        a.button-outline(href="/category/tour-nuoc-ngoai") Xem tất cả
-
-  .section-5
-    .container
-      .inner-image
-        a(href="/category/tour-nuoc-ngoai")
-          img(alt="Tour nước ngoài" src="/assets/images/banner-5.jpg")
+  //- Section 4, 6: mỗi danh mục gốc một khối (Tour trong nước, Tour nước ngoài...)
+  - const banners = ["/assets/images/banner-4.jpg", "/assets/images/banner-5.jpg"]
+  each section, index in (sections || [])
+    .section-4
+      .container
+        h2.box-title= section.name
+        .inner-wrap
+          each card in section.tours
+            +product-item(card)
+        .inner-button
+          a.button-outline(href=`/category/${section.slug}`) Xem tất cả
+    if banners[index]
+      .section-5
+        .container
+          .inner-image
+            a(href=`/category/${section.slug}`)
+              img(alt=section.name src=banners[index])
+  else
+    .section-4
+      .container
+        .empty-box Danh sách tour đang được cập nhật.
 
   //- Section 8: tin tức (nội dung tĩnh như code mẫu, chưa có chức năng quản lý bài viết)
   -
@@ -92,3 +116,6 @@ block main
                 h3.inner-title= post.title
                 if post.desc
                   .inner-desc= post.desc
+
+block scripts
+  script(src="/assets/js/client/home.js")

@@ -41,3 +41,20 @@ describe("date.helper", () => {
     expect(daysBetween(a, parseDateVN("2027-01-03"))).toBe(14);
   });
 });
+
+describe("endOfMonthVN", () => {
+  const { endOfMonthVN } = require("../../helpers/date.helper");
+
+  test("endOfMonthVN_GiuaThang12_TraGiayCuoiNamTheoGioVietNam", () => {
+    // Act + Assert
+    expect(endOfMonthVN(new Date("2026-12-12T03:00:00Z"))).toEqual(new Date("2026-12-31T23:59:59.999+07:00"));
+  });
+
+  test("endOfMonthVN_UtcConThangCuNhungVietNamSangThangMoi_TinhTheoGioVietNam", () => {
+    // Arrange: 18:00 UTC ngày 31/1 = 01:00 ngày 1/2 ở Việt Nam
+    const now = new Date("2027-01-31T18:00:00Z");
+
+    // Act + Assert
+    expect(endOfMonthVN(now)).toEqual(new Date("2027-02-28T23:59:59.999+07:00"));
+  });
+});

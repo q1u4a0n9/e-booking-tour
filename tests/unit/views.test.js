@@ -4,10 +4,11 @@ const path = require("path");
 const pug = require("pug");
 const websiteDefault = require("../../config/website");
 const { visibleMenu } = require("../../helpers/admin-menu.helper");
+const fmt = require("../../helpers/format.helper");
 
 const viewsDir = path.join(__dirname, "../../views");
 const render = (view, locals = {}) => {
-  return pug.renderFile(path.join(viewsDir, view), { settingWebsiteInfo: websiteDefault, ...locals });
+  return pug.renderFile(path.join(viewsDir, view), { settingWebsiteInfo: websiteDefault, fmt, ...locals });
 };
 
 describe("Layout trang khách", () => {
@@ -36,6 +37,64 @@ describe("Layout trang khách", () => {
     // Assert
     expect(html).toContain('href="/category/tour-trong-nuoc"');
     expect(html).toContain('href="/category/mien-bac"');
+  });
+
+  test("footer_CoCayDanhMuc_LienKetToiDanhMucGoc", () => {
+    // Arrange
+    const categoryTree = [{ name: "Tour trong nước", slug: "tour-trong-nuoc", children: [] }];
+
+    // Act
+    const html = render("client/pages/coming-soon.pug", { pageTitle: "Đặt tour", categoryTree });
+
+    // Assert: chỉ link tới danh mục có thật, không viết cứng
+    const footer = html.slice(html.indexOf('class="footer"'));
+    expect(footer).toContain('href="/category/tour-trong-nuoc"');
+    expect(footer).not.toContain("/category/tour-nuoc-ngoai");
+  });
+
+  describe("home: thẻ tour (mixin product-item)", () => {
+    const card = {
+      name: "Sa Pa <b>4N3Đ</b>", slug: "sa-pa-sp001", avatar: "", time: "4 ngày 3 đêm",
+      price: 3500000, oldPrice: 3900000, discount: 10, saving: 400000, stock: 16,
+      dates: [new Date("2026-12-21T17:00:00Z"), new Date("2026-12-28T17:00:00Z")], moreDates: 2
+    };
+
+    test("home_CoTour_HienGiaTuNgayDiSoChoVaLinkChiTiet", () => {
+      // Act
+      const html = render("client/pages/home.pug", { sections: [{ name: "Tour trong nước", slug: "tour-trong-nuoc", tours: [card] }] });
+
+      // Assert
+      expect(html).toContain('href="/tour/detail/sa-pa-sp001"');
+      expect(html).toContain("3.500.000");
+      expect(html).toContain("3.900.000");
+      expect(html).toContain("Giảm -10%");
+      expect(html).toContain("<b>22/12, 29/12</b>"); // giờ Việt Nam
+      expect(html).toContain("+2 ngày");
+      expect(html).toContain("Sa Pa &lt;b&gt;4N3Đ&lt;/b&gt;"); // tên tour được escape
+      expect(html).not.toContain("Danh sách tour đang được cập nhật");
+    });
+
+    test("home_TourChuaCoLich_GhiChuaCoLichKhongGhiGia0", () => {
+      // Arrange
+      const empty = { ...card, price: null, oldPrice: null, discount: 0, stock: 0, dates: [], moreDates: 0 };
+
+      // Act
+      const html = render("client/pages/home.pug", { sections: [{ name: "A", slug: "a", tours: [empty] }] });
+
+      // Assert
+      expect(html).toContain("Chưa có lịch");
+      expect(html).toContain("đang cập nhật");
+      expect(html).not.toContain("Giảm -");
+    });
+
+    test("home_KhongCoUuDai_AnKhoiUuDaiGioChot", () => {
+      // Act
+      const html = render("client/pages/home.pug", { sections: [], deals: [] });
+
+      // Assert
+      expect(html).not.toContain("deal-clock");
+      expect(html).toContain("Danh sách tour đang được cập nhật");
+    });
   });
 
   test("error_ThongBaoCoTheHtml_PugTuEscape", () => {

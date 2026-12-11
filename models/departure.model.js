@@ -62,6 +62,12 @@ schema.methods.isBookable = function (now = new Date()) {
   return this.status === "open" && !this.deleted && this.stock > 0 && now.getTime() <= this.bookingDeadline.getTime();
 };
 
+// Cùng điều kiện với isBookable nhưng viết thành bộ lọc Mongo, để lấy danh sách lịch còn nhận đặt
+// mà không phải nạp mọi lịch rồi mới loại. Sửa một chỗ thì sửa cả hai.
+schema.statics.bookableFilter = (now = new Date()) => ({
+  status: "open", deleted: false, stock: { $gt: 0 }, bookingDeadline: { $gte: now }
+});
+
 const checkQty = (qty) => {
   if (!Number.isInteger(qty) || qty < 0) {
     throw new Error("Số chỗ phải là số nguyên không âm");

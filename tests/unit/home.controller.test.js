@@ -6,8 +6,10 @@
 jest.mock("../../config/database", () => ({
   isConnected: jest.fn()
 }));
+jest.mock("../../services/tour.service", () => ({ home: jest.fn() }));
 
 const database = require("../../config/database");
+const tourService = require("../../services/tour.service");
 const homeController = require("../../controllers/home.controller");
 
 // Tạo đối tượng res giả của Express: status() và json() đều là hàm theo dõi được.
@@ -19,17 +21,18 @@ const createResponse = () => {
 };
 
 describe("homeController.index", () => {
-  test("index_KhachMoTrangChu_RenderViewHomeQuaLayoutKhach", () => {
+  test("index_KhachMoTrangChu_RenderViewHomeVoiDuLieuCuaTourService", async () => {
     // Arrange
     const res = { render: jest.fn() };
+    tourService.home.mockResolvedValue({ sections: [{ name: "Tour trong nước" }], deals: [] });
 
     // Act
-    homeController.index({}, res);
+    await homeController.index({}, res);
 
     // Assert
     expect(res.render).toHaveBeenCalledWith(
       "client/pages/home",
-      expect.objectContaining({ pageTitle: "Trang chủ", activeMenu: "home" })
+      expect.objectContaining({ pageTitle: "Trang chủ", activeMenu: "home", sections: [{ name: "Tour trong nước" }] })
     );
   });
 });

@@ -1,7 +1,8 @@
 // Unit test DepartureService (UC15.1): mã lịch, hạn đặt, tạo một/nhiều ngày, sửa số chỗ, danh sách theo tháng.
 jest.mock("../../models/departure.model", () => ({
   find: jest.fn(), findOne: jest.fn(), insertMany: jest.fn(), updateOne: jest.fn(),
-  aggregate: jest.fn(), syncFullStatus: jest.fn()
+  aggregate: jest.fn(), syncFullStatus: jest.fn(),
+  bookableFilter: jest.fn(() => ({ status: "open" }))
 }));
 jest.mock("../../models/tour.model", () => ({ find: jest.fn(), findOne: jest.fn() }));
 
@@ -397,5 +398,24 @@ describe("DepartureService.softDelete", () => {
 
     // Act + Assert
     await expect(departureService.softDelete("dep1", actor)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("DepartureService.openByTours – lịch còn nhận đặt cho thẻ tour (R04, R07)", () => {
+  test("openByTours_NhieuTour_MotTruyVanVaNhomTheoTour", async () => {
+    // Arrange
+    const now = new Date("2026-12-12T03:00:00Z");
+    const rows = [{ tourId: "t1", code: "A" }, { tourId: "t2", code: "B" }, { tourId: "t1", code: "C" }];
+    Departure.find.mockImplementation(() => chain(rows));
+
+    // Act
+    const map = await departureService.openByTours(["t1", "t2"], now);
+
+    // Assert: dùng đúng bộ lọc "còn nhận đặt" của model, giữ thứ tự ngày đi
+    expect(Departure.bookableFilter).toHaveBeenCalledWith(now);
+    expect(Departure.find).toHaveBeenCalledTimes(1);
+    expect(Departure.find).toHaveBeenCalledWith({ status: "open", tourId: { $in: ["t1", "t2"] } });
+    expect(map.get("t1").map((d) => d.code)).toEqual(["A", "C"]);
+    expect(map.get("t2").map((d) => d.code)).toEqual(["B"]);
   });
 });
