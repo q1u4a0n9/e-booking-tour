@@ -6,7 +6,7 @@
 // 1. Đổi refresh token (lấy một lần khi cấp quyền OAuth) lấy access token sống khoảng 1 giờ.
 // 2. Ghép thư theo chuẩn MIME, mã hóa base64url, POST lên users/me/messages/send.
 // Lỗi thì ném ra để nơi gọi quyết định (OTP: báo người dùng gửi lại; email đơn hàng: ghi log).
-const { websiteName } = require("../config/website");
+const SettingWebsiteInfo = require("../models/setting-website-info.model");
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
@@ -54,12 +54,19 @@ const encodeHeader = (text) => {
   return chunks.map((chunk) => `=?UTF-8?B?${Buffer.from(chunk).toString("base64")}?=`).join("\r\n ");
 };
 
+// Tên người gửi trong dòng From. Quản trị tự đặt tên website (UC26) nên có thể chứa dấu phẩy, ngoặc...
+// vốn có nghĩa riêng trong địa chỉ email ("ABC, Tour" bị hiểu thành hai người gửi): đặt trong ngoặc kép.
+const senderName = (text) => {
+  const encoded = encodeHeader(text);
+  return encoded === text && !/^[\w .-]*$/.test(text) ? `"${text.replace(/["\\]/g, "\\$&")}"` : encoded;
+};
+
 // Ghép thư MIME: phần đầu (tiêu đề), một dòng trống, rồi nội dung HTML mã base64
 // (xuống dòng mỗi 76 ký tự theo chuẩn). Dòng kết thúc bằng \r\n.
-const buildMessage = ({ from, to, subject, html }) => {
+const buildMessage = ({ name, from, to, subject, html }) => {
   const body = Buffer.from(html).toString("base64").replace(/.{76}/g, "$&\r\n");
   return [
-    `From: ${encodeHeader(websiteName)} <${from}>`,
+    `From: ${senderName(name)} <${from}>`,
     `To: ${to}`,
     `Subject: ${encodeHeader(subject)}`,
     "MIME-Version: 1.0",
@@ -123,7 +130,8 @@ module.exports.send = async (to, subject, html) => {
   }
 
   const config = readConfig();
-  const raw = Buffer.from(buildMessage({ from: config.sender, to, subject, html: String(html) })).toString("base64url");
+  const { websiteName } = await SettingWebsiteInfo.current();
+  const raw = Buffer.from(buildMessage({ name: websiteName, from: config.sender, to, subject, html: String(html) })).toString("base64url");
   const accessToken = await getAccessToken(config);
 
   const response = await fetch(SEND_URL, {

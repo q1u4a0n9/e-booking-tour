@@ -1,6 +1,7 @@
 // Joi schema tạo/sửa tài khoản nhân viên (UC24).
 const Joi = require("joi");
 const { ACCOUNT_STATUS } = require("../config/enum");
+const { keptImage } = require("./common.validate");
 
 const fullName = Joi.string().trim().min(2).max(50)
   .messages({
@@ -53,7 +54,8 @@ module.exports.create = Joi.object({
   phone: phone.default(""),
   password: password.required(),
   role: role.required(),
-  status: status.default("active")
+  status: status.default("active"),
+  avatar: keptImage
 });
 
 // Sửa: chỉ gửi trường cần đổi (nút Khóa/Mở khóa chỉ gửi status). Không đổi mật khẩu ở đây:
@@ -63,7 +65,9 @@ module.exports.update = Joi.object({
   email: email,
   phone: phone,
   role: role,
-  status: status
+  status: status,
+  // Đường dẫn ảnh đang giữ ("" là bỏ ảnh); file ảnh mới đi riêng ở ô "avatar". Nút Khóa không gửi: giữ ảnh cũ.
+  avatar: keptImage
 }).min(1).messages({ "object.min": "Không có thông tin nào để lưu!" });
 
 // Quy tắc họ tên, số điện thoại dùng lại cho hồ sơ cá nhân (validates/profile.validate.js).

@@ -6,6 +6,7 @@ const request = require("supertest");
 const app = require("../../app");
 const AccountAdmin = require("../../models/account-admin.model");
 const Role = require("../../models/role.model");
+const uploadService = require("../../services/upload.service");
 const { TEST_SECRET, makeAccount, tokenCookie } = require("../helpers/admin-fixtures");
 
 let admin;
@@ -150,5 +151,55 @@ describe("PATCH sửa, khóa tài khoản", () => {
     expect(res.status).toBe(200);
     expect(res.body.message).toBe(`Đã khóa tài khoản ${sale.email}.`);
     expect(sale.status).toBe("inactive");
+  });
+});
+
+describe("Ảnh đại diện ở form tài khoản (UC24)", () => {
+  const PNG = Buffer.from("89504e470d0a1a0a", "hex");
+
+  test("GET_FormThem_CoOAnhDaiDien", async () => {
+    // Arrange
+    findOneReturns(admin);
+
+    // Act
+    const res = await request(app).get("/admin/setting/account-admin/create").set("Cookie", tokenCookie(admin));
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('id="a-avatar"');
+    expect(res.text).toContain("filepond.min.js");
+  });
+
+  test("PATCH_KemAnhMoi_LuuDuongDanCloudinary", async () => {
+    // Arrange
+    const upload = jest.spyOn(uploadService, "upload").mockResolvedValue("https://res.cloudinary.com/demo/ha.png");
+    sale.save = jest.fn().mockResolvedValue(sale);
+    findOneReturns(admin, sale);
+
+    // Act
+    const res = await request(app).patch(`/admin/setting/account-admin/edit/${sale._id}`).set("Cookie", tokenCookie(admin))
+      .field("payload", JSON.stringify({ fullName: "Lê Thu Hà", avatar: "" }))
+      .attach("avatar", PNG, { filename: "ha.png", contentType: "image/png" });
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(sale.avatar).toBe("https://res.cloudinary.com/demo/ha.png");
+    upload.mockRestore();
+  });
+
+  test("POST_KeToanGuiKemAnh_Tra403KhongTaiAnh", async () => {
+    // Arrange
+    const upload = jest.spyOn(uploadService, "upload");
+    const accountant = makeAccount("Kế toán");
+    findOneReturns(accountant);
+
+    // Act
+    const res = await request(app).post("/admin/setting/account-admin/create").set("Cookie", tokenCookie(accountant))
+      .attach("avatar", PNG, { filename: "a.png", contentType: "image/png" });
+
+    // Assert
+    expect(res.status).toBe(403);
+    expect(upload).not.toHaveBeenCalled();
+    upload.mockRestore();
   });
 });

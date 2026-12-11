@@ -8,6 +8,7 @@ const ForgotPassword = require("../models/forgot-password.model");
 const emailService = require("./email.service");
 const AppError = require("../helpers/app-error.helper");
 const { hashPassword } = require("../helpers/password.helper");
+const SettingWebsiteInfo = require("../models/setting-website-info.model");
 const { renderEmail } = require("../helpers/email-template.helper");
 const {
   SESSION_DAYS, REMEMBER_DAYS, OTP_TTL_MINUTES, OTP_MAX_ATTEMPTS, OTP_RESEND_SECONDS, RESET_MINUTES
@@ -95,7 +96,8 @@ module.exports.sendOtp = async (email) => {
   });
 
   try {
-    const html = renderEmail("otp", { fullName: account.fullName, otp, minutes: OTP_TTL_MINUTES });
+    const website = await SettingWebsiteInfo.current();
+    const html = renderEmail("otp", { fullName: account.fullName, otp, minutes: OTP_TTL_MINUTES, website });
     await emailService.send(email, "Mã OTP đặt lại mật khẩu", html);
   } catch (error) {
     // Thư không đi được thì mã vô dụng: xóa để lần sau gửi lại ngay, không phải chờ 60 giây.

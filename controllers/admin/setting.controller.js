@@ -3,7 +3,6 @@
 // websiteInfo(), update(): Thông tin website (UC26), logo/favicon đưa lên Cloudinary qua UploadService.
 const SettingWebsiteInfo = require("../../models/setting-website-info.model");
 const uploadService = require("../../services/upload.service");
-const settingMiddleware = require("../../middlewares/setting.middleware");
 const { BANKS } = require("../../config/banks");
 
 // GET /admin/setting/list
@@ -23,7 +22,7 @@ module.exports.websiteInfo = async (req, res) => {
   res.render("admin/pages/setting-website", {
     pageTitle: "Thông tin website",
     activeMenu: "setting",
-    info: await settingMiddleware.load(),
+    info: await SettingWebsiteInfo.load(),
     banks: BANKS,
     readOnly: !req.account.can("setting-edit")
   });
@@ -44,6 +43,6 @@ module.exports.update = async (req, res) => {
     { $set: { websiteName, phone, email, address, officeHours, bankName, bankAccount, bankOwner, logo, favicon, updatedBy: req.account._id } },
     { upsert: true, new: true, runValidators: true }
   );
-  settingMiddleware.clearCache();
+  SettingWebsiteInfo.clearCache();
   res.json({ code: "success", message: "Đã lưu thông tin website." });
 };

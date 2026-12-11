@@ -1,6 +1,7 @@
 // Unit test EmailService: thay fetch bằng hàm giả (giống Moq trong tài liệu của thầy),
 // nên không gọi Google thật, không cần mạng, không cần biến GMAIL_* thật.
 const emailService = require("../../services/email.service");
+const SettingWebsiteInfo = require("../../models/setting-website-info.model");
 
 const ENV = {
   GMAIL_CLIENT_ID: "client-id-test",
@@ -67,7 +68,7 @@ describe("encodeHeader", () => {
 describe("buildMessage", () => {
   test("buildMessage_ThuHtml_CoTieuDeMimeVaNoiDungBase64", () => {
     // Act
-    const message = emailService.buildMessage({ from: "a@gmail.com", to: "b@gmail.com", subject: "Chào", html: "<p>Xin chào</p>" });
+    const message = emailService.buildMessage({ name: "TravelxHunter", from: "a@gmail.com", to: "b@gmail.com", subject: "Chào", html: "<p>Xin chào</p>" });
 
     // Assert
     const [head, body] = message.split("\r\n\r\n");
@@ -80,12 +81,51 @@ describe("buildMessage", () => {
 
   test("buildMessage_NoiDungDai_XuongDongMoi76KyTu", () => {
     // Act
-    const message = emailService.buildMessage({ from: "a@gmail.com", to: "b@gmail.com", subject: "x", html: "a".repeat(300) });
+    const message = emailService.buildMessage({ name: "TravelxHunter", from: "a@gmail.com", to: "b@gmail.com", subject: "x", html: "a".repeat(300) });
 
     // Assert
     const lines = message.split("\r\n\r\n")[1].split("\r\n");
     expect(lines.length).toBeGreaterThan(1);
     lines.forEach((line) => expect(line.length).toBeLessThanOrEqual(76));
+  });
+});
+
+describe("Tên người gửi theo Thông tin website (UC26)", () => {
+  const fromLine = (name) => emailService.buildMessage({ name, from: "a@gmail.com", to: "b@gmail.com", subject: "x", html: "" })
+    .split("\r\nTo: ")[0];
+
+  test.each([
+    ["Travelx Hunter", "From: Travelx Hunter <a@gmail.com>"],
+    ["ABC, Tour <vip@x.vn>", 'From: "ABC, Tour <vip@x.vn>" <a@gmail.com>'],
+    ['Tour "Ngon"', 'From: "Tour \\"Ngon\\"" <a@gmail.com>']
+  ])("buildMessage_TenWebsite %p_MotNguoiGuiDuyNhat", (name, expected) => {
+    // Act + Assert: dấu phẩy, ngoặc trong tên không biến thành địa chỉ thứ hai
+    expect(fromLine(name)).toBe(expected);
+  });
+
+  test("buildMessage_TenTiengVietCoXuongDong_MaHoaKhongChenDuocDongMoi", () => {
+    // Act
+    const line = fromLine("Du lịch Việt\r\nBcc: ke-xau@x.vn");
+
+    // Assert
+    expect(line).toContain("=?UTF-8?B?");
+    expect(line).not.toContain("Bcc");
+  });
+
+  test("send_QuanTriDaDoiTen_ThuGhiTenMoi", async () => {
+    // Arrange
+    const current = jest.spyOn(SettingWebsiteInfo, "current").mockResolvedValue({ websiteName: "Cong ty Moi" });
+    global.fetch
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: "t", expires_in: 3600 }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+
+    // Act
+    await emailService.send("b@gmail.com", "Chào", "<p>x</p>");
+
+    // Assert
+    const { raw } = JSON.parse(global.fetch.mock.calls[1][1].body);
+    expect(Buffer.from(raw, "base64url").toString()).toContain("From: Cong ty Moi <");
+    current.mockRestore();
   });
 });
 

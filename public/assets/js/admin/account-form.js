@@ -10,6 +10,8 @@
   const isCreate = form.dataset.method === "POST";
   const isSelf = form.dataset.self === "1";
   const field = (name) => form.elements[name];
+  const avatarInput = document.getElementById("a-avatar");
+  const avatar = window.FormKit.image(avatarInput, { defaults: [avatarInput.dataset.default] });
 
   // Cùng quy tắc với validates/account.validate.js.
   const validation = new JustValidate("#account-form");
@@ -41,7 +43,8 @@
     const body = {
       fullName: field("fullName").value.trim(),
       email: field("email").value.trim(),
-      phone: field("phone").value.trim()
+      phone: field("phone").value.trim(),
+      avatar: avatar.value() // ảnh cũ đang giữ; ảnh mới đi trong FormData ở ô "avatar"
     };
     // Sửa chính mình: không gửi nhóm quyền, trạng thái (ô bị khóa, server cũng chặn).
     if (!isSelf) {
@@ -53,7 +56,7 @@
     }
 
     button.disabled = true;
-    const data = await ui.sendJson(form.dataset.method, form.dataset.action, body);
+    const data = await ui.sendForm(form.dataset.method, form.dataset.action, body, (formData) => avatar.append(formData, "avatar"));
     button.disabled = false;
 
     if (data.code === "success") {

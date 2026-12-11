@@ -47,3 +47,18 @@ describe("renderEmail otp (UC12)", () => {
     expect(html).not.toContain("<img");
   });
 });
+
+describe("renderEmail với Thông tin website đã sửa (UC26 bước 4)", () => {
+  test("renderEmail_CoWebsite_ThuGhiTenVaHotlineMoi", () => {
+    // Act
+    const html = renderEmail("otp", {
+      fullName: "Phạm Thị Hương", otp: "123456", minutes: 5,
+      website: { websiteName: "Du lịch Mới", phone: "1900 9999", email: "moi@x.test" }
+    });
+
+    // Assert
+    expect(html).toContain("Du lịch Mới");
+    expect(html).toContain("1900 9999");
+    expect(html).not.toContain("TravelxHunter");
+  });
+});

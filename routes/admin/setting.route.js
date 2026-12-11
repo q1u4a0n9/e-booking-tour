@@ -7,7 +7,7 @@ const accountController = require("../../controllers/admin/account.controller");
 const roleValidate = require("../../validates/role.validate");
 const accountValidate = require("../../validates/account.validate");
 const settingValidate = require("../../validates/setting.validate");
-const { uploadFields } = require("../../middlewares/upload.middleware");
+const { uploadFields, uploadSingle } = require("../../middlewares/upload.middleware");
 const { validate } = require("../../middlewares/validate.middleware");
 const { requirePermission } = require("../../middlewares/permission.middleware");
 const { asyncHandler } = require("../../helpers/async-handler.helper");
@@ -34,8 +34,8 @@ router.patch("/role/edit/:id", roleManage, validate(roleValidate.save), asyncHan
 const accountManage = requirePermission("account-manage");
 router.get("/account-admin/list", accountManage, asyncHandler(accountController.list));
 router.get("/account-admin/create", accountManage, asyncHandler(accountController.createPage));
-router.post("/account-admin/create", accountManage, validate(accountValidate.create), asyncHandler(accountController.create));
+router.post("/account-admin/create", accountManage, uploadSingle("avatar"), validate(accountValidate.create), asyncHandler(accountController.create));
 router.get("/account-admin/edit/:id", accountManage, asyncHandler(accountController.editPage));
-router.patch("/account-admin/edit/:id", accountManage, validate(accountValidate.update), asyncHandler(accountController.update));
+router.patch("/account-admin/edit/:id", accountManage, uploadSingle("avatar"), validate(accountValidate.update), asyncHandler(accountController.update));
 
 module.exports = router;
