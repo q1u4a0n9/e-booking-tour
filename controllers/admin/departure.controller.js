@@ -4,6 +4,7 @@
 const departureService = require("../../services/departure.service");
 const catalogService = require("../../services/catalog.service");
 const { toInputDate } = require("../../helpers/date.helper");
+const { queryString } = require("../../helpers/pagination.helper");
 
 const str = (value) => (typeof value === "string" ? value : "");
 const isObjectId = (value) => /^[a-f\d]{24}$/i.test(value);
@@ -94,11 +95,37 @@ module.exports.update = async (req, res) => {
 // PATCH /admin/departure/:id/delete: xóa mềm lịch chưa có ai giữ chỗ.
 module.exports.softDelete = async (req, res) => {
   const departure = await departureService.softDelete(req.params.id, req.account);
-  res.json({ code: "success", message: `Đã xóa lịch ${departure.code}.` });
+  res.json({ code: "success", message: `Đã chuyển lịch ${departure.code} vào thùng rác.` });
 };
 
 // PATCH /admin/departure/:id/close: chốt đoàn, ngừng nhận khách.
 module.exports.close = async (req, res) => {
   const departure = await departureService.close(req.params.id, req.account);
   res.json({ code: "success", message: `Đã chốt đoàn ${departure.code}. Bấm "Danh sách đoàn" để xem và tải danh sách gửi hãng bay, khách sạn.` });
+};
+
+// GET /admin/departure/trash?keyword=&page=: thùng rác lịch khởi hành.
+module.exports.trash = async (req, res) => {
+  const keyword = str(req.query.keyword);
+  const { departures, pagination } = await departureService.listTrash({ keyword, page: str(req.query.page) });
+  res.render("admin/pages/departure-trash", {
+    pageTitle: "Thùng rác lịch khởi hành",
+    activeMenu: "departure",
+    departures,
+    pagination,
+    keyword,
+    baseQuery: queryString({ keyword })
+  });
+};
+
+// PATCH /admin/departure/:id/undo: khôi phục.
+module.exports.restore = async (req, res) => {
+  const departure = await departureService.restore(req.params.id, req.account);
+  res.json({ code: "success", message: `Đã khôi phục lịch ${departure.code}.` });
+};
+
+// PATCH /admin/departure/:id/delete-destroy: xóa vĩnh viễn.
+module.exports.destroy = async (req, res) => {
+  const departure = await departureService.destroy(req.params.id);
+  res.json({ code: "success", message: `Đã xóa vĩnh viễn lịch ${departure.code}.` });
 };

@@ -1,0 +1,48 @@
+//- Thùng rác danh mục (đề xuất số 17), cùng bố cục với thùng rác tour (A7).
+//- Biến: rows [{ category (populate deletedBy, parentId), tourCount }], pagination, keyword, baseQuery.
+extends ../layouts/default.pug
+include ../mixins/list.pug
+
+block main
+  +page-head("Thùng rác danh mục", [{ href: "/admin/category/list", text: "← Danh sách danh mục", cls: "btn-light" }])
+  p.page-sub Khôi phục để dùng lại, hoặc xóa vĩnh viễn. Danh mục còn tour (kể cả tour trong thùng rác) không được xóa vĩnh viễn.
+  +toolbar("Tìm tên danh mục", keyword)
+  .section-6
+    .table-2
+      table
+        thead
+          tr
+            th Ảnh
+            th Tên danh mục
+            th Danh mục cha
+            th.inner-center Số tour
+            th Người xóa
+            th Thời gian xóa
+            th Hành động
+        tbody#trash-rows
+          if rows.length
+            each row in rows
+              - const c = row.category
+              tr
+                td
+                  img.inner-thumb(src=(c.avatar || "/assets/images/banner-8.jpg") alt="")
+                td
+                  b= c.name
+                td= c.parentId ? c.parentId.name : "–"
+                td.inner-center= row.tourCount
+                td= c.deletedBy ? c.deletedBy.fullName : "–"
+                td.inner-nowrap= fmt.dateTime(c.deletedAt)
+                td
+                  .row-actions
+                    button.btn.btn-outline.btn-sm(type="button" data-patch=`/admin/category/undo/${c._id}`) Khôi phục
+                    button.btn.btn-danger.btn-sm(type="button" data-patch=`/admin/category/delete-destroy/${c._id}` data-confirm=`Xóa hẳn danh mục "${c.name}"? Không khôi phục được.`) Xóa vĩnh viễn
+          else
+            tr
+              td(colspan="7")
+                .empty
+                  i.fa-regular.fa-trash-can
+                  | #{keyword ? "Không có danh mục nào khớp ô tìm kiếm." : "Thùng rác trống."}
+  +pager(pagination, baseQuery)
+
+block scripts
+  script(src="/assets/js/admin/trash-list.js")

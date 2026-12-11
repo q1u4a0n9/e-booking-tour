@@ -14,7 +14,7 @@
     }
     // UC14 luồng 6a: danh mục đang có tour thì báo số tour trước khi xóa (tour vẫn giữ nguyên).
     const tours = Number(button.dataset.tours || 0);
-    const question = `Xóa danh mục "${button.dataset.name}"? Danh mục được xóa mềm, vẫn lưu người xóa.`
+    const question = `Chuyển danh mục "${button.dataset.name}" vào thùng rác? Có thể khôi phục trong Thùng rác.`
       + (tours ? `\nDanh mục đang có ${tours} tour, các tour vẫn giữ nguyên.` : "");
     if (!window.confirm(question)) {
       return;
@@ -50,7 +50,7 @@
       ui.toast("Hãy tích danh mục và chọn hành động.", "warning");
       return;
     }
-    if (action === "delete" && !window.confirm(`Xóa ${ids.length} danh mục đã chọn?`)) {
+    if (action === "delete" && !window.confirm(`Chuyển ${ids.length} danh mục đã chọn vào thùng rác?`)) {
       return;
     }
     apply.disabled = true;

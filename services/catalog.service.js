@@ -373,3 +373,78 @@ module.exports.destroy = async (id) => {
   await Tour.deleteOne({ _id: tour._id });
   return tour;
 };
+
+// ---------- Thùng rác danh mục (đề xuất số 17, cùng cách với thùng rác tour) ----------
+
+// Danh mục đã xóa mềm, tìm theo tên, mới xóa đứng trước; kèm số tour còn dùng danh mục (tính cả
+// tour trong thùng rác) để biết trước danh mục nào chưa xóa vĩnh viễn được.
+module.exports.listCategoryTrash = async (query = {}) => {
+  const filter = { deleted: true };
+  const q = typeof query.keyword === "string" ? query.keyword.trim() : "";
+  if (q) {
+    filter.name = new RegExp(escapeRegex(q), "i");
+  }
+  const pagination = paginate(await Category.countDocuments(filter), query.page, CATEGORY_PAGE_SIZE);
+  const categories = await Category.find(filter)
+    .populate("deletedBy", "fullName")
+    .populate("parentId", "name")
+    .sort({ deletedAt: -1 })
+    .skip(pagination.skip)
+    .limit(pagination.limit);
+  const counts = await Tour.aggregate([
+    { $match: { categoryId: { $in: categories.map((c) => c._id) } } },
+    { $group: { _id: "$categoryId", count: { $sum: 1 } } }
+  ]);
+  const tourCount = new Map(counts.map((c) => [String(c._id), c.count]));
+  return { rows: categories.map((category) => ({ category, tourCount: tourCount.get(String(category._id)) || 0 })), pagination };
+};
+
+const getTrashedCategory = async (id) => {
+  const category = await Category.findOne({ _id: id, deleted: true });
+  if (!category) {
+    throw new AppError("Không tìm thấy danh mục trong thùng rác!", 404);
+  }
+  return category;
+};
+
+// Khôi phục danh mục về đúng chỗ cũ trong cây. Từ chối khi tên đã có danh mục khác dùng (đường dẫn
+// không được trùng), hoặc danh mục cha cũng đang trong thùng rác (phải khôi phục cha trước).
+module.exports.restoreCategory = async (id, actor) => {
+  const category = await getTrashedCategory(id);
+  const nameTaken = `Đang có danh mục khác trùng tên "${category.name}", hãy đổi tên danh mục đó rồi khôi phục!`;
+  if (await Category.findOne({ slug: category.slug, deleted: false })) {
+    throw new AppError(nameTaken, 409);
+  }
+  if (category.parentId) {
+    const parent = await Category.findOne({ _id: category.parentId });
+    if (parent && parent.deleted) {
+      throw new AppError(`Danh mục cha "${parent.name}" cũng đang trong thùng rác, hãy khôi phục danh mục cha trước!`, 409);
+    }
+    if (!parent) {
+      category.parentId = null; // cha đã bị xóa vĩnh viễn: trở thành danh mục gốc
+    }
+  }
+  category.updatedBy = actor._id;
+  try {
+    return await category.restore();
+  } catch (error) {
+    if (error.code === DUPLICATE_KEY) {
+      throw new AppError(nameTaken, 409);
+    }
+    throw error;
+  }
+};
+
+// Xóa vĩnh viễn danh mục trong thùng rác. Còn tour dùng danh mục (kể cả tour trong thùng rác) thì từ chối:
+// tour bắt buộc có danh mục, xóa đi thì tour trỏ vào chỗ trống.
+module.exports.destroyCategory = async (id) => {
+  const category = await getTrashedCategory(id);
+  const tours = await Tour.countDocuments({ categoryId: category._id });
+  if (tours > 0) {
+    throw new AppError(`Danh mục "${category.name}" còn ${tours} tour (tính cả tour trong thùng rác) nên không xóa vĩnh viễn được. Hãy chuyển các tour đó sang danh mục khác trước!`, 409);
+  }
+  // Danh mục con (nếu có) cũng đang trong thùng rác: bỏ liên kết tới cha sắp mất.
+  await Category.updateMany({ parentId: category._id }, { parentId: null });
+  await Category.deleteOne({ _id: category._id, deleted: true });
+  return category;
+};

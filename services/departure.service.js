@@ -5,6 +5,7 @@ const Tour = require("../models/tour.model");
 const AppError = require("../helpers/app-error.helper");
 const { parseDateVN, toInputDate, endOfDayVN, todayVN, addDays, daysBetween } = require("../helpers/date.helper");
 const { escapeRegex } = require("../helpers/string.helper");
+const { paginate } = require("../helpers/pagination.helper");
 const fmt = require("../helpers/format.helper");
 const { DEPARTURE_STATUS } = require("../config/enum");
 
@@ -324,3 +325,57 @@ module.exports.daysLeft = (departure, now = new Date()) => daysBetween(todayVN(n
 module.exports.MIN_GROUP = 10;
 module.exports.WARN_DAYS = 10;
 module.exports.CANCEL_DAYS = 7;
+
+// ---------- Thùng rác lịch khởi hành (đề xuất số 17) ----------
+
+const TRASH_PAGE_SIZE = 10;
+
+// Lịch đã xóa mềm, tìm theo mã lịch, tên hoặc mã tour, mới xóa đứng trước.
+module.exports.listTrash = async (query = {}) => {
+  const filter = { deleted: true };
+  const q = typeof query.keyword === "string" ? query.keyword.trim() : "";
+  if (q) {
+    const regex = new RegExp(escapeRegex(q), "i");
+    const tours = await Tour.find({ $or: [{ name: regex }, { code: regex }] }).select("_id");
+    filter.$or = [{ code: regex }, { tourId: { $in: tours.map((t) => t._id) } }];
+  }
+  const pagination = paginate(await Departure.countDocuments(filter), query.page, TRASH_PAGE_SIZE);
+  const departures = await Departure.find(filter)
+    .populate("tourId", "code name deleted")
+    .populate("deletedBy", "fullName")
+    .sort({ deletedAt: -1 })
+    .skip(pagination.skip)
+    .limit(pagination.limit);
+  return { departures, pagination };
+};
+
+// Khôi phục lịch. Từ chối khi tour đang trong thùng rác, hoặc ngày đó tour đã có lịch khác (index unique
+// { tourId, departureDate } của lịch chưa xóa chặn ở CSDL, nên hai người cùng bấm cũng không tạo lịch trùng).
+module.exports.restore = async (id, actor) => {
+  const departure = await Departure.findOne({ _id: id, deleted: true }).populate("tourId", "code name deleted");
+  if (!departure) {
+    throw new AppError("Không tìm thấy lịch khởi hành trong thùng rác!", 404);
+  }
+  if (!departure.tourId || departure.tourId.deleted) {
+    throw new AppError(`Tour của lịch ${departure.code} đang trong thùng rác, hãy khôi phục tour trước!`, 409);
+  }
+  departure.updatedBy = actor._id;
+  try {
+    return await departure.restore();
+  } catch (error) {
+    if (error.code === DUPLICATE_KEY) {
+      throw new AppError(`Tour đã có lịch khác đi ngày ${fmt.date(departure.departureDate)}, không khôi phục được lịch ${departure.code}!`, 409);
+    }
+    throw error;
+  }
+};
+
+// Xóa vĩnh viễn lịch trong thùng rác. Lịch vào thùng rác khi chưa ai giữ chỗ nên không mất dữ liệu đơn;
+// điều kiện stock = seats kiểm lại cho chắc. GĐ5: từ chối thêm nếu có Order theo items.departureId.
+module.exports.destroy = async (id) => {
+  const departure = await Departure.findOneAndDelete({ _id: id, deleted: true, $expr: { $eq: ["$stock", "$seats"] } });
+  if (!departure) {
+    throw new AppError("Không tìm thấy lịch khởi hành trong thùng rác!", 404);
+  }
+  return departure;
+};

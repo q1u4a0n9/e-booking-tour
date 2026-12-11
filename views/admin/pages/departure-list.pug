@@ -33,6 +33,7 @@ block main
   - const sale = (d, key) => (d[`priceNew${key}`] !== null && d[`priceNew${key}`] !== undefined ? d[`priceNew${key}`] : d[`price${key}`])
   - const actions = []
   - if (tour) actions.push({ href: "/admin/departure/list", text: "← Mọi tour", cls: "btn-light" })
+  - if (can.edit) actions.push({ href: "/admin/departure/trash", text: "Thùng rác", icon: "fa-regular fa-trash-can", cls: "btn-light" })
   +page-head(pageTitle, actions)
   if tour
     p.page-sub

@@ -21,6 +21,11 @@ router.patch("/:id/close", requirePermission("departure-edit"), asyncHandler(dep
 // là việc khác (UC19, order-cancel của Bán hàng): làm ở GĐ7 vì phải hủy đơn và hoàn tiền.
 router.patch("/:id/delete", requirePermission("departure-edit"), asyncHandler(departureController.softDelete));
 
+// Thùng rác lịch khởi hành: cùng quyền với xóa lịch.
+router.get("/trash", requirePermission("departure-edit"), asyncHandler(departureController.trash));
+router.patch("/:id/undo", requirePermission("departure-edit"), asyncHandler(departureController.restore));
+router.patch("/:id/delete-destroy", requirePermission("departure-edit"), asyncHandler(departureController.destroy));
+
 // Danh sách đoàn (UC20): Điều hành, Bán hàng (departure-view, đổi từ order-view ngày 26/11/2026).
 // GĐ3 là khung trang; GĐ7 nối hành khách và tải Excel.
 router.get("/:id/group-list", requirePermission("departure-view"), asyncHandler(orderController.exportGroupList));
