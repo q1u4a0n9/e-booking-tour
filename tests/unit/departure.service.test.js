@@ -556,6 +556,36 @@ describe("DepartureService.cartDetail – giá, chỗ, trạng thái mới nhấ
     expect(result.notices[0]).toContain("đã đổi thành Hà Nội");
   });
 
+  test("cartDetail_TrangDatTour_CoNgayDiDuocCocHanTraPhuongTienVaLyDoBo", async () => {
+    // Arrange: GĐ5 – trang Đặt tour dùng lại API này (cả "Đặt ngay"); lịch 20 ngày nữa được cọc (R15)
+    const open = make(20, { outbound: { type: "Xe giường nằm", from: "Hà Nội", departTime: "21:00", to: "Sa Pa", arriveTime: "05:00" } });
+    const late = make(2);
+    Departure.find.mockImplementation(() => chain([open, late]));
+
+    // Act
+    const result = await departureService.cartDetail([line(open), line(late)], now);
+
+    // Assert
+    expect(result.items[0]).toMatchObject({
+      departureDate: toInputDate(open.departureDate), returnDate: toInputDate(open.returnDate),
+      domestic: true, canDeposit: true, remainingDue: expect.stringMatching(/^\d{2}\/\d{2}\/\d{4}$/)
+    });
+    expect(result.items[0].legs).toEqual([{ label: "Chiều đi", text: expect.stringContaining("Xe giường nằm · Hà Nội 21:00") }]);
+    expect(result.unavailable).toEqual([{ departureId: late.id, reason: expect.stringContaining("quá hạn nhận đặt"), slug: "sa-pa-sp001" }]);
+  });
+
+  test("cartDetail_LichDiTrong10Ngay_KhongDuocCoc", async () => {
+    // Arrange: R15 – còn 8 ngày (vẫn trong hạn nhận đặt trong nước) thì chỉ cho trả đủ
+    const soon = make(8);
+    Departure.find.mockImplementation(() => chain([soon]));
+
+    // Act
+    const result = await departureService.cartDetail([line(soon)], now);
+
+    // Assert
+    expect(result.items[0].canDeposit).toBe(false);
+  });
+
   test("cartDetail_LichKhongConDiemDon_VanTraDongKhongLoi", async () => {
     // Arrange: dữ liệu lỗi, lịch không còn điểm đón nào
     const open = make(20);
