@@ -157,6 +157,22 @@ describeDb("Tranh chỗ cuối với MongoDB replica set thật (SEQ-02)", () =>
     expect((await Departure.findById(dep._id)).stock).toBe(4);
   });
 
+  test("DatTour_ChoCuoiBiDonQuaHanGiu_HuyDonCuRoiDatDuoc", async () => {
+    // Arrange: đề xuất #31 (b) – lịch còn 1 chỗ bị một đơn đã quá hạn giữ (Bộ hẹn giờ chưa chạy vì server vừa thức)
+    const dep = await departure(38, 1);
+    const old = await book(900, [[dep, 1]]);
+    await Order.updateOne({ code: old.body.order.code }, { $set: { holdExpiresAt: new Date(Date.now() - 60000) } });
+    expect((await Departure.findById(dep._id)).status).toBe("full");
+
+    // Act: khách mới đặt chỗ đó
+    const res = await book(901, [[dep, 1]]);
+
+    // Assert: đơn cũ "Hết hạn", khách mới giữ được chỗ
+    expect(res.status).toBe(200);
+    expect((await Order.findOne({ code: old.body.order.code })).status).toBe("expired");
+    expect((await Departure.findById(dep._id)).stock).toBe(0);
+  });
+
   test("HaiDonNhieuDongTranhNhau_KhongBaoGioGiuMotNua", async () => {
     // Arrange: A còn 3 chỗ, B còn 3 chỗ; 4 khách cùng đặt 2 chỗ ở A VÀ 2 chỗ ở B
     const a = await departure(34, 3);

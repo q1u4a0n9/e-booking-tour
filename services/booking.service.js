@@ -222,6 +222,9 @@ const passengerDoc = (p, order) => ({
 
 // Đặt tour (UC04 bước 4–9). orderData đã qua Joi. Trả đơn đã tạo; lỗi nghiệp vụ ném AppError (SeatNotEnoughError 409).
 module.exports.createOrder = async (orderData, now = new Date()) => {
+  // Đề xuất #31 (b): Render Free ngủ thì ExpireHoldJob dừng; đơn quá hạn trên CHÍNH các lịch này được hủy trước để
+  // chỗ treo không làm khách mới nhận "hết chỗ". Làm trước khi đọc lịch (số chỗ, trạng thái Hết chỗ đổi sau khi trả).
+  await module.exports.expireHolds(now, orderData.items.map((item) => item.departureId));
   const found = await Departure.find({ _id: { $in: orderData.items.map((item) => item.departureId) }, deleted: false })
     .populate("tourId", "name slug domestic status deleted")
     .populate("locations", "name");
@@ -268,16 +271,27 @@ const PHONE_PATTERN = /^0\d{9}$/;
 
 // Đơn khớp CẢ mã đơn và SĐT đã dùng khi đặt (UC06 bước 2), kèm lịch khởi hành (mã lịch, phương tiện, tour), điểm đón
 // và hành khách; không khớp thì null (luồng 2a: không nói rõ thông tin nào sai).
-module.exports.lookup = async (code, phone) => {
+const findForCustomer = (code, phone) => Order.findOne({ code, phone })
+  .populate({ path: "items.departureId", select: "code departureDate returnDate outbound inbound meetingPoint meetingTime tourId", populate: { path: "tourId", select: "name slug domestic" } })
+  .populate("items.locationFromId", "name")
+  .populate({ path: "passengers", options: { sort: { createdAt: 1 } } });
+
+module.exports.lookup = async (code, phone, now = new Date()) => {
   const cleanCode = normalizeCode(code);
   const cleanPhone = normalizePhone(phone);
   if (!CODE_PATTERN.test(cleanCode) || !PHONE_PATTERN.test(cleanPhone)) {
     return null;
   }
-  return Order.findOne({ code: cleanCode, phone: cleanPhone })
-    .populate({ path: "items.departureId", select: "code departureDate returnDate outbound inbound meetingPoint meetingTime tourId", populate: { path: "tourId", select: "name slug domestic" } })
-    .populate("items.locationFromId", "name")
-    .populate({ path: "passengers", options: { sort: { createdAt: 1 } } });
+  const order = await findForCustomer(cleanCode, cleanPhone);
+  // Đề xuất #31 (c): đơn đã quá hạn giữ chỗ mà Bộ hẹn giờ chưa kịp hủy (server vừa thức) thì hủy luôn rồi đọc lại,
+  // để khách thấy đúng "Hết hạn" và chỗ được trả ngay.
+  if (order && order.status === "pending_payment" && order.holdExpiresAt && order.holdExpiresAt < now) {
+    if (await expireOne(order, now)) {
+      await notifyExpired(order);
+    }
+    return findForCustomer(cleanCode, cleanPhone);
+  }
+  return order;
 };
 
 // Thông tin chuyển khoản cho khoản khách cần trả (R19, UC06 bước 3, UC04 bước 10): đơn chuyển khoản đang "Chờ thanh
@@ -323,8 +337,13 @@ const expireOne = async (order, now) => {
 // Trả số đơn đã chuyển "Hết hạn".
 // Luồng 2b (đơn đã được ghi nhận một phần tiền dưới mức cọc thì tạo yêu cầu hoàn, R16): GĐ6 có Payment, GĐ7 có
 // Refund mới làm được; GĐ5 chưa ghi nhận được tiền nên paidAmount luôn bằng 0.
-module.exports.expireHolds = async (now = new Date()) => {
-  const orders = await Order.find({ status: "pending_payment", holdExpiresAt: { $lt: now } })
+// departureIds (tùy chọn, đề xuất #31 b): chỉ hủy đơn quá hạn có dòng thuộc các lịch này.
+module.exports.expireHolds = async (now = new Date(), departureIds = null) => {
+  const filter = { status: "pending_payment", holdExpiresAt: { $lt: now } };
+  if (departureIds) {
+    filter["items.departureId"] = { $in: departureIds };
+  }
+  const orders = await Order.find(filter)
     .sort({ holdExpiresAt: 1 })
     .limit(EXPIRE_BATCH);
   let count = 0;

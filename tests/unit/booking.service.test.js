@@ -56,6 +56,7 @@ beforeEach(() => {
   });
   jest.spyOn(Order, "updateOne").mockResolvedValue({ modifiedCount: 1 });
   jest.spyOn(Passenger, "insertMany").mockResolvedValue([]);
+  jest.spyOn(Order, "find").mockReturnValue(chain([])); // createOrder hủy trước đơn quá hạn (đề xuất #31 b): mặc định không có
   // Transaction giả: chạy hàm một lần như MongoDB, ném lỗi thì ném ra ngoài (MongoDB hủy transaction).
   withTransaction = jest.fn(async (fn) => fn());
   jest.spyOn(mongoose, "startSession").mockResolvedValue({ withTransaction, endSession: jest.fn() });
@@ -128,6 +129,18 @@ describe("BookingService.createOrder – đặt thành công", () => {
     expect(docs).toHaveLength(2);
     expect(docs[0]).toMatchObject({ orderId: order._id, type: "adult", idNumber: "001090012345" });
     expect(toInputDate(docs[1].birthday)).toBe("2018-01-01");
+  });
+
+  test("createOrder_TruocKhiDocLich_HuyDonQuaHanTrenChinhCacLichNay", async () => {
+    // Arrange: đề xuất #31 (b) – server vừa thức, đơn quá hạn chưa được Bộ hẹn giờ hủy
+    const a = make(20);
+    given(a);
+
+    // Act
+    await bookingService.createOrder(contact({ items: [line(a)] }), now);
+
+    // Assert
+    expect(Order.find).toHaveBeenCalledWith({ status: "pending_payment", holdExpiresAt: { $lt: now }, "items.departureId": { $in: [a.id] } });
   });
 
   test("createOrder_GuiEmailGiuChoVaGhiLichSu", async () => {
@@ -317,6 +330,29 @@ describe("BookingService.lookup – tìm đơn theo mã đơn + SĐT (UC06; Y4)"
     expect(findOne).toHaveBeenCalledWith({ code: "OD2612120417", phone: "0912345678" });
     expect(query.populate).toHaveBeenCalledWith(expect.objectContaining({ path: "passengers" }));
     expect(order.code).toBe("OD2612120417");
+  });
+});
+
+describe("BookingService.lookup – đơn quá hạn mà Bộ hẹn giờ chưa hủy (đề xuất #31 c)", () => {
+  test("lookup_DonQuaHanVanChoThanhToan_HuyLuonTraChoRoiDocLai", async () => {
+    // Arrange
+    const order = new Order({
+      code: "OD2612120417", fullName: "An", phone: "0912345678", email: "an@x.test", agreedTerms: true,
+      items: [{ departureId: new mongoose.Types.ObjectId(), tourName: "Sa Pa", departureDate: new Date(now.getTime() + 20 * DAY), locationFromId: hn._id, quantityAdult: 2, priceAdult: 1, priceChildren: 1, priceBaby: 1 }],
+      subTotal: 2, total: 2, paymentMethod: "vnpay", paymentType: "full", holdExpiresAt: new Date(now.getTime() - 60000)
+    });
+    jest.spyOn(order, "expire").mockResolvedValue(true);
+    const findOne = jest.spyOn(Order, "findOne").mockReturnValueOnce(chain(order)).mockReturnValueOnce(chain({ code: "OD2612120417", status: "expired" }));
+
+    // Act
+    const result = await bookingService.lookup("OD2612120417", "0912345678", now);
+
+    // Assert: hủy trong transaction, trả chỗ, gửi email, đọc lại đơn đã "Hết hạn"
+    expect(order.expire).toHaveBeenCalledWith(expect.anything(), now);
+    expect(departureService.release).toHaveBeenCalledTimes(1);
+    expect(emailService.send).toHaveBeenCalledWith("an@x.test", "Đơn OD2612120417 đã hết hạn giữ chỗ", expect.any(String));
+    expect(findOne).toHaveBeenCalledTimes(2);
+    expect(result.status).toBe("expired");
   });
 });
 

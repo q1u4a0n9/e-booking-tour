@@ -34,8 +34,10 @@ const start = async () => {
     console.log(`Website đang chạy trên cổng ${port}`);
   });
 
-  // Bộ hẹn giờ (Thiết kế 3.1, tầng Jobs): mỗi phút hủy đơn quá hạn giữ chỗ và trả chỗ (UC09).
+  // Bộ hẹn giờ (Thiết kế 3.1, tầng Jobs): mỗi phút hủy đơn quá hạn giữ chỗ và trả chỗ (UC09). Chạy ngay một lần lúc
+  // khởi động (đề xuất #31 a): Render Free vừa đánh thức hoặc vừa deploy thì các đơn quá hạn trong lúc ngủ được hủy luôn.
   expireHoldJob.start();
+  expireHoldJob.run();
 
   keepAwakeOnRender();
 };
