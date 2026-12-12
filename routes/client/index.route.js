@@ -10,6 +10,7 @@ const { asyncHandler } = require("../../helpers/async-handler.helper");
 const { validate } = require("../../middlewares/validate.middleware");
 const cartValidate = require("../../validates/cart.validate");
 const contactValidate = require("../../validates/contact.validate");
+const orderValidate = require("../../validates/order.validate");
 
 router.get("/", asyncHandler(homeController.index));
 
@@ -29,9 +30,10 @@ router.post("/contact/create", validate(contactValidate.subscribe), asyncHandler
 
 // Đặt tour (UC04): trang Đặt tour, tạo đơn và giữ chỗ.
 router.get("/checkout", orderController.checkout);
-router.post("/order/create", orderController.create);
+router.post("/order/create", validate(orderValidate.create), asyncHandler(orderController.create));
 
 // Chưa làm: hiện trang "đang xây dựng". Làm xong mục nào thì thay bằng route thật.
+router.get("/order/success", comingSoonController.show({ title: "Đặt tour thành công" }));
 router.get("/order/lookup", comingSoonController.show({ title: "Tra cứu đơn", menu: "lookup" }));
 
 module.exports = router;

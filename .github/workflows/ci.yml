@@ -43,7 +43,24 @@ jobs:
       - name: Kiểm tra code (ESLint)
         run: yarn lint
 
-      # 5. Chạy unit test bằng Jest; --ci: chế độ dành cho máy CI,
+      # 5. MongoDB thật (replica set một node, như docker-compose.yml) cho test tranh chỗ cuối
+      #    (tests/api/booking-race.api.test.js, SEQ-02): transaction giữ chỗ chỉ chạy trên replica set.
+      #    Máy ảo Ubuntu của GitHub có sẵn Docker. Chờ tới khi node thành PRIMARY mới chạy test.
+      - name: Chạy MongoDB replica set cho test tranh chỗ
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            if docker exec mongo mongosh --quiet --eval 'try { quit(rs.status().myState === 1 ? 0 : 1) } catch (e) { rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "localhost:27017" }] }); quit(1) }'; then
+              echo "MongoDB sẵn sàng"; exit 0
+            fi
+            sleep 2
+          done
+          echo "MongoDB không lên được"; exit 1
+
+      # 6. Chạy unit test bằng Jest; --ci: chế độ dành cho máy CI,
       #    --coverage: in bảng độ phủ code vào log.
+      #    TEST_MONGO_URL: có biến này thì test tranh chỗ chạy với MongoDB ở bước 5 (không có thì bỏ qua).
       - name: Chạy unit test (Jest)
         run: yarn test --ci --coverage
+        env:
+          TEST_MONGO_URL: mongodb://localhost:27017/?directConnection=true

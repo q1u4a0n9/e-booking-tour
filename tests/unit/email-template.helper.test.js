@@ -62,3 +62,56 @@ describe("renderEmail với Thông tin website đã sửa (UC26 bước 4)", () 
     expect(html).not.toContain("TravelxHunter");
   });
 });
+
+describe("renderEmail order-hold – xác nhận giữ chỗ (UC04 bước 9, UC10)", () => {
+  const mongoose = require("mongoose");
+  const Order = require("../../models/order.model");
+  const fmt = require("../../helpers/format.helper");
+  const labels = require("../../helpers/order-label.helper");
+  const { siteUrl } = require("../../helpers/email-template.helper");
+  const website = { websiteName: "TravelxHunter", phone: "1900 1234", email: "hotro@x.test", address: "55 Giải Phóng", officeHours: "8:00 – 17:30", bankName: "Vietcombank", bankAccount: "0011001234567", bankOwner: "CONG TY TRAVELXHUNTER" };
+  const order = (extra = {}) => new Order({
+    code: "OD2612120417", fullName: "Nguyễn <b>An</b>", phone: "0912345678", email: "an@x.test", agreedTerms: true,
+    items: [{ departureId: new mongoose.Types.ObjectId(), tourName: "Sa Pa 3N2Đ", departureDate: new Date("2027-01-19T17:00:00Z"), locationFromId: new mongoose.Types.ObjectId(), quantityAdult: 2, priceAdult: 3500000, priceChildren: 0, priceBaby: 0 }],
+    subTotal: 7000000, total: 7000000, paymentMethod: "bank", paymentType: "deposit", depositAmount: 4900000,
+    holdExpiresAt: new Date("2026-12-13T03:00:00Z"), remainingDueDate: new Date("2027-01-10T16:59:59.999Z"), ...extra
+  });
+  const render = (o) => renderEmail("order-hold", { order: o, website, labels, fmt, lookupUrl: `https://x.test/order/lookup?code=${o.code}`, isOnline: false });
+
+  test("orderHold_ChuyenKhoan_CoSoTaiKhoanNoiDungMaDonVaSoTienCoc", () => {
+    // Act
+    const html = render(order());
+
+    // Assert
+    expect(html).toContain("OD2612120417");
+    expect(html).toContain("0011001234567");
+    expect(html).toContain("4.900.000 ₫");             // cần trả lần này: cọc 70%
+    expect(html).toContain("trả trước hết ngày 10/01/2027");
+    expect(html).toContain("13/12/2026 10:00");        // hạn giữ chỗ, giờ Việt Nam
+    expect(html).toContain("Nguyễn &lt;b&gt;An&lt;/b&gt;"); // tên khách được escape
+    expect(html).not.toContain("0912345678\""); // SĐT không nằm trong link (Y20)
+  });
+
+  test("orderHold_TienMat_CoDiaChiVanPhongKhongCoSoTaiKhoan", () => {
+    // Act
+    const html = render(order({ paymentMethod: "cash", paymentType: "full", depositAmount: 0, remainingDueDate: null }));
+
+    // Assert
+    expect(html).toContain("55 Giải Phóng");
+    expect(html).not.toContain("0011001234567");
+    expect(html).toContain("7.000.000 ₫");
+  });
+
+  test("siteUrl_CoRenderExternalUrl_DungDiaChiRender", () => {
+    // Arrange
+    const old = process.env.RENDER_EXTERNAL_URL;
+    process.env.RENDER_EXTERNAL_URL = "https://e-booking-tour.onrender.com/";
+
+    // Act + Assert
+    expect(siteUrl()).toBe("https://e-booking-tour.onrender.com");
+    process.env.RENDER_EXTERNAL_URL = old || "";
+    if (!old) {
+      delete process.env.RENDER_EXTERNAL_URL;
+    }
+  });
+});

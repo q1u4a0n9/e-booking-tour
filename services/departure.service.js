@@ -379,6 +379,31 @@ module.exports.cartDetail = async (items, now = new Date()) => {
   return result;
 };
 
+// ---------- Giữ chỗ, trả chỗ khi đặt tour (CLS-04, GĐ5) ----------
+
+// Giữ chỗ cho một dòng đơn trong transaction của BookingService.createOrder (CLS-04: reserve(item, session); SEQ-01
+// bước "reserve(item, session)"). item: dòng đơn (OrderItem) có departureId, quantityAdult, quantityChildren.
+// Đọc lại lịch BẰNG session, kiểm isBookable(now) rồi gọi Departure.reserve(qty, session): lệnh trừ có điều kiện
+// stock >= qty nên hai đơn cùng tranh chỗ cuối thì chỉ một đơn trừ được (SEQ-02). Em bé không chiếm chỗ (seatsOf).
+// Trả true nếu giữ được chỗ, false nếu lịch không còn nhận đặt hoặc không đủ chỗ.
+module.exports.reserve = async (item, session, now = new Date()) => {
+  const departure = await Departure.findOne({ _id: item.departureId, deleted: false }).session(session);
+  if (!departure || !departure.isBookable(now)) {
+    return false;
+  }
+  return departure.reserve(seatsOf(item), session);
+};
+
+// Trả chỗ của một dòng đơn trong cùng transaction với việc đổi trạng thái đơn (CLS-04: release(item, session);
+// SEQ-04 đơn quá hạn, SEQ-06, SEQ-07 hủy đơn). Lịch "Hết chỗ" có chỗ lại thì về "Mở bán" (Departure.release).
+module.exports.release = async (item, session) => {
+  const departure = await Departure.findOne({ _id: item.departureId }).session(session);
+  if (!departure) {
+    return; // lịch đã bị xóa vĩnh viễn: không còn chỗ nào để trả
+  }
+  await departure.release(seatsOf(item), session);
+};
+
 module.exports.departureCode = departureCode;
 module.exports.bookingDeadlineOf = bookingDeadlineOf;
 module.exports.earliestDepartureDate = earliestDepartureDate;

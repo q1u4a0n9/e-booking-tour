@@ -58,6 +58,19 @@ describe("errorHandler", () => {
     expect(res.json).toHaveBeenCalledWith({ code: "error", message: "Lịch khởi hành đã hết chỗ" });
   });
 
+  test("errorHandler_AppErrorCoDetails_GhepVaoJsonKhongDeCodeMessage", () => {
+    // Arrange: GĐ5 – lịch vừa hết chỗ, kèm các lịch khác của tour để gợi ý (UC04 luồng 6a)
+    const req = createRequest({ method: "POST" });
+    const res = createResponse();
+    const details = { suggestions: [{ departureId: "d2" }], code: "khong-de-duoc", message: "khong-de-duoc" };
+
+    // Act
+    errorHandler(new AppError("Lịch 20/12/2026 chỉ còn 1 chỗ", 409, details), req, res, jest.fn());
+
+    // Assert
+    expect(res.json).toHaveBeenCalledWith({ code: "error", message: "Lịch 20/12/2026 chỉ còn 1 chỗ", suggestions: [{ departureId: "d2" }] });
+  });
+
   test("errorHandler_LoiLapTrinh_TraVe500VaKhongLoChiTiet", () => {
     // Arrange: lỗi bất ngờ, message chứa chi tiết bên trong không được lộ ra
     const req = createRequest({ method: "POST" });

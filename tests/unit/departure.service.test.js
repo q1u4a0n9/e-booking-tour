@@ -661,3 +661,49 @@ describe("DepartureService – ngày đi sớm nhất theo hạn nhận đặt (
     expect(template.earliestDate).toBe("2026-12-27");
   });
 });
+
+describe("DepartureService.reserve, release – giữ, trả chỗ một dòng đơn trong transaction (CLS-04, SEQ-01, SEQ-04)", () => {
+  const item = { departureId: "dep1", quantityAdult: 2, quantityChildren: 1, quantityBaby: 1 };
+  const departure = (bookable) => ({ isBookable: jest.fn(() => bookable), reserve: jest.fn().mockResolvedValue(true), release: jest.fn().mockResolvedValue() });
+
+  test("reserve_LichConNhanDat_DocBangSessionVaTruSoChoKhongTinhEmBe", async () => {
+    // Arrange
+    const found = departure(true);
+    const query = chain(found);
+    Departure.findOne.mockReturnValue(query);
+    const now = new Date();
+
+    // Act
+    const ok = await departureService.reserve(item, "phien", now);
+
+    // Assert: 2 người lớn + 1 trẻ em = 3 chỗ, em bé không chiếm chỗ (R06)
+    expect(ok).toBe(true);
+    expect(Departure.findOne).toHaveBeenCalledWith({ _id: "dep1", deleted: false });
+    expect(query.session).toHaveBeenCalledWith("phien");
+    expect(found.isBookable).toHaveBeenCalledWith(now);
+    expect(found.reserve).toHaveBeenCalledWith(3, "phien");
+  });
+
+  test.each([["KhongConNhanDat", departure(false)], ["KhongCoLich", null]])("reserve_%s_TraFalseKhongTru", async (name, found) => {
+    // Arrange
+    Departure.findOne.mockReturnValue(chain(found));
+
+    // Act + Assert
+    expect(await departureService.reserve(item, "phien")).toBe(false);
+    if (found) {
+      expect(found.reserve).not.toHaveBeenCalled();
+    }
+  });
+
+  test("release_CoLich_TraSoChoCuaDongTrongSession", async () => {
+    // Arrange
+    const found = departure(true);
+    Departure.findOne.mockReturnValue(chain(found));
+
+    // Act
+    await departureService.release(item, "phien");
+
+    // Assert
+    expect(found.release).toHaveBeenCalledWith(3, "phien");
+  });
+});
