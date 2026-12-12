@@ -153,7 +153,18 @@ document.querySelectorAll("[data-policy]").forEach((link) => {
   });
 });
 
+// Hiệu ứng hiện dần khi cuộn (AOS, như code mẫu): phần tử có data-aos="fade-up". Không tải được thư viện thì bỏ
+// thuộc tính data-aos, vì aos.css để các phần tử này mờ hẳn cho tới khi AOS chạy (không bỏ thì trang trắng trơn).
+(function () {
+  if (window.AOS) {
+    window.AOS.init({ once: true }); // once: hiện một lần, cuộn lên lại không ẩn đi
+  } else {
+    document.querySelectorAll("[data-aos]").forEach((element) => element.removeAttribute("data-aos"));
+  }
+})();
+
 // Đăng ký nhận tin ở footer (UC08): POST /contact/create; server kiểm tra định dạng, trùng, khôi phục email đã xóa.
+// JustValidate (như code mẫu) báo lỗi ngay dưới ô; lỗi server của ô email (trùng) cũng hiện ở đó.
 (function () {
   const form = document.querySelector("#email-form");
   if (!form) {
@@ -161,21 +172,44 @@ document.querySelectorAll("[data-policy]").forEach((link) => {
   }
   const input = form.querySelector("#email-input");
   const button = form.querySelector("button");
-  form.addEventListener("submit", async (event) => {
+
+  const subscribe = async (email, showError, done) => {
+    button.disabled = true; // chống bấm hai lần
+    const data = await window.ClientUI.sendJson("POST", "/contact/create", { email });
+    button.disabled = false;
+    if (data.code === "success") {
+      window.ClientUI.toast(data.message);
+      form.reset();
+      done();
+    } else {
+      showError(data.message);
+    }
+  };
+
+  if (window.JustValidate) {
+    const validation = new window.JustValidate("#email-form");
+    validation
+      .addField("#email-input", [
+        { rule: "required", errorMessage: "Vui lòng nhập email" },
+        { rule: "email", errorMessage: "Email chưa đúng định dạng" }
+      ])
+      .onSuccess(() => subscribe(
+        input.value.trim(),
+        (message) => validation.showErrors({ "#email-input": message }),
+        () => validation.refresh() // bỏ viền xanh "hợp lệ" của ô vừa xóa trắng
+      ));
+    return;
+  }
+
+  // Không tải được JustValidate: kiểm tra đơn giản rồi báo bằng thông báo nổi.
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
     const email = input.value.trim();
-    // Kiểm tra nhanh ở trình duyệt cho khách thấy ngay; server vẫn kiểm tra lại bằng Joi.
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       window.ClientUI.toast("Email chưa đúng định dạng", "error");
       input.focus();
       return;
     }
-    button.disabled = true; // chống bấm hai lần
-    const data = await window.ClientUI.sendJson("POST", "/contact/create", { email });
-    button.disabled = false;
-    window.ClientUI.toast(data.message, data.code === "success" ? "success" : "warning");
-    if (data.code === "success") {
-      input.value = "";
-    }
+    subscribe(email, (message) => window.ClientUI.toast(message, "warning"), () => {});
   });
 })();
