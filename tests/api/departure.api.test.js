@@ -61,6 +61,20 @@ describe("GET danh sách lịch khởi hành", () => {
     expect(res.text).toContain("data-edit=");
   });
 
+  test("GET_LichMoBanDaQuaHanDat_HienHetHanDatGiongTrangKhach", async () => {
+    // Arrange: lịch nước ngoài đi 19/12 tạo ngày 12/12 thì hạn đặt (04/12) đã qua (đề xuất #25)
+    const late = { ...DEP, code: "HQ001-191226", bookingDeadline: new Date(Date.now() - 86400000) };
+    departureService.list.mockResolvedValue({ months: [{ key: "2026-12", count: 2 }], month: "2026-12", departures: [late, DEP] });
+
+    // Act
+    const res = await request(app).get(`/admin/tour/${TOUR_ID}/departures`).set("Cookie", as("Điều hành"));
+
+    // Assert: lịch quá hạn ghi "Hết hạn đặt", lịch còn hạn vẫn "Mở bán"
+    const rows = res.text.split("<tr").slice(2);
+    expect(rows[0]).toContain("Hết hạn đặt");
+    expect(rows[1]).toContain(DEP.bookingDeadline.getTime() > Date.now() ? "Mở bán" : "Hết hạn đặt");
+  });
+
   test("GET_BanHangXemMoiTour_KhongCoNutThemSua", async () => {
     // Act
     const res = await request(app).get("/admin/departure/list").set("Cookie", as("Bán hàng"));
