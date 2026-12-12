@@ -152,3 +152,30 @@ document.querySelectorAll("[data-policy]").forEach((link) => {
     window.ClientUI.modal({ title: "Chính sách hủy tour", body: template.content.cloneNode(true) });
   });
 });
+
+// Đăng ký nhận tin ở footer (UC08): POST /contact/create; server kiểm tra định dạng, trùng, khôi phục email đã xóa.
+(function () {
+  const form = document.querySelector("#email-form");
+  if (!form) {
+    return;
+  }
+  const input = form.querySelector("#email-input");
+  const button = form.querySelector("button");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = input.value.trim();
+    // Kiểm tra nhanh ở trình duyệt cho khách thấy ngay; server vẫn kiểm tra lại bằng Joi.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      window.ClientUI.toast("Email chưa đúng định dạng", "error");
+      input.focus();
+      return;
+    }
+    button.disabled = true; // chống bấm hai lần
+    const data = await window.ClientUI.sendJson("POST", "/contact/create", { email });
+    button.disabled = false;
+    window.ClientUI.toast(data.message, data.code === "success" ? "success" : "warning");
+    if (data.code === "success") {
+      input.value = "";
+    }
+  });
+})();
