@@ -21,3 +21,18 @@
     }
   });
 })();
+
+// Form tìm kiếm, bộ lọc (method GET, thuộc tính data-skip-empty): không gửi ô để trống, để địa chỉ kết quả
+// gọn (/search?to=Sa+Pa thay vì /search?from=&to=Sa+Pa&guests=&date=).
+document.querySelectorAll("form[data-skip-empty]").forEach((form) => {
+  const fields = [...form.querySelectorAll("input, select")];
+  form.addEventListener("submit", () => {
+    fields.forEach((field) => {
+      field.disabled = field.value.trim() === "";
+    });
+  });
+  // Bấm Quay lại thì trình duyệt lấy trang từ bộ nhớ: mở lại các ô vừa khóa.
+  window.addEventListener("pageshow", () => fields.forEach((field) => {
+    field.disabled = false;
+  }));
+});

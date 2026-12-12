@@ -1,0 +1,100 @@
+//- Danh sách tour theo danh mục, kết quả tìm kiếm (màn hình C2, UC01), chuyển từ FE-preview/tour-list.html.
+//- Biến từ TourController: tours (thẻ tour), pagination, values (bộ lọc đang chọn), sort, cities, destinations,
+//- priceRanges, maxGuests, today, heading, breadcrumb, filterQuery, pageQuery, hasFilter; categoryTree (menu).
+extends ../layouts/default.pug
+include ../mixins/breadcrumb.pug
+include ../mixins/product-item.pug
+
+//- Danh mục và danh mục con, thụt lề theo cấp.
+mixin category-options(tree, selected, depth)
+  each item in tree
+    option(value=item.slug selected=(item.slug === selected))= "— ".repeat(depth) + item.name
+    +category-options(item.children, selected, depth + 1)
+
+block main
+  +box-breadcrumb(title, breadcrumb, "/assets/images/banner-7.jpg")
+
+  .section-9
+    .container
+      .inner-wrap
+        .inner-left#filter-panel
+          .box-filter
+            .inner-head
+              .inner-title Bộ Lọc
+              i.fa-solid.fa-filter
+            form.inner-body#filter-form(action="/search" method="GET" data-skip-empty)
+              .inner-group
+                .inner-label Danh mục
+                select(name="category" aria-label="Danh mục")
+                  option(value="") -- Tất cả danh mục --
+                  +category-options(menuCategories, values.category, 0)
+              .inner-group
+                .inner-label Điểm khởi hành
+                select(name="from" aria-label="Điểm khởi hành")
+                  option(value="") -- Chọn điểm đi --
+                  each city in cities
+                    option(value=String(city._id) selected=(String(city._id) === values.from))= city.name
+              .inner-group
+                .inner-label Điểm đến
+                select(name="to" aria-label="Điểm đến")
+                  option(value="") -- Chọn điểm đến --
+                  each destination in destinations
+                    option(value=destination selected=(destination === values.to))= destination
+                  //- Điểm đến gõ tự do ở trang chủ
+                  if values.to && !destinations.includes(values.to)
+                    option(value=values.to selected)= values.to
+              .inner-group
+                .inner-label Ngày đi từ
+                input(type="date" name="date" min=today value=values.date aria-label="Ngày đi từ")
+              .inner-group
+                .inner-label Số khách (còn đủ chỗ)
+                input(type="number" name="guests" min="1" max=maxGuests placeholder="1" value=values.guests aria-label="Số khách")
+              .inner-group
+                .inner-label Khoảng giá (người lớn)
+                select(name="price" aria-label="Khoảng giá")
+                  option(value="") -- Chọn khoảng giá --
+                  each range in priceRanges
+                    option(value=range.value selected=(range.value === values.price))= range.label
+              if values.sort
+                input(type="hidden" name="sort" value=values.sort)
+              .inner-group
+                button.inner-button(type="submit") Áp dụng
+              .inner-group
+                a.inner-button-reset(href="/search") Xóa bộ lọc
+          .inner-overlay
+        .inner-right
+          .inner-info
+            h2.inner-title= heading
+            if tours.length
+              .inner-desc Giá hiển thị là giá thấp nhất trong các lịch còn nhận đặt.
+          .inner-info-2
+            button.inner-filter-mobile#filter-mobile(type="button")
+              i.fa-solid.fa-filter
+              |  Bộ lọc
+            .inner-sort
+              .inner-label Sắp xếp :
+              .inner-list
+                each option in [{ key: "date", label: "Ngày đi gần nhất" }, { key: "price-asc", label: "Giá tăng dần" }, { key: "price-desc", label: "Giá giảm dần" }]
+                  a(href=`?${filterQuery ? filterQuery + "&" : ""}sort=${option.key}` class=(option.key === sort ? "active" : null))= option.label
+            .inner-count-record
+              b= pagination.total
+              |  tour
+          if tours.length
+            .inner-list-tour
+              each card in tours
+                +product-item(card)
+            if pagination.totalPage > 1
+              - const pageLink = (page) => `?${pageQuery ? pageQuery + "&" : ""}page=${page}`
+              nav.box-pagination(aria-label="Phân trang")
+                a(href=pageLink(Math.max(1, pagination.page - 1)) aria-label="Trang trước"): i.fa-solid.fa-angle-left
+                - for (let page = 1; page <= pagination.totalPage; page++)
+                  a(href=pageLink(page) class=(page === pagination.page ? "active" : null))= page
+                a(href=pageLink(Math.min(pagination.totalPage, pagination.page + 1)) aria-label="Trang sau"): i.fa-solid.fa-angle-right
+          else
+            .empty
+              i.fa-regular.fa-calendar-xmark
+              p Không tìm thấy tour phù hợp.
+              a.btn.btn-primary(href="/search")= hasFilter ? "Xóa bộ lọc" : "Xem tất cả tour"
+
+block scripts
+  script(src="/assets/js/client/tour-list.js")

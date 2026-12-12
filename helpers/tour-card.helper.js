@@ -41,4 +41,12 @@ const byFirstDate = (a, b) => {
   return a.firstDate.getTime() - b.firstDate.getTime();
 };
 
-module.exports = { toTourCard, byFirstDate };
+// Xếp theo giá "từ"; tour chưa có lịch (không có giá) luôn nằm cuối, dù xếp tăng hay giảm.
+const byPrice = (descending = false) => (a, b) => {
+  if (a.price === null || b.price === null) {
+    return (a.price === null ? 1 : 0) - (b.price === null ? 1 : 0);
+  }
+  return descending ? b.price - a.price : a.price - b.price;
+};
+
+module.exports = { toTourCard, byFirstDate, byPrice };

@@ -59,4 +59,16 @@ const descendantIds = (categories, rootId) => {
   return result;
 };
 
-module.exports = { buildCategoryTree, flattenTree, descendantIds };
+// Đường đi từ danh mục gốc tới danh mục id (gồm cả nó), cho breadcrumb: [Tour trong nước, Tour miền Bắc].
+const pathTo = (categories, id) => {
+  const byId = new Map(categories.map((item) => [idOf(item._id), item]));
+  const path = [];
+  let current = byId.get(idOf(id));
+  while (current && !path.includes(current)) { // path.includes: dữ liệu lỗi có vòng thì dừng
+    path.unshift(current);
+    current = byId.get(idOf(current.parentId));
+  }
+  return path;
+};
+
+module.exports = { buildCategoryTree, flattenTree, descendantIds, pathTo };

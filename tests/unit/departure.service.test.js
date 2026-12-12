@@ -419,3 +419,30 @@ describe("DepartureService.openByTours – lịch còn nhận đặt cho thẻ t
     expect(map.get("t2").map((d) => d.code)).toEqual(["B"]);
   });
 });
+
+describe("DepartureService.openByTours – bộ lọc của khách (UC01 bước 3)", () => {
+  test("openByTours_CoTieuChi_GhepVaoBoLocMongo", async () => {
+    // Arrange
+    const date = parseDateVN("2026-12-20");
+
+    // Act
+    await departureService.openByTours(["t1"], new Date(), { date, guests: 4, locationId: HN });
+
+    // Assert
+    expect(Departure.find).toHaveBeenCalledWith(expect.objectContaining({ departureDate: { $gte: date }, stock: { $gte: 4 }, locations: HN }));
+  });
+
+  test("openByTours_KhoangGia_SoTheoGiaDangBan", async () => {
+    // Arrange: giá gốc 3,2 triệu nhưng đang bán 2,9 triệu
+    Departure.find.mockImplementation(() => chain([
+      { tourId: "t1", code: "A", priceAdult: 3200000, priceNewAdult: 2900000 },
+      { tourId: "t1", code: "B", priceAdult: 3500000, priceNewAdult: null }
+    ]));
+
+    // Act
+    const map = await departureService.openByTours(["t1"], new Date(), { price: [0, 2999999] });
+
+    // Assert
+    expect(map.get("t1").map((d) => d.code)).toEqual(["A"]);
+  });
+});

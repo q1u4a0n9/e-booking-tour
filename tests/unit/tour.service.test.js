@@ -1,5 +1,5 @@
 // Unit test TourService (CLS-04, UC01): dữ liệu trang chủ. Model và DepartureService giả.
-jest.mock("../../models/tour.model", () => ({ find: jest.fn() }));
+jest.mock("../../models/tour.model", () => ({ find: jest.fn(), distinct: jest.fn() }));
 jest.mock("../../models/category.model", () => ({ find: jest.fn() }));
 jest.mock("../../models/city.model", () => ({ find: jest.fn() }));
 jest.mock("../../services/departure.service", () => ({ openByTours: jest.fn() }));
@@ -29,6 +29,7 @@ beforeEach(() => {
   Tour.find.mockImplementation(() => chain([
     tour("sapa", "c2"), tour("halong", "c1", { destination: "Hạ Long" }), tour("phap", "c5", { destination: "Pháp" }), tour("chua-lich", "c2")
   ]));
+  Tour.distinct.mockImplementation(async (field) => (field === "locations" ? ["hn"] : ["Sa Pa", "Hạ Long", "", "Pháp"]));
   departureService.openByTours.mockResolvedValue(new Map([
     ["sapa", [departure("2026-12-29", 3900000, 3500000)]],
     ["halong", [departure("2026-12-24", 3800000)]],
@@ -77,6 +78,7 @@ describe("TourService.home", () => {
   test("home_ChuaCoTour_TraDanhSachRong", async () => {
     // Arrange
     Tour.find.mockImplementation(() => chain([]));
+    Tour.distinct.mockResolvedValue([]);
     City.find.mockImplementation(() => chain([]));
     departureService.openByTours.mockResolvedValue(new Map());
 
@@ -85,5 +87,64 @@ describe("TourService.home", () => {
 
     // Assert
     expect(data).toMatchObject({ sections: [], deals: [], dealMax: 0, cities: [], destinations: [] });
+  });
+});
+
+describe("TourService.search (UC01)", () => {
+  const slugs = (result) => result.tours.map((card) => card.slug);
+
+  test("search_KhongLoc_HienCaTourChuaCoLichNamCuoi", async () => {
+    // Act
+    const result = await tourService.search({}, NOW);
+
+    // Assert
+    expect(slugs(result)).toEqual(["halong", "sapa", "phap", "chua-lich"]);
+    expect(result.pagination.total).toBe(4);
+  });
+
+  test("search_DanhMucCha_LocCaDanhMucConVaCoDuongDan", async () => {
+    // Act
+    const result = await tourService.search({ category: "tour-trong-nuoc" }, NOW);
+
+    // Assert
+    expect(Tour.find).toHaveBeenCalledWith({ status: "active", deleted: false, categoryId: { $in: ["c1", "c2"] } });
+    expect(result.path.map((item) => item.slug)).toEqual(["tour-trong-nuoc"]);
+  });
+
+  test("search_DanhMucDungHoatDong_CategoryNull", async () => {
+    // Act
+    const result = await tourService.search({ category: "tour-cu" }, NOW);
+
+    // Assert
+    expect(result.category).toBeNull();
+    expect(result.values.category).toBe("");
+  });
+
+  test("search_LocSoKhach_LoaiTourKhongConLichThoa", async () => {
+    // Act (luồng 3a)
+    const result = await tourService.search({ guests: "4" }, NOW);
+
+    // Assert
+    expect(departureService.openByTours).toHaveBeenCalledWith(expect.any(Array), NOW, { guests: 4 });
+    expect(slugs(result)).not.toContain("chua-lich");
+  });
+
+  test.each([["price-asc", ["sapa", "halong", "phap", "chua-lich"]], ["price-desc", ["phap", "halong", "sapa", "chua-lich"]]])(
+    "search_SapXep %s_TourChuaCoGiaLuonCuoi", async (sort, expected) => {
+      // Act + Assert
+      expect(slugs(await tourService.search({ sort }, NOW))).toEqual(expected);
+    }
+  );
+
+  test("search_HonSauTour_CatTrangSauTour", async () => {
+    // Arrange
+    Tour.find.mockImplementation(() => chain(Array.from({ length: 8 }, (item, index) => tour(`t${index}`, "c1"))));
+
+    // Act
+    const result = await tourService.search({ page: "2" }, NOW);
+
+    // Assert
+    expect(result.tours).toHaveLength(2);
+    expect(result.pagination).toMatchObject({ page: 2, totalPage: 2, total: 8 });
   });
 });

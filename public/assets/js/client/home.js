@@ -1,23 +1,5 @@
-// Trang chủ (C1): ô tìm kiếm (UC01) và đồng hồ "Ưu đãi giờ chót".
+// Trang chủ (C1): đồng hồ "Ưu đãi giờ chót".
 // Danh sách tour do server render sẵn (views/client/pages/home.pug).
-
-// Không gửi ô để trống: địa chỉ kết quả gọn (/search?to=Sa+Pa thay vì /search?from=&to=Sa+Pa&guests=&date=).
-(function () {
-  const form = document.querySelector("#search-form");
-  if (!form) {
-    return;
-  }
-  const fields = [...form.querySelectorAll("input, select")];
-  form.addEventListener("submit", () => {
-    fields.forEach((field) => {
-      field.disabled = field.value.trim() === "";
-    });
-  });
-  // Bấm nút Quay lại của trình duyệt thì trang được lấy từ bộ nhớ, ô vừa khóa phải mở ra.
-  window.addEventListener("pageshow", () => fields.forEach((field) => {
-    field.disabled = false;
-  }));
-})();
 
 // Đếm ngược tới thời điểm server ghi trong data-end (hết tháng theo giờ Việt Nam).
 (function () {
