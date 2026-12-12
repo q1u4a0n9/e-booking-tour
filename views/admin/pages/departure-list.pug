@@ -96,7 +96,9 @@ block main
               - const d = row.departure
               - const booked = d.seats - d.stock
               - const pct = d.seats ? Math.round(booked / d.seats * 100) : 0
-              - const st = STATUS[d.status] || [d.status, "badge-gray"]
+              //- Đang mở bán mà đã qua hạn nhận đặt (R07): khách thấy "Hết hạn đặt", trang quản trị hiện giống vậy.
+              - const pastDeadline = d.status === "open" && new Date(d.bookingDeadline).getTime() < Date.now()
+              - const st = pastDeadline ? ["Hết hạn đặt", "badge-gray"] : (STATUS[d.status] || [d.status, "badge-gray"])
               tr(class=(d.status === "cancelled" ? "is-muted" : null))
                 td
                   b.mono= d.code

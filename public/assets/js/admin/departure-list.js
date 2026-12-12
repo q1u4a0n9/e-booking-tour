@@ -20,6 +20,14 @@
     const add = 7 + ((6 - today.getDay() + 7) % 7);
     return new Date(today.getTime() + add * DAY).toISOString().slice(0, 10);
   };
+  // Ngày đi sớm nhất còn bán được (R07: trong nước + 3 ngày, nước ngoài + 15 ngày), server tính sẵn theo giờ Việt Nam.
+  const earliestDate = template ? template.earliestDate : "";
+  const showDate = (text) => text.split("-").reverse().join("/");
+  // Thứ Bảy gần nhất từ ngày text trở đi (gợi ý ngày đi mặc định).
+  const saturdayFrom = (text) => {
+    const date = new Date(`${text}T00:00:00Z`);
+    return addDays(text, (6 - date.getUTCDay() + 7) % 7);
+  };
   // "1.500.000" hoặc "1500000" → 1500000; ô trống → "".
   const parseMoney = (value) => {
     const digits = String(value).replace(/[^\d]/g, "");
@@ -107,7 +115,8 @@
       fill(editing);
     } else {
       $("departure-title").textContent = "Thêm lịch khởi hành";
-      const start = nextSaturday();
+      const suggested = nextSaturday();
+      const start = earliestDate && suggested < earliestDate ? saturdayFrom(earliestDate) : suggested;
       $("d-date").value = start;
       $("d-return").value = addDays(start, (template.days || 1) - 1);
       $("d-repeat").checked = false;
@@ -118,6 +127,7 @@
     }
     watchLocations();
     // Sửa: không đổi ngày đi, ngày về (mã lịch sinh theo ngày đi), không có ô lặp lại.
+    $("d-date").min = editing ? "" : earliestDate;
     $("d-date").readOnly = Boolean(editing);
     $("d-return").readOnly = Boolean(editing);
     $("d-repeat-box").hidden = Boolean(editing);
@@ -151,7 +161,13 @@
   const money = (message) => ({ validator: (value) => /^[\d.\s]*$/.test(value), errorMessage: message });
   const validation = new JustValidate("#departure-form");
   validation
-    .addField("#d-date", [{ rule: "required", errorMessage: "Vui lòng chọn ngày đi!" }])
+    .addField("#d-date", [
+      { rule: "required", errorMessage: "Vui lòng chọn ngày đi!" },
+      {
+        validator: (value) => Boolean(editing) || !earliestDate || value >= earliestDate,
+        errorMessage: `Hạn nhận đặt sẽ qua mất, ngày đi sớm nhất là ${earliestDate ? showDate(earliestDate) : ""}!`
+      }
+    ])
     .addField("#d-return", [
       { rule: "required", errorMessage: "Vui lòng chọn ngày về!" },
       { validator: (value) => !$("d-date").value || value >= $("d-date").value, errorMessage: "Ngày về phải từ ngày đi trở đi!" }
@@ -215,7 +231,7 @@
       }
       // Lỗi của một ô báo ngay dưới ô đó, lỗi khác hiện thông báo nổi.
       const fieldOf = [
-        [/Ngày đi|Trùng ngày/, "#d-date"], [/Ngày về/, "#d-return"], [/số chỗ|Số chỗ|chỗ được đặt/, "#d-seats"],
+        [/Ngày đi|Trùng ngày|ngày đi sớm nhất/, "#d-date"], [/Ngày về/, "#d-return"], [/số chỗ|Số chỗ|chỗ được đặt/, "#d-seats"],
         [/Giá bán người lớn/, "#p-adult-new"], [/Giá bán trẻ em/, "#p-child-new"], [/Giá bán em bé/, "#p-baby-new"],
         [/Giá người lớn/, "#p-adult"]
       ].find(([pattern]) => pattern.test(data.message));
