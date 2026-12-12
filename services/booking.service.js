@@ -17,6 +17,7 @@ const { unavailableReason } = require("../helpers/departure-row.helper");
 const { renderEmail, siteUrl } = require("../helpers/email-template.helper");
 const fmt = require("../helpers/format.helper");
 const labels = require("../helpers/order-label.helper");
+const { bankTransfer } = require("../helpers/vietqr.helper");
 const {
   MAX_GUESTS, priceOf, seatsOf, depositOf, canDeposit, daysLeft, earliestDateOf, remainingDueDateOf,
   holdExpiresAtOf, ageGroupOf, isOnline
@@ -254,6 +255,43 @@ const notifyHold = async (order) => {
   } catch (error) {
     console.error(`Không gửi được email giữ chỗ đơn ${order.code}:`, error.message);
   }
+};
+
+// ---------- Xem đơn: trang đặt thành công, tra cứu đơn (CLS-04: lookup(code, phone); UC06) ----------
+
+// Mã đơn "OD" + 10 số, SĐT 10 số bắt đầu bằng 0. Ép kiểu chuỗi trước khi đưa vào câu truy vấn (Y4: không để object
+// như { "$ne": "" } lọt vào filter Mongo).
+const normalizeCode = (code) => (typeof code === "string" ? code.trim().toUpperCase() : "");
+const normalizePhone = (phone) => (typeof phone === "string" ? phone.replace(/\s/g, "") : "");
+const CODE_PATTERN = /^OD\d{10}$/;
+const PHONE_PATTERN = /^0\d{9}$/;
+
+// Đơn khớp CẢ mã đơn và SĐT đã dùng khi đặt (UC06 bước 2), kèm lịch khởi hành (mã lịch, phương tiện, tour), điểm đón
+// và hành khách; không khớp thì null (luồng 2a: không nói rõ thông tin nào sai).
+module.exports.lookup = async (code, phone) => {
+  const cleanCode = normalizeCode(code);
+  const cleanPhone = normalizePhone(phone);
+  if (!CODE_PATTERN.test(cleanCode) || !PHONE_PATTERN.test(cleanPhone)) {
+    return null;
+  }
+  return Order.findOne({ code: cleanCode, phone: cleanPhone })
+    .populate({ path: "items.departureId", select: "code departureDate returnDate outbound inbound meetingPoint meetingTime tourId", populate: { path: "tourId", select: "name slug domestic" } })
+    .populate("items.locationFromId", "name")
+    .populate({ path: "passengers", options: { sort: { createdAt: 1 } } });
+};
+
+// Thông tin chuyển khoản cho khoản khách cần trả (R19, UC06 bước 3, UC04 bước 10): đơn chuyển khoản đang "Chờ thanh
+// toán", hoặc đơn "Đã cọc" chưa quá hạn chót trả phần còn lại. Số tài khoản lấy từ cài đặt website (UC26), kèm mã
+// VietQR có sẵn số tiền và nội dung = mã đơn. Không thuộc các trường hợp đó, hoặc chưa cấu hình ngân hàng: null.
+module.exports.transferInfo = async (order, now = new Date()) => {
+  const waitingTransfer = order.status === "pending_payment" && order.paymentMethod === "bank" && order.holdExpiresAt > now;
+  const finalDue = order.finalDueDate();
+  const depositOpen = order.paymentStatus === "deposit" && ["pending_confirm", "confirmed"].includes(order.status) && finalDue && finalDue > now;
+  const amount = order.amountDue();
+  if ((!waitingTransfer && !depositOpen) || amount <= 0) {
+    return null;
+  }
+  return bankTransfer(await SettingWebsiteInfo.current(), amount, order.code);
 };
 
 module.exports.SeatNotEnoughError = SeatNotEnoughError;

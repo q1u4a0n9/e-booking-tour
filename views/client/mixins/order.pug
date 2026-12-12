@@ -1,0 +1,64 @@
+//- Các khối hiện một đơn ở trang khách (Đặt tour thành công, Tra cứu đơn), chuyển từ FE-preview/assets/js/client/payment.js
+//- và order-lookup.js. view: toOrderView (helpers/order-view.helper.js); transfer: BookingService.transferInfo.
+
+//- Nhãn trạng thái, ví dụ "Chờ thanh toán" màu cam.
+mixin status-badge(label)
+  span(class=`badge badge-${label.color}`)= label.text
+
+//- Đồng hồ đếm ngược hạn giữ chỗ; public/assets/js/client/order.js chạy từng giây.
+mixin countdown(deadline, label)
+  span.countdown
+    i.fa-regular.fa-clock
+    | #{label} #[span(data-countdown=deadline.toISOString()) --:--]
+
+//- Bảng các tour đã đặt.
+mixin order-items(view)
+  .table-wrap
+    table.table-simple
+      thead
+        tr
+          th Tour, lịch
+          th Khởi hành tại
+          th Số khách
+          th.text-right Thành tiền
+      tbody
+        each item in view.items
+          tr
+            td
+              if item.link
+                a(href=item.link): b= item.tourName
+              else
+                b= item.tourName
+              br
+              span.muted
+                | #{item.dates}
+                if item.departureCode
+                  |  · #[span.mono= item.departureCode]
+              if item.legs.length
+                .leg-list.is-compact
+                  each leg in item.legs
+                    .inner-leg
+                      span= leg.label
+                      span= leg.text
+            td= item.location
+            td= item.guests
+            td.text-right.nowrap= fmt.money(item.total)
+
+//- Thông tin chuyển khoản + mã VietQR (R19). transfer.qr là ảnh SVG do thư viện qrcode tạo ở server (không chứa dữ liệu
+//- người dùng nhập ngoài mã đơn đã kiểm tra), nên hiện bằng !=.
+mixin bank-transfer(transfer)
+  .bank-transfer
+    if transfer.qr
+      .bank-qr(role="img" aria-label=`Mã VietQR chuyển ${fmt.money(transfer.amount)}, nội dung ${transfer.content}`)!= transfer.qr
+    dl.kv
+      dt Ngân hàng
+      dd= transfer.bankName
+      dt Số tài khoản
+      dd.mono= transfer.bankAccount
+      dt Chủ tài khoản
+      dd= transfer.bankOwner
+      dt Số tiền
+      dd.text-price= fmt.money(transfer.amount)
+      dt Nội dung
+      dd: b.mono= transfer.content
+  p.form-hint Quét mã VietQR bằng ứng dụng ngân hàng là đúng số tiền và nội dung #[b.mono= transfer.content]. Chuyển tay thì ghi đúng mã đơn trong nội dung để kế toán xác nhận nhanh.

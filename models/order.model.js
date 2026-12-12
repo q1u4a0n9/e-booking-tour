@@ -80,6 +80,10 @@ const schema = new mongoose.Schema({
 
 schema.plugin(auditPlugin); // kế thừa AuditableEntity: createdBy = nhân viên tạo hộ (UC18), rỗng khi khách tự đặt
 
+// Hành khách của đơn (quan hệ Order 1 – 0..* Passenger trong CLS-01): populate("passengers") đọc collection passengers
+// theo orderId, không lưu thêm gì trong đơn.
+schema.virtual("passengers", { ref: "Passenger", localField: "_id", foreignField: "orderId" });
+
 // Bản Thiết kế mục 2.4.
 schema.index({ code: 1 }, { unique: true });                       // tra cứu đơn, không trùng mã
 schema.index({ status: 1, holdExpiresAt: 1 });                     // Bộ hẹn giờ tìm đơn quá hạn mỗi phút (UC09)

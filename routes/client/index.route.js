@@ -31,9 +31,12 @@ router.post("/contact/create", validate(contactValidate.subscribe), asyncHandler
 // Đặt tour (UC04): trang Đặt tour, tạo đơn và giữ chỗ.
 router.get("/checkout", orderController.checkout);
 router.post("/order/create", validate(orderValidate.create), asyncHandler(orderController.create));
+router.get("/order/success", asyncHandler(orderController.success));
+// Thanh toán online: GĐ5 chỉ có trang "đang xây dựng", GĐ6 nối VNPay, ZaloPay (SEQ-03).
+router.get("/order/payment-vnpay", asyncHandler(orderController.paymentPending("VNPay")));
+router.get("/order/payment-zalopay", asyncHandler(orderController.paymentPending("ZaloPay")));
 
 // Chưa làm: hiện trang "đang xây dựng". Làm xong mục nào thì thay bằng route thật.
-router.get("/order/success", comingSoonController.show({ title: "Đặt tour thành công" }));
 router.get("/order/lookup", comingSoonController.show({ title: "Tra cứu đơn", menu: "lookup" }));
 
 module.exports = router;
