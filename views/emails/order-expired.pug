@@ -1,0 +1,16 @@
+//- Email báo đơn hết hạn giữ chỗ (UC09 bước 4, UC10). Biến: order, website, labels, fmt, searchUrl.
+extends layout.pug
+
+block content
+  p Xin chào #{order.fullName},
+  p
+    | Đơn
+    b(style="font-family:Consolas,monospace")  #{order.code}
+    |  đã quá hạn giữ chỗ (#{fmt.dateTime(order.holdExpiresAt)}) mà chưa được thanh toán, nên hệ thống đã tự hủy đơn và trả lại chỗ.
+  ul(style="padding-left:18px")
+    each item in order.items
+      li #{item.tourName} – khởi hành #{fmt.date(item.departureDate)} (#{labels.guestText(item)})
+  p Nếu vẫn muốn đi, bạn có thể đặt lại trên website (số chỗ và giá có thể đã thay đổi).
+  p
+    a(href=searchUrl style="display:inline-block;background:#0b7a75;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px") Xem các tour
+  p(style="color:#6b7280") Nếu bạn đã chuyển khoản cho đơn này, vui lòng gọi #{website.phone} để được hỗ trợ.

@@ -15,6 +15,7 @@ const Tour = require("../../models/tour.model");
 const Departure = require("../../models/departure.model");
 const Order = require("../../models/order.model");
 const Passenger = require("../../models/passenger.model");
+const bookingService = require("../../services/booking.service");
 
 const URL = process.env.TEST_MONGO_URL;
 const DAY = 86400000;
@@ -113,6 +114,47 @@ describeDb("Tranh chỗ cuối với MongoDB replica set thật (SEQ-02)", () =>
     expect((await Departure.findById(a._id)).stock).toBe(10);
     expect((await Departure.findById(b._id)).stock).toBe(1);
     expect(await Order.countDocuments({ phone: "0900000500" })).toBe(0);
+  });
+
+  test("ExpireHolds_DonQuaHan_HetHanTraChoLichHetChoVeMoBan", async () => {
+    // Arrange: lịch còn 2 chỗ, khách đặt cả 2 (lịch "Hết chỗ"), rồi để quá hạn giữ chỗ (UC09)
+    const dep = await departure(36, 2);
+    const res = await book(700, [[dep, 2]]);
+    expect(res.status).toBe(200);
+    expect((await Departure.findById(dep._id)).status).toBe("full");
+    await Order.updateOne({ code: res.body.order.code }, { $set: { holdExpiresAt: new Date(Date.now() - 60000) } });
+
+    // Act
+    const count = await bookingService.expireHolds();
+
+    // Assert: SEQ-04 – "Hết hạn", trả đủ 2 chỗ, lịch về "Mở bán", có lịch sử
+    expect(count).toBeGreaterThanOrEqual(1);
+    const order = await Order.findOne({ code: res.body.order.code });
+    expect(order.status).toBe("expired");
+    expect(order.history.map((h) => h.toStatus)).toContain("expired");
+    const after = await Departure.findById(dep._id);
+    expect(after.stock).toBe(2);
+    expect(after.status).toBe("open");
+    // Chạy lại không trả chỗ lần hai
+    await bookingService.expireHolds();
+    expect((await Departure.findById(dep._id)).stock).toBe(2);
+  });
+
+  test("ExpireHolds_DonVuaDuocThanhToan_KhongHuyKhongTraCho", async () => {
+    // Arrange: đơn quá hạn nhưng vừa được thanh toán (GĐ6 đổi sang "Chờ xác nhận") ngay trước lúc job chạy (luồng 2a)
+    const dep = await departure(37, 5);
+    const res = await book(800, [[dep, 1]]);
+    await Order.updateOne({ code: res.body.order.code }, { $set: { holdExpiresAt: new Date(Date.now() - 60000) } });
+    const stale = await Order.findOne({ code: res.body.order.code }); // job đã đọc đơn khi còn "Chờ thanh toán"
+    await Order.updateOne({ _id: stale._id }, { $set: { status: "pending_confirm", paymentStatus: "paid" } });
+
+    // Act: Order.expire với bản đọc cũ – điều kiện status = pending_payment không còn khớp
+    const expired = await stale.expire(null);
+
+    // Assert
+    expect(expired).toBe(false);
+    expect((await Order.findById(stale._id)).status).toBe("pending_confirm");
+    expect((await Departure.findById(dep._id)).stock).toBe(4);
   });
 
   test("HaiDonNhieuDongTranhNhau_KhongBaoGioGiuMotNua", async () => {

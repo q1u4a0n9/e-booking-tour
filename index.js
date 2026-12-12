@@ -6,6 +6,7 @@ require("dotenv").config();
 const app = require("./app");
 const database = require("./config/database");
 const Departure = require("./models/departure.model");
+const expireHoldJob = require("./jobs/expire-hold.job");
 
 const port = process.env.PORT || 3000;
 
@@ -32,6 +33,9 @@ const start = async () => {
   app.listen(port, () => {
     console.log(`Website đang chạy trên cổng ${port}`);
   });
+
+  // Bộ hẹn giờ (Thiết kế 3.1, tầng Jobs): mỗi phút hủy đơn quá hạn giữ chỗ và trả chỗ (UC09).
+  expireHoldJob.start();
 
   keepAwakeOnRender();
 };

@@ -294,5 +294,64 @@ module.exports.transferInfo = async (order, now = new Date()) => {
   return bankTransfer(await SettingWebsiteInfo.current(), amount, order.code);
 };
 
+// ---------- Hủy đơn quá hạn giữ chỗ (CLS-04: expireHolds(): Number; UC09, SEQ-04) ----------
+
+const EXPIRE_BATCH = 200; // mỗi lần chạy xử lý tối đa 200 đơn (một phút một lần là đủ cho một công ty nhỏ)
+
+// Một đơn: đổi "Hết hạn" và trả chỗ từng dòng trong MỘT transaction (SEQ-04, Thiết kế 2.5). Đơn không còn "Chờ thanh
+// toán" (vừa được thanh toán) thì Order.expire trả false: bỏ qua, không trả chỗ (luồng 2a).
+const expireOne = async (order, now) => {
+  const session = await mongoose.startSession();
+  try {
+    let expired = false;
+    await session.withTransaction(async () => {
+      expired = await order.expire(session, now);
+      if (expired) {
+        for (const item of order.items) {
+          await departureService.release(item, session); // cộng trả chỗ; lịch "Hết chỗ" có chỗ lại thì về "Mở bán"
+        }
+      }
+    });
+    return expired;
+  } finally {
+    await session.endSession();
+  }
+};
+
+// Bộ hẹn giờ gọi mỗi phút (ExpireHoldJob.run). Tìm đơn "Chờ thanh toán" đã qua hạn giữ chỗ (index { status,
+// holdExpiresAt }), hủy từng đơn rồi gửi email báo hết hạn (UC10). Một đơn lỗi không làm dừng các đơn khác.
+// Trả số đơn đã chuyển "Hết hạn".
+// Luồng 2b (đơn đã được ghi nhận một phần tiền dưới mức cọc thì tạo yêu cầu hoàn, R16): GĐ6 có Payment, GĐ7 có
+// Refund mới làm được; GĐ5 chưa ghi nhận được tiền nên paidAmount luôn bằng 0.
+module.exports.expireHolds = async (now = new Date()) => {
+  const orders = await Order.find({ status: "pending_payment", holdExpiresAt: { $lt: now } })
+    .sort({ holdExpiresAt: 1 })
+    .limit(EXPIRE_BATCH);
+  let count = 0;
+  for (const order of orders) {
+    try {
+      if (await expireOne(order, now)) {
+        count += 1;
+        await notifyExpired(order);
+      }
+    } catch (error) {
+      console.error(`Không hủy được đơn quá hạn ${order.code}:`, error.message);
+    }
+  }
+  return count;
+};
+
+// Email báo đơn hết hạn (UC09 bước 4, UC10). Lỗi gửi chỉ ghi log.
+const notifyExpired = async (order) => {
+  try {
+    const website = await SettingWebsiteInfo.current();
+    const html = renderEmail("order-expired", { title: `Đơn ${order.code} đã hết hạn giữ chỗ`, order, website, labels, fmt, searchUrl: `${siteUrl()}/search` });
+    await emailService.send(order.email, `Đơn ${order.code} đã hết hạn giữ chỗ`, html);
+    await Order.updateOne({ _id: order._id }, { $push: { history: { kind: "email", note: "Đã gửi email báo đơn hết hạn", createdAt: new Date() } } });
+  } catch (error) {
+    console.error(`Không gửi được email hết hạn đơn ${order.code}:`, error.message);
+  }
+};
+
 module.exports.SeatNotEnoughError = SeatNotEnoughError;
 module.exports.newCode = newCode;

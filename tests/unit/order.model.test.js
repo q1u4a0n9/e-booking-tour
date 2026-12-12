@@ -114,3 +114,36 @@ describe("Order – phương thức (CLS-01)", () => {
     expect(new Order(valid({ paymentType: "full" })).finalDueDate()).toBeNull();
   });
 });
+
+describe("Order.expire – đơn quá hạn giữ chỗ (CLS-01, SEQ-04, UC09)", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  test("expire_VanChoThanhToan_LenhCoDieuKienGhiLichSuTraTrue", async () => {
+    // Arrange
+    const updateOne = jest.spyOn(Order, "updateOne").mockResolvedValue({ modifiedCount: 1 });
+    const order = new Order(valid({ holdExpiresAt: new Date("2026-12-12T03:00:00Z") }));
+    const now = new Date("2026-12-12T03:01:00Z");
+
+    // Act
+    const ok = await order.expire("phien", now);
+
+    // Assert: điều kiện status = pending_payment nằm trong lệnh ghi (đơn vừa thanh toán thì không khớp)
+    expect(ok).toBe(true);
+    const [filter, update, options] = updateOne.mock.calls[0];
+    expect(filter).toEqual({ _id: order._id, status: "pending_payment", holdExpiresAt: { $lte: now } });
+    expect(update.$set).toEqual({ status: "expired" });
+    expect(update.$push.history).toMatchObject({ kind: "status", fromStatus: "pending_payment", toStatus: "expired", createdAt: now });
+    expect(options).toEqual({ session: "phien" });
+    expect(order.status).toBe("expired");
+  });
+
+  test("expire_DonVuaDuocThanhToan_TraFalseKhongDoi", async () => {
+    // Arrange: luồng 2a
+    jest.spyOn(Order, "updateOne").mockResolvedValue({ modifiedCount: 0 });
+    const order = new Order(valid());
+
+    // Act + Assert
+    expect(await order.expire("phien")).toBe(false);
+    expect(order.status).toBe("pending_payment");
+  });
+});

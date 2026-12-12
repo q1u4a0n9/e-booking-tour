@@ -1,7 +1,7 @@
 // Unit test BookingService.createOrder (UC04, SEQ-01): kiểm tra quy tắc, giá lúc đặt, giữ chỗ từng dòng trong
 // transaction, thiếu chỗ thì không tạo đơn. Model và transaction là giả; chạy thật nhiều người cùng đặt với MongoDB
 // replica set ở tests/api/booking-race.api.test.js.
-jest.mock("../../services/departure.service", () => ({ reserve: jest.fn() }));
+jest.mock("../../services/departure.service", () => ({ reserve: jest.fn(), release: jest.fn() }));
 jest.mock("../../services/email.service", () => ({ send: jest.fn() }));
 
 const mongoose = require("mongoose");
@@ -350,5 +350,69 @@ describe("BookingService.transferInfo – khi nào hiện thông tin chuyển kh
     } else {
       expect(result).toMatchObject({ amount, content: "OD2612120417", bankAccount: "0011001234567" });
     }
+  });
+});
+
+describe("BookingService.expireHolds – hủy đơn quá hạn giữ chỗ (UC09, SEQ-04)", () => {
+  const pending = (code, extra = {}) => {
+    const order = new Order({
+      code, fullName: "An", phone: "0912345678", email: "an@x.test", agreedTerms: true,
+      items: [
+        { departureId: new mongoose.Types.ObjectId(), tourName: "Sa Pa", departureDate: new Date(now.getTime() + 20 * DAY), locationFromId: hn._id, quantityAdult: 2, quantityChildren: 1, priceAdult: 1, priceChildren: 1, priceBaby: 1 },
+        { departureId: new mongoose.Types.ObjectId(), tourName: "Hà Giang", departureDate: new Date(now.getTime() + 25 * DAY), locationFromId: hn._id, quantityAdult: 1, priceAdult: 1, priceChildren: 1, priceBaby: 1 }
+      ],
+      subTotal: 4, total: 4, paymentMethod: "vnpay", paymentType: "full", holdExpiresAt: new Date(now.getTime() - 60000), ...extra
+    });
+    jest.spyOn(order, "expire").mockResolvedValue(true);
+    return order;
+  };
+
+  test("expireHolds_HaiDonQuaHan_HuyTrongTransactionTraChoTungDongVaGuiEmail", async () => {
+    // Arrange
+    const a = pending("OD2612120001");
+    const b = pending("OD2612120002");
+    const find = jest.spyOn(Order, "find").mockReturnValue(chain([a, b]));
+
+    // Act
+    const count = await bookingService.expireHolds(now);
+
+    // Assert: tìm đơn "Chờ thanh toán" đã qua hạn; mỗi đơn một transaction; trả chỗ cả 2 dòng
+    expect(count).toBe(2);
+    expect(find).toHaveBeenCalledWith({ status: "pending_payment", holdExpiresAt: { $lt: now } });
+    expect(withTransaction).toHaveBeenCalledTimes(2);
+    expect(a.expire).toHaveBeenCalledWith(expect.anything(), now);
+    expect(departureService.release).toHaveBeenCalledTimes(4);
+    expect(departureService.release.mock.calls[0][0]).toMatchObject({ quantityAdult: 2, quantityChildren: 1 });
+    expect(emailService.send).toHaveBeenCalledWith("an@x.test", "Đơn OD2612120001 đã hết hạn giữ chỗ", expect.stringContaining("OD2612120001"));
+  });
+
+  test("expireHolds_DonVuaDuocThanhToan_BoQuaKhongTraCho", async () => {
+    // Arrange: luồng 2a – Order.expire không khớp điều kiện
+    const a = pending("OD2612120001");
+    a.expire.mockResolvedValue(false);
+    jest.spyOn(Order, "find").mockReturnValue(chain([a]));
+
+    // Act
+    const count = await bookingService.expireHolds(now);
+
+    // Assert
+    expect(count).toBe(0);
+    expect(departureService.release).not.toHaveBeenCalled();
+    expect(emailService.send).not.toHaveBeenCalled();
+  });
+
+  test("expireHolds_MotDonLoi_VanXuLyDonKhacVaGhiLog", async () => {
+    // Arrange
+    const a = pending("OD2612120001");
+    const b = pending("OD2612120002");
+    a.expire.mockRejectedValue(new Error("mất kết nối"));
+    jest.spyOn(Order, "find").mockReturnValue(chain([a, b]));
+
+    // Act
+    const count = await bookingService.expireHolds(now);
+
+    // Assert
+    expect(count).toBe(1);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("OD2612120001"), "mất kết nối");
   });
 });
