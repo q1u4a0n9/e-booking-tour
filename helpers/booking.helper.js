@@ -75,6 +75,17 @@ const cancelFeePercent = (daysLeft) => {
   return row ? row.percent : 100;
 };
 
+// Bảng phí hủy để hiện cho khách (chi tiết tour, popup ở footer): sinh từ chính CANCEL_FEE_TABLE dùng để
+// tính phí, nên chữ trên trang không bao giờ lệch với số tiền bị trừ. [{ label, percent }]
+const cancelPolicyRows = () => {
+  const rows = CANCEL_FEE_TABLE.map((row, index) => ({
+    label: index === 0 ? `Từ ${row.minDays} ngày trở lên` : `Từ ${row.minDays} đến ${CANCEL_FEE_TABLE[index - 1].minDays - 1} ngày`,
+    percent: row.percent
+  }));
+  rows.push({ label: `Dưới ${CANCEL_FEE_TABLE[CANCEL_FEE_TABLE.length - 1].minDays} ngày`, percent: 100 });
+  return rows;
+};
+
 // Phí hủy và số tiền hoàn lại: phần đã trả vượt phí thì được hoàn (R17).
 const cancelFee = (total, paidAmount, daysLeft) => {
   const percent = cancelFeePercent(daysLeft);
@@ -103,6 +114,7 @@ module.exports = {
   depositOf,
   canDeposit,
   cancelFeePercent,
+  cancelPolicyRows,
   cancelFee,
   seatsOf,
   hasEnoughSeats

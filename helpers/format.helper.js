@@ -19,8 +19,8 @@ module.exports.dateTime = (value) => (valid(value)
   ? `${dateFormat.format(new Date(value))} ${timeFormat.format(new Date(value))}`
   : "");
 
-// T7, CN...
-module.exports.weekday = (value) => (valid(value) ? weekdayFormat.format(new Date(value)) : "");
+// T7, CN... (Node trả "Th 7", viết gọn như FE-preview để không xuống dòng trong bảng lịch)
+module.exports.weekday = (value) => (valid(value) ? weekdayFormat.format(new Date(value)).replace(/^Th /, "T") : "");
 
 // 17.850.000 (số nguyên VND, dấu chấm ngăn cách hàng nghìn)
 module.exports.num = (value) => Number(value || 0).toLocaleString("vi-VN");

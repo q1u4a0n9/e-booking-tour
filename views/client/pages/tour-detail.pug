@@ -1,0 +1,116 @@
+//- Chi tiết tour (màn hình C3, UC02; lớp TourDetailPage trong CLS-03), chuyển từ FE-preview/tour-detail.html.
+//- Biến từ TourController.detail: tour, images, rows (lịch khởi hành), months, month (tháng mở sẵn),
+//- selectedId (lịch mở sẵn), from (giá "từ"), breadcrumb; cancelPolicy (app.locals).
+extends ../layouts/default.pug
+include ../mixins/breadcrumb.pug
+include ../mixins/departure.pug
+include ../mixins/cancel-policy.pug
+
+block main
+  +box-breadcrumb(tour.name, breadcrumb)
+
+  .section-10
+    .container
+      .inner-wrap#tour-detail(data-selected=selectedId data-name=tour.name)
+        .inner-left
+          if images.length
+            .box-gallery#gallery
+              .inner-main
+                img#gallery-main(alt=tour.name src=images[0])
+              if images.length > 1
+                .inner-thumbs
+                  each src, index in images
+                    button(type="button" data-src=src class=(index === 0 ? "active" : null) aria-label=`Xem ảnh ${index + 1}`)
+                      img(alt="" src=src loading="lazy")
+
+          .box-departures#lich-khoi-hanh
+            .inner-head
+              h2.inner-title Lịch khởi hành
+              if rows.length
+                span.inner-note Giá cho 1 khách · em bé không chiếm chỗ
+            if rows.length
+              .month-tabs#month-tabs(role="group" aria-label="Chọn tháng")
+                each item in months
+                  button(type="button" data-month=item.key aria-pressed=(item.key === month ? "true" : "false") class=(item.key === month ? "active" : null))
+                    | Tháng #{item.label}
+                    small (#{item.count})
+              .departure-list#dep-list
+                each row in rows
+                  +departure-item(row, row.month === month, tour.domestic ? 3 : 15)
+            else
+              .empty
+                i.fa-regular.fa-calendar
+                p Chưa có lịch khởi hành, vui lòng quay lại sau hoặc gọi #[b= site.phone].
+
+          //- Nội dung soạn bằng TinyMCE, đã làm sạch bằng cleanHtml khi lưu (CatalogService.saveTour) nên hiện bằng !=
+          .box-tour-info#box-info
+            .inner-title Thông Tin Tour
+            .inner-content!= tour.information
+            .inner-read-more(hidden)
+              button.button-outline#read-more(type="button") Xem tất cả
+          .box-tour-schedule
+            .inner-title-main Lịch Trình Tour
+            .inner-list
+              each day in tour.schedules
+                .inner-item
+                  .inner-title= day.title
+                  if day.description
+                    .inner-content!= day.description
+          .box-panel.box-policy#chinh-sach-huy
+            h2.inner-title Chính Sách Hủy Tour
+            +cancel-policy(cancelPolicy)
+
+        .inner-right
+          .box-tour-detail
+            .inner-title-main Chuyến Đi Của Bạn
+            .inner-product
+              if tour.avatar
+                .inner-image
+                  img(alt="" src=tour.avatar)
+              .inner-info
+                .inner-title= tour.name
+                .inner-rating
+                  .inner-number Tour #{tour.domestic ? "trong nước" : "nước ngoài"}
+            -
+              const meta = [
+                ["fa-ticket-simple", "Mã Tour:", tour.code],
+                ["fa-calendar-days", "Thời Gian:", tour.time],
+                ["fa-location-dot", "Khởi hành từ:", tour.locations.map((city) => city.name).join(", ")],
+                ["fa-flag", "Điểm đến:", tour.destination],
+                ["fa-car", "Phương Tiện:", tour.vehicle]
+              ].filter((item) => item[2]);
+            .inner-meta
+              each item in meta
+                .inner-item
+                  i(class=`fa-solid ${item[0]}`)
+                  span= item[1]
+                  span.inner-highlight= item[2]
+            if from.price !== null
+              .inner-from
+                .inner-label
+                  | Giá từ
+                  if from.oldPrice
+                    |  #[span.text-old= fmt.money(from.oldPrice)]
+                .text-price #{fmt.money(from.price)} #[span.inner-per / khách]
+              button.btn.btn-primary.btn-block(type="button" data-go-dates)
+                i.fa-solid.fa-calendar-check
+                | Chọn ngày
+              .inner-selected#selected-departure(hidden)
+                dl.kv
+                  dt Lịch đã chọn
+                  dd(data-field="dates")
+                  dt Mã lịch
+                  dd(data-field="code")
+                  dt Số khách
+                  dd(data-field="guests")
+                .sum-list
+                  .is-total
+                    span Tạm tính
+                    span.text-price(data-field="total")
+                button.inner-change(type="button" data-go-dates) Đổi ngày
+            else
+              .inner-from.muted= rows.length ? "Hiện không còn lịch nhận đặt" : "Chưa có lịch khởi hành"
+
+block scripts
+  script(src="/assets/js/client/quantity.js")
+  script(src="/assets/js/client/tour-detail.js")

@@ -1,0 +1,14 @@
+//- Bảng phí hủy tour theo R17. rows: cancelPolicyRows() (helpers/booking.helper.js), gắn ở app.locals.cancelPolicy.
+mixin cancel-policy(rows)
+  p Đơn chưa thanh toán: khách tự hủy trên trang Tra cứu đơn, không mất phí. Đơn đã cọc hoặc đã thanh toán: khách gửi yêu cầu hủy, nhân viên bán hàng duyệt, kế toán hoàn phần còn lại.
+  table.table-policy
+    thead
+      tr
+        th Thời điểm hủy (trước ngày đi)
+        th Phí hủy
+    tbody
+      each row in (rows || [])
+        tr
+          td= row.label
+          td #{row.percent}% giá tour
+  p.muted Phí tính trên tổng giá tour, theo số ngày từ lúc hủy tới ngày khởi hành sớm nhất của đơn. Công ty hủy lịch thì hoàn 100% số đã trả.

@@ -1,5 +1,5 @@
 // Unit test TourService (CLS-04, UC01): dữ liệu trang chủ. Model và DepartureService giả.
-jest.mock("../../models/tour.model", () => ({ find: jest.fn(), distinct: jest.fn() }));
+jest.mock("../../models/tour.model", () => ({ find: jest.fn(), findOne: jest.fn(), distinct: jest.fn() }));
 jest.mock("../../models/category.model", () => ({ find: jest.fn() }));
 jest.mock("../../models/city.model", () => ({ find: jest.fn() }));
 jest.mock("../../services/departure.service", () => ({ openByTours: jest.fn() }));
@@ -146,5 +146,28 @@ describe("TourService.search (UC01)", () => {
     // Assert
     expect(result.tours).toHaveLength(2);
     expect(result.pagination).toMatchObject({ page: 2, totalPage: 2, total: 8 });
+  });
+});
+
+describe("TourService.getDetail (UC02)", () => {
+  test("getDetail_TourHoatDong_TraTourVaDuongDanDanhMuc", async () => {
+    // Arrange
+    Tour.findOne.mockReturnValue(chain({ _id: "sapa", name: "Sa Pa", categoryId: "c2" }));
+
+    // Act
+    const { tour: found, path } = await tourService.getDetail("sa-pa-sp001");
+
+    // Assert: chỉ tìm tour đang hoạt động, chưa xóa
+    expect(Tour.findOne).toHaveBeenCalledWith({ status: "active", deleted: false, slug: "sa-pa-sp001" });
+    expect(found.name).toBe("Sa Pa");
+    expect(path.map((item) => item.slug)).toEqual(["tour-trong-nuoc", "tour-mien-bac"]);
+  });
+
+  test("getDetail_KhongCoHoacNgungBan_Bao404", async () => {
+    // Arrange (luồng 1a)
+    Tour.findOne.mockReturnValue(chain(null));
+
+    // Act + Assert
+    await expect(tourService.getDetail("khong-co")).rejects.toMatchObject({ status: 404 });
   });
 });

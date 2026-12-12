@@ -164,3 +164,19 @@ describe("priceOf – giá bán và giá gốc của một loại khách (R04)",
     expect(booking.priceOf(departure, "Baby")).toEqual({ price: 0, oldPrice: 500000 });
   });
 });
+
+describe("cancelPolicyRows – bảng phí hủy hiện cho khách (R17)", () => {
+  test("cancelPolicyRows_KhopVoiPhiDangTinh", () => {
+    // Act
+    const rows = booking.cancelPolicyRows();
+
+    // Assert: đúng chữ trong bản Phân tích, và đúng phần trăm mà cancelFeePercent trừ
+    expect(rows).toEqual([
+      { label: "Từ 15 ngày trở lên", percent: 10 },
+      { label: "Từ 7 đến 14 ngày", percent: 30 },
+      { label: "Từ 3 đến 6 ngày", percent: 50 },
+      { label: "Dưới 3 ngày", percent: 100 }
+    ]);
+    expect([15, 14, 6, 2].map(booking.cancelFeePercent)).toEqual(rows.map((row) => row.percent));
+  });
+});

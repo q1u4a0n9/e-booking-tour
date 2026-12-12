@@ -4,6 +4,7 @@ const express = require("express");
 const cookieParser = require("cookie-parser");
 const routes = require("./routes/index.route");
 const websiteDefault = require("./config/website");
+const { cancelPolicyRows } = require("./helpers/booking.helper");
 const { notFound, errorHandler } = require("./middlewares/error.middleware");
 const settingMiddleware = require("./middlewares/setting.middleware");
 const categoryMiddleware = require("./middlewares/category.middleware");
@@ -23,6 +24,9 @@ app.locals.settingWebsiteInfo = websiteDefault;
 
 // Hàm định dạng ngày giờ (giờ Việt Nam), tiền VND cho mọi view: fmt.date(d), fmt.money(n)...
 app.locals.fmt = require("./helpers/format.helper");
+
+// Bảng phí hủy tour R17 (popup "Chính sách hủy tour" ở footer, trang chi tiết tour).
+app.locals.cancelPolicy = cancelPolicyRows();
 
 // Render (và mọi máy chủ có proxy HTTPS phía trước) chuyển request tới app bằng HTTP,
 // kèm header X-Forwarded-Proto. Tin proxy đầu tiên để req.secure biết request gốc là HTTPS
