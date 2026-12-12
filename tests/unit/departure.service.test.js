@@ -537,4 +537,17 @@ describe("DepartureService.cartDetail – giá, chỗ, trạng thái mới nhấ
     expect(result.items[0].locationFrom).toBe(String(hn._id));
     expect(result.notices[0]).toContain("đã đổi thành Hà Nội");
   });
+
+  test("cartDetail_LichKhongConDiemDon_VanTraDongKhongLoi", async () => {
+    // Arrange: dữ liệu lỗi, lịch không còn điểm đón nào
+    const open = make(20);
+    Object.defineProperty(open, "locations", { value: [] });
+    Departure.find.mockImplementation(() => chain([open]));
+
+    // Act
+    const result = await departureService.cartDetail([line(open)], now);
+
+    // Assert
+    expect(result.items[0]).toMatchObject({ departureId: open.id, locationFrom: "", locations: [] });
+  });
 });
