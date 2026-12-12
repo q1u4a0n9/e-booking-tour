@@ -203,3 +203,102 @@ describe("fitQuantity – giảm số khách cho vừa số chỗ còn (UC03 lu�
     expect(booking.fitQuantity({ adult: 4, children: 2, baby: 6 }, 20)).toEqual({ adult: 4, children: 2, baby: 4 });
   });
 });
+
+// ---------- GĐ5: giữ chỗ, hạn trả, số tiền cần trả, loại khách theo tuổi ----------
+const vn = (text) => new Date(`${text}+07:00`); // "2026-12-12T09:00:00" giờ Việt Nam
+
+describe("holdExpiresAtOf – hạn giữ chỗ (R13)", () => {
+  test.each([
+    ["vnpay", 15], ["zalopay", 15], ["bank", 24 * 60], ["cash", 24 * 60]
+  ])("holdExpiresAtOf_%s_Giu %s phut", (method, minutes) => {
+    // Arrange
+    const now = vn("2026-12-12T09:00:00");
+
+    // Act
+    const result = booking.holdExpiresAtOf(method, now);
+
+    // Assert
+    expect(result.getTime() - now.getTime()).toBe(minutes * 60 * 1000);
+  });
+
+  test("isOnline_VnpayZalopayLaOnline_ChuyenKhoanTienMatKhong", () => {
+    // Act + Assert
+    expect(["vnpay", "zalopay", "bank", "cash"].map(booking.isOnline)).toEqual([true, true, false, false]);
+  });
+});
+
+describe("daysLeft – số ngày còn lại theo ngày giờ Việt Nam", () => {
+  test("daysLeft_TruaNay_DemTheoNgayKhongTheoGio", () => {
+    // Act + Assert: 23:00 ngày 10/12 vẫn là ngày 10 → đi 20/12 còn 10 ngày
+    expect(booking.daysLeft(vn("2026-12-20T00:00:00"), vn("2026-12-10T23:00:00"))).toBe(10);
+  });
+
+  test("daysLeft_KetHopCanDeposit_DungMoc10Ngay", () => {
+    // Act + Assert: R15 – còn đúng 10 ngày thì không được cọc, 11 ngày thì được
+    const now = vn("2026-12-10T08:00:00");
+    expect(booking.canDeposit(booking.daysLeft(vn("2026-12-20T00:00:00"), now))).toBe(false);
+    expect(booking.canDeposit(booking.daysLeft(vn("2026-12-21T00:00:00"), now))).toBe(true);
+  });
+});
+
+describe("earliestDateOf, remainingDueDateOf, finalDueDateOf – hạn trả phần còn lại (R15)", () => {
+  test("earliestDateOf_HaiDong_LayNgayDiSomNhat", () => {
+    // Arrange
+    const items = [{ departureDate: vn("2027-01-20T00:00:00") }, { departureDate: vn("2027-01-05T00:00:00") }];
+
+    // Act + Assert
+    expect(booking.earliestDateOf(items)).toEqual(vn("2027-01-05T00:00:00"));
+    expect(booking.earliestDateOf([])).toBeNull();
+  });
+
+  test("remainingDueDateOf_Di20Thang1_HetNgay10Thang1", () => {
+    // Act
+    const due = booking.remainingDueDateOf(vn("2027-01-20T00:00:00"));
+
+    // Assert: hết ngày (đi − 10) giờ Việt Nam
+    expect(due).toEqual(vn("2027-01-10T23:59:59.999"));
+  });
+
+  test("finalDueDateOf_HanTra10Thang1_HanChotHetNgay11Thang1", () => {
+    // Act + Assert: quá hạn được trả đến hết ngày (đi − 9); đơn trả đủ không có hạn
+    expect(booking.finalDueDateOf(vn("2027-01-10T23:59:59.999"))).toEqual(vn("2027-01-11T23:59:59.999"));
+    expect(booking.finalDueDateOf(null)).toBeNull();
+  });
+});
+
+describe("amountDue – số tiền cần trả lần tới (SEQ-03)", () => {
+  const order = (extra) => ({ status: "pending_payment", paymentStatus: "unpaid", paymentType: "deposit", total: 17850000, depositAmount: 12495000, paidAmount: 0, ...extra });
+
+  test.each([
+    ["ChuaTraChonCoc_70PhanTram", {}, 12495000],
+    ["ChuaTraChonTraDu_100PhanTram", { paymentType: "full", depositAmount: 0 }, 17850000],
+    ["KeToanGhiMotPhan_TruSoDaTra", { paidAmount: 5000000 }, 7495000],
+    ["DaCoc_PhanConLai", { status: "pending_confirm", paymentStatus: "deposit", paidAmount: 12495000 }, 5355000],
+    ["DaTraDu_0", { status: "confirmed", paymentStatus: "paid", paidAmount: 17850000 }, 0],
+    ["HetHan_0", { status: "expired" }, 0],
+    ["DaHuy_0", { status: "cancelled", paymentStatus: "deposit", paidAmount: 12495000 }, 0]
+  ])("amountDue_%s", (name, extra, expected) => {
+    // Act + Assert
+    expect(booking.amountDue(order(extra))).toBe(expected);
+  });
+});
+
+describe("ageAt, ageGroupOf – loại khách theo tuổi vào ngày đi (R06)", () => {
+  const trip = vn("2026-12-20T00:00:00");
+
+  test.each([
+    ["Du12TuoiDungNgayDi_NguoiLon", "2014-12-20", "adult"],
+    ["Thieu1NgayDu12_TreEm", "2014-12-21", "child"],
+    ["Du2Tuoi_TreEm", "2024-12-20", "child"],
+    ["Thieu1NgayDu2_EmBe", "2024-12-21", "baby"],
+    ["SinhSauNgayDi_Null", "2026-12-25", null]
+  ])("ageGroupOf_%s", (name, birthday, expected) => {
+    // Act + Assert
+    expect(booking.ageGroupOf(vn(`${birthday}T00:00:00`), trip)).toBe(expected);
+  });
+
+  test("ageAt_NgaySinhSai_Null", () => {
+    // Act + Assert
+    expect(booking.ageAt(new Date("abc"), trip)).toBeNull();
+  });
+});

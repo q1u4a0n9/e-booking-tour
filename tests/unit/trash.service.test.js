@@ -6,12 +6,14 @@ jest.mock("../../models/tour.model", () => ({ find: jest.fn(), aggregate: jest.f
 jest.mock("../../models/departure.model", () => ({
   find: jest.fn(), findOne: jest.fn(), countDocuments: jest.fn(), findOneAndDelete: jest.fn()
 }));
+jest.mock("../../models/order.model", () => ({ exists: jest.fn() }));
 jest.mock("../../models/city.model", () => ({}));
 jest.mock("../../models/account-admin.model", () => ({}));
 
 const Category = require("../../models/category.model");
 const Tour = require("../../models/tour.model");
 const Departure = require("../../models/departure.model");
+const Order = require("../../models/order.model");
 const catalogService = require("../../services/catalog.service");
 const departureService = require("../../services/departure.service");
 const { parseDateVN } = require("../../helpers/date.helper");
@@ -124,6 +126,20 @@ describe("Thùng rác danh mục", () => {
     // Assert
     expect(Category.updateMany).toHaveBeenCalledWith({ parentId: "c1" }, { parentId: null });
     expect(Category.deleteOne).toHaveBeenCalledWith({ _id: "c1", deleted: true });
+  });
+
+  test("destroy_LichDaCoDon_Bao409KhongXoa", async () => {
+    // Arrange: đề xuất #17 – xóa vĩnh viễn lịch kiểm thêm Order (mọi trạng thái)
+    Order.exists.mockResolvedValue({ _id: "o1" });
+    Departure.findOne.mockReturnValue(chain({ code: "HG001-201226" }));
+
+    // Act
+    const error = await departureService.destroy("d1").catch((e) => e);
+
+    // Assert
+    expect(error.status).toBe(409);
+    expect(error.message).toContain("không xóa vĩnh viễn được");
+    expect(Departure.findOneAndDelete).not.toHaveBeenCalled();
   });
 
   test("restoreVaDestroy_KhongCoTrongThungRac_Bao404", async () => {

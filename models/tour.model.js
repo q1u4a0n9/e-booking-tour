@@ -4,6 +4,7 @@
 const mongoose = require("mongoose");
 const auditPlugin = require("./plugins/audit.plugin");
 const { RECORD_STATUS } = require("../config/enum"); // enum RecordStatus (CLS-06)
+const Order = require("./order.model");
 // Nạp model được tham chiếu để populate tìm thấy.
 require("./category.model");
 require("./city.model");
@@ -50,15 +51,17 @@ schema.methods.isActive = function () {
   return this.status === "active" && !this.deleted;
 };
 
-// Tour đã có đơn chưa (CLS-01: hasOrders()). R08: tour đã có đơn không được xóa vĩnh viễn.
-// TẠM THỜI (GĐ3, chưa có Order – làm ở GĐ5): coi là "đã có đơn" khi một lịch khởi hành của tour
-// đã có người giữ chỗ (stock < seats). GĐ5 thay bằng truy vấn Order theo items.departureId để tính
-// cả đơn đã hủy, đã hết hạn (xem docs/de-xuat-sua-thiet-ke.md, đề xuất #13).
+// Tour đã có đơn chưa (CLS-01: hasOrders()). R08: tour đã có đơn không được xóa vĩnh viễn, chỉ chuyển
+// "Dừng hoạt động". Có đơn = có Order chứa một lịch khởi hành của tour, TÍNH CẢ đơn đã hủy, đã hết hạn
+// (đơn không bao giờ bị xóa, R20; xóa tour thì đơn cũ mất tên lịch để đối soát). Đề xuất #13: GĐ3 tạm dùng
+// "lịch có stock < seats", GĐ5 thay bằng truy vấn này (dùng index items.departureId của orders).
 schema.methods.hasOrders = async function () {
-  // Lấy model Departure qua mongoose (không require ở đầu file vì departure.model cũng require tour.model).
-  const Departure = this.model("Departure");
-  const found = await Departure.exists({ tourId: this._id, $expr: { $lt: ["$stock", "$seats"] } });
-  return Boolean(found);
+  // Departure lấy qua mongoose (không require ở đầu file vì departure.model cũng nạp tour.model).
+  const departureIds = await this.model("Departure").find({ tourId: this._id }).distinct("_id");
+  if (departureIds.length === 0) {
+    return false;
+  }
+  return Boolean(await Order.exists({ "items.departureId": { $in: departureIds } }));
 };
 
 module.exports = mongoose.model("Tour", schema, "tours");

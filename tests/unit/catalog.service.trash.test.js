@@ -1,4 +1,4 @@
-// Unit test thùng rác tour (UC15 bước 7, R08): listTrash, restore, destroy và Tour.hasOrders (tạm thời).
+// Unit test thùng rác tour (UC15 bước 7, R08): listTrash, restore, destroy (Tour.hasOrders là model giả).
 jest.mock("../../models/tour.model", () => ({ find: jest.fn(), findOne: jest.fn(), countDocuments: jest.fn(), deleteOne: jest.fn() }));
 jest.mock("../../models/departure.model", () => ({ deleteMany: jest.fn() }));
 jest.mock("../../models/category.model", () => ({}));
