@@ -23,12 +23,13 @@ UI -> CRC : approve()
 CRC -> CS : approve(id, staff)
 CS -> CR : findById(id)
 CR --> CS : cancelRequest
+note over CS : Mở transaction (session)
 CS -> CR : approve(staffId)
 CS -> ORD : findById(cancelRequest.orderId)
 ORD --> CS : order
 CS -> ORD : cancel(reason)
 loop Mỗi dòng đơn item
-  CS -> DS : release(item)
+  CS -> DS : release(item, session)
 end
 opt refundAmount > 0
   CS -> RS : create(order, refundAmount)

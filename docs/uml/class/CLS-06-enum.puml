@@ -36,6 +36,7 @@ enum PaymentKind #CFE8F7 {
   deposit
   full
   remaining
+  transfer
 }
 enum DepartureStatus #CFE8F7 {
   open

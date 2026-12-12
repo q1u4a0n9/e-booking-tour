@@ -24,18 +24,19 @@ end
 OC -> BS : createOrder(orderA)
 OC -> BS : createOrder(orderB)
 BS -> DS : reserve(itemA, sessionA)
-DS -> DEP : reserve(1)
+DS -> DEP : reserve(1, sessionA)
 note right of DEP
-  updateOne({ _id, status: "open", stock: { $gte: 1 } },
-            { $inc: { stock: -1 } })
+  updateOne({ _id, status: "open", deleted: false,
+              stock: { $gte: 1 } },
+            { $inc: { stock: -1 } }, { session })
   Mỗi lệnh "kiểm tra + trừ" chạy trọn vẹn
   trong một bước của CSDL (nguyên tử).
   Lệnh thứ hai chỉ chạy sau khi lệnh thứ nhất xong.
 end note
-DEP --> DS : true (còn 0 chỗ)
+DEP --> DS : true (còn 0 chỗ, chuyển "full")
 DS --> BS : true
 BS -> DS : reserve(itemB, sessionB)
-DS -> DEP : reserve(1)
+DS -> DEP : reserve(1, sessionB)
 DEP --> DS : false (stock = 0, không khớp điều kiện)
 DS --> BS : false
 BS -> ORD : create(orderA)

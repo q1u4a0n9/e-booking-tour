@@ -37,8 +37,12 @@ class Category {
   -parentId: ObjectId
   -position: Number
   -status: RecordStatus
+  -avatar: String
+  -description: String
   -slug: String
   +getChildren(): Category[]
+  {static} +activeTree(): Category[]
+  {static} +clearTreeCache(): void
 }
 
 class City {
@@ -49,13 +53,18 @@ class City {
 class Tour {
   -code: String
   -name: String
+  -slug: String
+  -categoryId: ObjectId
+  -position: Number
+  -status: RecordStatus
   -avatar: String
   -images: String[]
+  -locations: ObjectId[]
+  -destination: String
   -time: String
   -vehicle: String
+  -domestic: Boolean
   -information: String
-  -status: RecordStatus
-  -slug: String
   +isActive(): Boolean
   +hasOrders(): Boolean
 }
@@ -77,6 +86,7 @@ class TransportLeg {
 
 class Departure {
   -code: String
+  -tourId: ObjectId
   -departureDate: Date
   -returnDate: Date
   -bookingDeadline: Date
@@ -89,10 +99,13 @@ class Departure {
   -meetingPoint: String
   -meetingTime: String
   -note: String
+  -locations: ObjectId[]
   -status: DepartureStatus
   +isBookable(now: Date): Boolean
-  +reserve(qty): Boolean
-  +release(qty): void
+  {static} +bookableFilter(now: Date): Object
+  +reserve(qty, session): Boolean
+  +release(qty, session): void
+  {static} +syncFullStatus(id, session): void
 }
 
 class Order {

@@ -44,12 +44,12 @@ node "Render (Singapore, gói Free)" as HOST {
 database "MongoDB Atlas\n(replica set)" as DB
 cloud "Cloudinary" as CLD
 cloud "VNPay / ZaloPay\n(sandbox)" as PG
-cloud "Dịch vụ gửi email\nqua API HTTPS\n(chưa chốt)" as MAIL
+cloud "Gmail API\n(HTTPS, OAuth2)" as MAIL
 actor "Người dùng\n(trình duyệt)" as USER
 
 note bottom of MAIL
   Render Free chặn cổng SMTP 465/587,
-  nên trên server không gửi qua Gmail SMTP.
+  nên gửi thư qua Gmail API (cổng 443).
 end note
 
 DEV --> SRC

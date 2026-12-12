@@ -14,7 +14,7 @@ package "Phân hệ khách hàng" {
   class TourDetailPage <<Boundary>> #CFE8F7 {
     +selectDeparture(departureId): void
     +addToCart(): void
-    +bookNow(departureId): void
+    +bookNow(departureId, locationFrom, adult, children, baby): void
   }
   class CartPage <<Boundary>> #CFE8F7 {
     +updateQuantity(item): void
