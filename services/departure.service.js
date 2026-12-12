@@ -329,9 +329,11 @@ module.exports.cartDetail = async (items, now = new Date()) => {
       result.notices.push(`${name} chỉ còn ${departure.stock} chỗ, số khách đã giảm còn ${guests(quantity)}.`);
     }
 
+    // Điểm đón không còn áp dụng thì đổi sang điểm đầu tiên của lịch. Lịch không còn điểm đón nào (dữ liệu
+    // lỗi) thì để trống, khách chọn lại ở trang đặt tour, chứ không làm hỏng cả trang giỏ.
     const row = toDepartureRow(departure, now);
-    const location = row.locations.find((city) => city.id === item.locationFrom) || row.locations[0];
-    if (item.locationFrom && location.id !== item.locationFrom) {
+    const location = row.locations.find((city) => city.id === item.locationFrom) || row.locations[0] || null;
+    if (item.locationFrom && location && location.id !== item.locationFrom) {
       result.notices.push(`${name} không còn đón ở điểm bạn chọn, đã đổi thành ${location.name}.`);
     }
 
@@ -345,7 +347,7 @@ module.exports.cartDetail = async (items, now = new Date()) => {
       badge: row.badge,
       prices: { adult: row.prices.adult.price, children: row.prices.children.price, baby: row.prices.baby.price },
       locations: row.locations,
-      locationFrom: location.id,
+      locationFrom: location ? location.id : "",
       ...quantity
     });
   });

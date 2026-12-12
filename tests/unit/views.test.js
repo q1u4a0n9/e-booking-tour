@@ -97,6 +97,34 @@ describe("Layout trang khách", () => {
     });
   });
 
+  describe("Thư viện giao diện như code mẫu (PR 6)", () => {
+    const card = { name: "Sa Pa", slug: "sa-pa-sp001", avatar: "", time: "", price: 1, oldPrice: 2, discount: 50, saving: 1, stock: 1, dates: [], moreDates: 0 };
+
+    test("layout_ThuVienTuCdn_GhimPhienBanVaCoIntegrity", () => {
+      // Act
+      const html = render("client/pages/coming-soon.pug", { pageTitle: "Đặt tour" });
+      const tags = html.match(/<(script|link)[^>]+(src|href)="https:\/\/cdn[^"]+"[^>]*>/g);
+
+      // Assert: AOS, Swiper, Viewer.js, JustValidate; mọi file JS/CSS trên CDN (trừ Font Awesome có sẵn từ GĐ1) đều có integrity
+      ["aos@2.3.4", "swiper@11.2.10", "viewerjs/1.11.7", "just-validate@4.3.0"].forEach((lib) => expect(html).toContain(lib));
+      tags.filter((tag) => !tag.includes("font-awesome")).forEach((tag) => {
+        expect(tag).toMatch(/integrity="sha(256|512)-/);
+        expect(tag).toContain('crossorigin="anonymous"');
+      });
+    });
+
+    test("home_UuDaiVaBanner_DungSwiperVaAos", () => {
+      // Act
+      const html = render("client/pages/home.pug", { deals: [card], dealMax: 1, dealEndsAt: new Date(), sections: [] });
+
+      // Assert
+      expect(html).toContain('class="swiper swiper-section-2"');
+      expect(html).toContain('class="swiper swiper-section-3"');
+      expect(html).toContain("/assets/images/banner-1.png");
+      expect(html).toContain('data-aos="fade-up"');
+    });
+  });
+
   test("error_ThongBaoCoTheHtml_PugTuEscape", () => {
     // Act
     const html = render("client/pages/error.pug", { status: 404, message: "<b>x</b>" });

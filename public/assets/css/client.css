@@ -3352,3 +3352,12 @@ textarea.form-control { min-height: 84px; resize: vertical; }
 .cart-hint { margin: 12px 0; }
 .cart-item .inner-location { flex-wrap: wrap; }
 .cart-item .inner-line .badge { align-self: start; }
+/* Thư viện giao diện như code mẫu (PR 6): Swiper, Viewer.js */
+.section-2 .swiper-section-2 .swiper-slide { height: auto; }
+.section-2 .swiper-section-2 .product-item { height: 100%; }
+.box-images .inner-images-main .inner-image img { cursor: zoom-in; }
+.box-images .inner-images-thumb .swiper-slide { cursor: pointer; opacity: .6; transition: opacity .2s; }
+.box-images .inner-images-thumb .swiper-slide-thumb-active { opacity: 1; }
+.box-images .inner-images-thumb .swiper-slide-thumb-active .inner-image { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.box-images { margin-bottom: 30px; }
+.box-tour-info .inner-content img, .box-tour-schedule .inner-content img { cursor: zoom-in; }

@@ -2,6 +2,9 @@
 //- Trang con: extends ../layouts/default rồi viết block main (và block scripts nếu cần JS riêng).
 //- Biến dùng: pageTitle (mỗi trang), settingWebsiteInfo (app.locals, sau này lấy từ CSDL),
 //- categoryTree (cây danh mục cho menu, GĐ3), activeMenu ("home", "lookup"...).
+//- Thư viện giao diện như code mẫu 28Tech (Quân chọn 12/12/2026): AOS (hiện dần khi cuộn), Swiper (trượt ảnh, thẻ tour),
+//- Viewer.js (bấm ảnh để phóng to), JustValidate (báo lỗi form). Ghim phiên bản và kèm integrity: file trên CDN bị
+//- sửa thì trình duyệt từ chối chạy. Không tải được thư viện thì trang vẫn dùng được, chỉ mất hiệu ứng (layout.js).
 - const site = settingWebsiteInfo || {}
 doctype html
 html(lang="vi")
@@ -11,6 +14,9 @@ html(lang="vi")
     title #{pageTitle ? pageTitle + " - " : ""}#{site.websiteName}
     link(rel="icon" href=(site.favicon || "/assets/images/logo.svg"))
     link(rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css")
+    link(rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css" integrity="sha256-GqiEX9BuR1rv5zPU5Vs2qS/NSHl1BJyBcjQYJ6ycwD4=" crossorigin="anonymous")
+    link(rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11.2.10/swiper-bundle.min.css" integrity="sha256-dMpqrlRo28kkeQw7TSGaCJuQo0utU6D3yjpz5ztvWrg=" crossorigin="anonymous")
+    link(rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/viewerjs/1.11.7/viewer.min.css" integrity="sha512-vRbASHFS0JiM4xwX/iqr9mrD/pXGnOP2CLdmXSSNAjLdgQVFyt4qI+BIoUW7/81uSuKRj0cWv3Dov8vVQOTHLw==" crossorigin="anonymous")
     link(rel="stylesheet" href="/assets/css/client.css")
     block head
   body
@@ -20,6 +26,10 @@ html(lang="vi")
 
     include ../partials/footer.pug
 
+    script(src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js" integrity="sha256-pQBbLkFHcP1cy0C8IhoSdxlm0CtcH5yJ2ki9jjgR03c=" crossorigin="anonymous")
+    script(src="https://cdn.jsdelivr.net/npm/swiper@11.2.10/swiper-bundle.min.js" integrity="sha256-mF8SJMDu7JnTZ6nbNeWORLIefrnORYMbFbTBCOQf2X8=" crossorigin="anonymous")
+    script(src="https://cdnjs.cloudflare.com/ajax/libs/viewerjs/1.11.7/viewer.min.js" integrity="sha512-lZD0JiwhtP4UkFD1mc96NiTZ14L7MjyX5Khk8PMxJszXMLvu7kjq1sp4bb0tcL6MY+/4sIuiUxubOqoueHrW4w==" crossorigin="anonymous")
+    script(src="https://cdn.jsdelivr.net/npm/just-validate@4.3.0/dist/just-validate.production.min.js" integrity="sha256-1eUBO9/wvWVyNPgUXKOzk63Yy3RUc6w0xWYklMC9dcE=" crossorigin="anonymous")
     script(src="/assets/js/client/cart-store.js")
     script(src="/assets/js/client/layout.js")
     block scripts

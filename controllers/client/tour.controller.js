@@ -8,6 +8,10 @@ const { toDepartureRow, groupByMonth } = require("../../helpers/departure-row.he
 const { toTourCard } = require("../../helpers/tour-card.helper");
 const { PRICE_RANGES, MAX_GUESTS } = require("../../helpers/tour-filter.helper");
 
+// Ảnh nền breadcrumb: như code mẫu, trang danh mục dùng ảnh đại diện của danh mục, trang chi tiết dùng ảnh đại diện
+// của tour; chưa có ảnh (hoặc trang tìm kiếm không theo danh mục) thì dùng ảnh mặc định.
+const LIST_BANNER = "/assets/images/banner-7.jpg";
+
 // Trang danh sách dùng chung cho hai đường dẫn. Link phân trang, sắp xếp giữ nguyên bộ lọc đang chọn;
 // khi đang ở /category/:slug thì danh mục đã nằm trong đường dẫn nên không lặp lại trong query.
 const renderList = (res, result, { title, heading, crumbs, inCategory }) => {
@@ -20,6 +24,7 @@ const renderList = (res, result, { title, heading, crumbs, inCategory }) => {
     title,
     heading,
     breadcrumb: [{ title: "Trang chủ", link: "/" }, ...crumbs],
+    breadcrumbImage: (result.category && result.category.avatar) || LIST_BANNER,
     filterQuery: queryString(base),            // cho nút sắp xếp
     pageQuery: queryString({ ...base, sort }), // cho phân trang
     hasFilter: Object.values({ ...base }).some(Boolean),
