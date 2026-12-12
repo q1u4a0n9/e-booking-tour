@@ -28,6 +28,10 @@ const departureCode = (tourCode, departureDate) => {
 // Hạn nhận đặt: cuối ngày (ngày đi − 3) với tour trong nước, (ngày đi − 15) với tour nước ngoài (R07).
 const bookingDeadlineOf = (departureDate, domestic) => endOfDayVN(addDays(departureDate, -(domestic ? DEADLINE_DOMESTIC : DEADLINE_ABROAD)));
 
+// Ngày đi sớm nhất còn bán được (R07): hạn đặt là 23:59 ngày (đi − 3) trong nước, (đi − 15) nước ngoài, nên ngày đi
+// phải từ hôm nay + 3 / + 15 ngày (giờ Việt Nam). Sớm hơn thì lịch vừa tạo đã quá hạn, khách không đặt được.
+const earliestDepartureDate = (domestic, now = new Date()) => addDays(todayVN(now), domestic ? DEADLINE_DOMESTIC : DEADLINE_ABROAD);
+
 // Các ngày lặp lại mỗi tuần từ ngày đi đến hết ngày "until" (UC15.1 bước 3, "mọi thứ Bảy trong tháng").
 const weeklyDates = (from, until) => {
   const dates = [];
@@ -89,6 +93,14 @@ const createForDates = async (tour, dates, data, actor) => {
   }
   if (returnDate.getTime() < departureDate.getTime()) {
     throw new AppError("Ngày về phải từ ngày đi trở đi!", 400);
+  }
+  // Đề xuất #25 (bổ sung UC15.1 bước 4): hạn nhận đặt của lịch phải còn ở tương lai. Kiểm ngày sớm nhất trong
+  // danh sách (tạo nhiều ngày thì các ngày sau đều muộn hơn).
+  const earliest = earliestDepartureDate(tour.domestic);
+  const first = dates.reduce((min, date) => (date.getTime() < min.getTime() ? date : min), dates[0]);
+  if (first.getTime() < earliest.getTime()) {
+    const rule = tour.domestic ? "trong nước nhận đặt đến trước ngày đi 3 ngày" : "nước ngoài nhận đặt đến trước ngày đi 15 ngày";
+    throw new AppError(`Tour ${rule} (R07), ngày đi sớm nhất là ${fmt.date(earliest)}!`, 400);
   }
   checkCommon(data, tour);
 
@@ -356,16 +368,20 @@ module.exports.cartDetail = async (items, now = new Date()) => {
 
 module.exports.departureCode = departureCode;
 module.exports.bookingDeadlineOf = bookingDeadlineOf;
+module.exports.earliestDepartureDate = earliestDepartureDate;
 module.exports.weeklyDates = weeklyDates;
 
 // Giá trị điền sẵn cho form "Thêm lịch": lấy theo lịch gần nhất của tour (đỡ nhập lại giá, phương tiện),
 // chưa có lịch nào thì lấy theo tour (phương tiện chính, điểm khởi hành, điểm đến).
-module.exports.templateFor = async (tour) => {
+module.exports.templateFor = async (tour, now = new Date()) => {
   const last = await Departure.findOne({ tourId: tour._id, deleted: false }).sort({ departureDate: -1 });
   const days = Math.max(1, (tour.schedules || []).length);
+  // Ô ngày đi không cho chọn sớm hơn ngày này (R07, đề xuất #25).
+  const earliestDate = toInputDate(earliestDepartureDate(tour.domestic, now));
   if (last) {
     return {
       days,
+      earliestDate,
       priceAdult: last.priceAdult, priceChildren: last.priceChildren, priceBaby: last.priceBaby,
       priceNewAdult: last.priceNewAdult, priceNewChildren: last.priceNewChildren, priceNewBaby: last.priceNewBaby,
       seats: last.seats, locations: last.locations.map(String),
@@ -375,6 +391,7 @@ module.exports.templateFor = async (tour) => {
   }
   return {
     days,
+    earliestDate,
     priceAdult: "", priceChildren: "", priceBaby: "", priceNewAdult: null, priceNewChildren: null, priceNewBaby: null,
     seats: 20, locations: tour.locations.map(String),
     outbound: { type: tour.vehicle, code: "", departTime: "", arriveTime: "", from: "", to: tour.destination },

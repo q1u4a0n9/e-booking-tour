@@ -551,3 +551,65 @@ describe("DepartureService.cartDetail – giá, chỗ, trạng thái mới nhấ
     expect(result.items[0]).toMatchObject({ departureId: open.id, locationFrom: "", locations: [] });
   });
 });
+
+describe("DepartureService – ngày đi sớm nhất theo hạn nhận đặt (R07, đề xuất #25)", () => {
+  test.each([
+    ["TrongNuocConHon3Ngay", true, 2, "Tour trong nước nhận đặt đến trước ngày đi 3 ngày (R07), ngày đi sớm nhất là"],
+    ["NuocNgoaiConHon15Ngay", false, 7, "Tour nước ngoài nhận đặt đến trước ngày đi 15 ngày (R07), ngày đi sớm nhất là"]
+  ])("create_%s_TuChoiVaBaoNgaySomNhat", async (name, domestic, days, message) => {
+    // Arrange: lịch vừa tạo đã quá hạn đặt thì khách không đặt được
+    Tour.findOne.mockResolvedValue({ ...TOUR, domestic });
+
+    // Act
+    const error = await departureService.create("tour1", data({ departureDate: future(days), returnDate: future(days + 2) }), actor).catch((e) => e);
+
+    // Assert
+    expect(error.status).toBe(400);
+    expect(error.message).toContain(message);
+    expect(Departure.insertMany).not.toHaveBeenCalled();
+  });
+
+  test("create_NuocNgoaiDung15Ngay_TaoDuocVaHanDatChuaQua", async () => {
+    // Arrange
+    Tour.findOne.mockResolvedValue({ ...TOUR, domestic: false });
+
+    // Act
+    const created = await departureService.create("tour1", data({ departureDate: future(15), returnDate: future(17) }), actor);
+
+    // Assert
+    expect(created.bookingDeadline.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  test("createBulk_NgayBatDauQuaHanDat_TuChoiCaLoat", async () => {
+    // Arrange
+    Tour.findOne.mockResolvedValue({ ...TOUR, domestic: false });
+
+    // Act
+    const error = await departureService.createBulk("tour1", data({ departureDate: future(5), returnDate: future(7), repeatUntil: future(40) }), actor).catch((e) => e);
+
+    // Assert
+    expect(error.status).toBe(400);
+    expect(Departure.insertMany).not.toHaveBeenCalled();
+  });
+
+  test("earliestDepartureDate_TheoGioVietNam", () => {
+    // Arrange: 23:30 ngày 12/12 giờ Việt Nam
+    const now = new Date("2026-12-12T16:30:00Z");
+
+    // Act + Assert
+    expect(toInputDate(departureService.earliestDepartureDate(true, now))).toBe("2026-12-15");
+    expect(toInputDate(departureService.earliestDepartureDate(false, now))).toBe("2026-12-27");
+  });
+
+  test("templateFor_CoNgaySomNhatChoONgayDi", async () => {
+    // Arrange
+    Departure.findOne.mockReturnValue(chain(null));
+    const now = new Date("2026-12-12T03:00:00Z");
+
+    // Act
+    const template = await departureService.templateFor({ _id: "tour1", domestic: false, locations: [HN], schedules: [{}] }, now);
+
+    // Assert
+    expect(template.earliestDate).toBe("2026-12-27");
+  });
+});
