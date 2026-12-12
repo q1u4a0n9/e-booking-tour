@@ -19,7 +19,7 @@ const CARD_FIELDS = "name slug avatar time destination categoryId locations posi
 
 const HOME_SECTIONS = 4; // trang chủ: tối đa 4 danh mục gốc
 const HOME_TOURS = 8;    // mỗi danh mục 8 tour
-const HOME_DEALS = 3;    // ưu đãi giờ chót: 3 tour giảm nhiều nhất
+const HOME_DEALS = 6;    // ưu đãi giờ chót: 6 tour giảm nhiều nhất, trượt bằng Swiper
 const LIST_PAGE_SIZE = 6; // danh sách: 6 tour một trang (UC01 bước 4)
 
 // Danh mục chưa xóa, đủ trường để dựng cây và tìm con cháu.
