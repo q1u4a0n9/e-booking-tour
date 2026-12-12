@@ -5,6 +5,7 @@
 const mongoose = require("mongoose");
 const auditPlugin = require("./plugins/audit.plugin");
 const { RECORD_STATUS } = require("../config/enum"); // enum RecordStatus (CLS-06)
+const { buildCategoryTree } = require("../helpers/category.helper");
 
 const schema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
@@ -27,5 +28,38 @@ schema.index({ slug: 1 }, { unique: true, partialFilterExpression: { deleted: fa
 schema.methods.getChildren = function () {
   return this.constructor.find({ parentId: this._id, deleted: false }).sort({ position: 1, createdAt: 1 });
 };
+
+// ---------- Cây danh mục cho menu trang khách ----------
+// Menu có ở mọi trang khách nên giữ kết quả trong bộ nhớ 60 giây, không hỏi CSDL ở mỗi request
+// (cùng cách với SettingWebsiteInfo.current()).
+const TTL_MS = 60 * 1000;
+let treeCache = null;
+let cachedAt = 0;
+
+// Cây các danh mục đang hoạt động, chưa xóa. Danh mục cha dừng hoạt động thì cả nhánh con không hiện.
+// Không ném lỗi: CSDL trục trặc thì menu thiếu danh mục chứ trang vẫn mở được.
+schema.statics.activeTree = async function () {
+  try {
+    if (!treeCache || Date.now() - cachedAt > TTL_MS) {
+      const categories = await this.find({ deleted: false, status: "active" }).select("name slug parentId position").lean();
+      treeCache = buildCategoryTree(categories);
+      cachedAt = Date.now();
+    }
+    return treeCache;
+  } catch (error) {
+    console.error("Không đọc được cây danh mục:", error.message);
+    return treeCache || [];
+  }
+};
+
+const clearTree = () => {
+  treeCache = null;
+};
+schema.statics.clearTreeCache = clearTree;
+
+// Quản trị thêm, sửa, xóa, khôi phục danh mục: xóa bộ nhớ tạm để menu đổi ngay. Gắn vào schema (hook của
+// Mongoose) nên không hàm nào của CatalogService phải nhớ tự gọi.
+schema.post("save", clearTree);
+schema.post(["updateOne", "updateMany", "deleteOne", "findOneAndUpdate", "findOneAndDelete"], clearTree);
 
 module.exports = mongoose.model("Category", schema, "categories");

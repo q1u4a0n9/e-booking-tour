@@ -36,12 +36,18 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Mở http://localhost:3000 (trang chào) và http://localhost:3000/health (kiểm tra sức khỏe).
+Mở http://localhost:3000 (trang chủ) và http://localhost:3000/health (kiểm tra sức khỏe).
 
 Nạp dữ liệu ban đầu (thành phố, 5 nhóm quyền, tài khoản quản trị đầu tiên; thêm `--demo` để có tài khoản mẫu cho từng nhóm):
 
 ```powershell
 docker compose exec app node scripts/seed.js --demo
+```
+
+Nạp tour mẫu để xem trang khách (8 danh mục, 9 tour, 47 lịch khởi hành ở tương lai; không tạo tài khoản, chạy lại không tạo trùng):
+
+```powershell
+docker compose exec app node scripts/seed-tours.js
 ```
 
 ## Chạy trực tiếp trên máy
@@ -52,5 +58,6 @@ Cần Node.js 22 và Yarn 1.
 yarn install
 docker compose up -d mongo
 yarn seed --demo
+yarn seed:tours
 yarn dev
 ```

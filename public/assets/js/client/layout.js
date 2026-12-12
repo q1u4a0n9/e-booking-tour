@@ -1,7 +1,8 @@
 // JS chung của trang khách (chuyển phần xử lý sự kiện trong FE-preview/assets/js/client/layout.js).
-// Header, footer đã được server render bằng Pug; file này chỉ gắn hành vi:
-// mở/đóng menu trên điện thoại. Giỏ hàng (localStorage), đăng ký nhận tin, popup
-// chính sách hủy sẽ thêm ở GĐ4.
+// Header, footer đã được server render bằng Pug; file này chỉ gắn hành vi.
+
+// Menu trên điện thoại: nút ba gạch mở, bấm ra ngoài thì đóng; mũi tên cạnh danh mục mở danh mục con
+// (trên máy tính danh mục con hiện khi rê chuột, bằng CSS).
 (function () {
   const button = document.querySelector(".header .inner-menu-mobile");
   const menu = document.querySelector(".header .inner-menu");
@@ -10,8 +11,13 @@
   }
 
   button.addEventListener("click", () => menu.classList.add("active"));
-  const overlay = menu.querySelector(".inner-overlay");
-  if (overlay) {
-    overlay.addEventListener("click", () => menu.classList.remove("active"));
-  }
+  menu.addEventListener("click", (event) => {
+    if (event.target.closest(".inner-overlay")) {
+      menu.classList.remove("active");
+    }
+    const caret = event.target.closest(".fa-caret-down");
+    if (caret) {
+      caret.closest("li").classList.toggle("active");
+    }
+  });
 })();

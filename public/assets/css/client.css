@@ -3310,3 +3310,7 @@ textarea.form-control { min-height: 84px; resize: vertical; }
 .page-error .inner-code { font-size: 14px; color: var(--color-muted); margin-top: 16px; }
 /* Khối chưa có dữ liệu (danh sách tour trống) */
 .empty-box { padding: 24px; text-align: center; color: var(--color-muted); background: #fff; border-radius: 12px; }
+
+/* ===== Website khách (GĐ4, 12/12/2026) ===== */
+.product-item .inner-content .inner-price-new .inner-price-from { font-weight: 400; font-size: 12px; color: #8C8C8C; margin-right: 4px; }
+.product-item .inner-dates .inner-more { margin-left: 4px; }

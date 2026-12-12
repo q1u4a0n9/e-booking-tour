@@ -1,0 +1,40 @@
+//- Thẻ tour dùng chung (trang chủ, danh sách, tìm kiếm), chuyển từ Layout.productItem của FE-preview.
+//- card: kết quả toTourCard (helpers/tour-card.helper.js): giá "từ", ngày đi, số chỗ lấy từ lịch khởi hành (R04).
+//- Dùng: include ../mixins/product-item.pug
+//-       +product-item(card)
+mixin product-item(card)
+  - const link = `/tour/detail/${card.slug}`
+  .product-item
+    .inner-image
+      a(href=link)
+        img(alt=card.name src=(card.avatar || "/assets/images/banner-8.jpg") loading="lazy")
+    if card.discount > 0
+      .inner-discount
+        i.fa-solid.fa-bolt
+        | Giảm -#{card.discount}%
+    .inner-content
+      h3.inner-title
+        a(href=link)= card.name
+      .inner-prices
+        if card.oldPrice
+          .inner-price-old
+            = fmt.num(card.oldPrice)
+            span.inner-unit đ
+        .inner-price-new
+          if card.price !== null
+            span.inner-price-from Giá từ
+            = fmt.num(card.price)
+            span.inner-unit đ
+          else
+            | Chưa có lịch
+      .inner-desc
+        .inner-desc-item.inner-dates
+          | Khởi hành: #[b= card.dates.length ? card.dates.map((date) => fmt.dayMonth(date)).join(", ") : "đang cập nhật"]
+          if card.moreDates
+            span.inner-more +#{card.moreDates} ngày
+        .inner-desc-item
+          | Thời gian: #[b= card.time]
+      .inner-meta
+        .inner-stock
+          .inner-label Số chỗ còn:
+          .inner-number= card.stock

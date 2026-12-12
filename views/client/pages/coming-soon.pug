@@ -1,0 +1,13 @@
+//- Trang tạm cho chức năng phía khách chưa làm. Biến: pageTitle.
+extends ../layouts/default.pug
+
+block main
+  .page-section
+    .container.narrow
+      .box-panel
+        .empty
+          i.fa-solid.fa-person-digging
+          h1.page-title= pageTitle
+          p Chức năng này đang được xây dựng.
+          p Cần đặt tour hoặc hỏi về đơn đã đặt, vui lòng gọi #[b= site.phone].
+          a.btn.btn-primary(href="/") Về trang chủ

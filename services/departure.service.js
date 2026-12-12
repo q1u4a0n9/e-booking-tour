@@ -253,6 +253,27 @@ module.exports.summaryByTours = async (tourIds, now = new Date()) => {
   return new Map(rows.map((row) => [String(row._id), row]));
 };
 
+// ---------- Trang khách (CLS-04, GĐ4) ----------
+
+// Các lịch còn nhận đặt (Departure.isBookable: mở bán, còn chỗ, chưa quá hạn đặt R07) của nhiều tour,
+// xếp theo ngày đi. Trả Map tourId → [lịch]: thẻ tour lấy giá "từ", ngày đi, số chỗ còn từ đây (R04).
+// Một truy vấn cho cả trang thay vì mỗi tour một truy vấn.
+module.exports.openByTours = async (tourIds, now = new Date()) => {
+  const departures = await Departure.find({ ...Departure.bookableFilter(now), tourId: { $in: tourIds } })
+    .select("tourId departureDate stock priceAdult priceNewAdult")
+    .sort({ departureDate: 1 })
+    .lean();
+  const byTour = new Map();
+  departures.forEach((departure) => {
+    const key = String(departure.tourId);
+    if (!byTour.has(key)) {
+      byTour.set(key, []);
+    }
+    byTour.get(key).push(departure);
+  });
+  return byTour;
+};
+
 module.exports.departureCode = departureCode;
 module.exports.bookingDeadlineOf = bookingDeadlineOf;
 module.exports.weeklyDates = weeklyDates;

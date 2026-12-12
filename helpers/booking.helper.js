@@ -42,6 +42,15 @@ const checkQuantity = (quantity = 0) => {
   return quantity;
 };
 
+// Giá của một loại khách ("Adult" | "Children" | "Baby") trên một lịch khởi hành (R04): có giá bán khi
+// giảm (priceNew…) thì bán theo giá đó, không thì theo giá gốc. oldPrice: giá gốc để gạch ngang, null nếu không giảm.
+const priceOf = (departure, type) => {
+  const original = departure[`price${type}`];
+  const sale = departure[`priceNew${type}`];
+  const onSale = Number.isInteger(sale) && sale < original;
+  return { price: onSale ? sale : original, oldPrice: onSale ? original : null };
+};
+
 // Thành tiền một dòng của đơn (một lịch khởi hành).
 const lineTotal = (item) => {
   return checkQuantity(item.quantityAdult) * item.priceAdult
@@ -88,6 +97,7 @@ const hasEnoughSeats = (seatsLeft, item) => seatsOf(item) <= seatsLeft;
 module.exports = {
   DEPOSIT_PERCENT,
   REMAINING_DUE_DAYS,
+  priceOf,
   lineTotal,
   orderTotal,
   depositOf,

@@ -164,3 +164,16 @@ describe("Departure schema", () => {
     ]);
   });
 });
+
+describe("Departure.bookableFilter", () => {
+  test("bookableFilter_CungDieuKienVoiIsBookable", () => {
+    // Arrange
+    const now = new Date("2026-12-12T03:00:00Z");
+
+    // Act
+    const filter = Departure.bookableFilter(now);
+
+    // Assert: mở bán, còn chỗ, chưa xóa, chưa quá hạn nhận đặt (R07)
+    expect(filter).toEqual({ status: "open", deleted: false, stock: { $gt: 0 }, bookingDeadline: { $gte: now } });
+  });
+});

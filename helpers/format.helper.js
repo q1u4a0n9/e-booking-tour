@@ -11,6 +11,9 @@ const valid = (value) => value && !Number.isNaN(new Date(value).getTime());
 // 20/12/2026
 module.exports.date = (value) => (valid(value) ? dateFormat.format(new Date(value)) : "");
 
+// 20/12 (thẻ tour, dòng lịch khởi hành)
+module.exports.dayMonth = (value) => module.exports.date(value).slice(0, 5);
+
 // 20/12/2026 08:30
 module.exports.dateTime = (value) => (valid(value)
   ? `${dateFormat.format(new Date(value))} ${timeFormat.format(new Date(value))}`

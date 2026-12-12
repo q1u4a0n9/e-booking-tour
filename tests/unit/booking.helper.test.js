@@ -138,3 +138,29 @@ describe("seatsOf và hasEnoughSeats – kiểm tra còn chỗ", () => {
     expect(booking.hasEnoughSeats(2, item)).toBe(false);
   });
 });
+
+describe("priceOf – giá bán và giá gốc của một loại khách (R04)", () => {
+  test("priceOf_CoGiaGiam_BanTheoGiaGiamKemGiaGoc", () => {
+    // Arrange
+    const departure = { priceAdult: 3900000, priceNewAdult: 3500000 };
+
+    // Act + Assert
+    expect(booking.priceOf(departure, "Adult")).toEqual({ price: 3500000, oldPrice: 3900000 });
+  });
+
+  test("priceOf_KhongGiam_BanTheoGiaGocOldPriceNull", () => {
+    // Arrange
+    const departure = { priceChildren: 2200000, priceNewChildren: null };
+
+    // Act + Assert
+    expect(booking.priceOf(departure, "Children")).toEqual({ price: 2200000, oldPrice: null });
+  });
+
+  test("priceOf_GiaGiamBang0_LaMienPhi", () => {
+    // Arrange: em bé được miễn phí dịp khuyến mãi
+    const departure = { priceBaby: 500000, priceNewBaby: 0 };
+
+    // Act + Assert
+    expect(booking.priceOf(departure, "Baby")).toEqual({ price: 0, oldPrice: 500000 });
+  });
+});
