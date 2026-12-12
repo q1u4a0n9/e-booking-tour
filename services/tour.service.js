@@ -23,7 +23,7 @@ const HOME_DEALS = 6;    // ưu đãi giờ chót: 6 tour giảm nhiều nhất,
 const LIST_PAGE_SIZE = 6; // danh sách: 6 tour một trang (UC01 bước 4)
 
 // Danh mục chưa xóa, đủ trường để dựng cây và tìm con cháu.
-const loadCategories = () => Category.find({ deleted: false }).select("name slug parentId position status").sort({ position: 1 }).lean();
+const loadCategories = () => Category.find({ deleted: false }).select("name slug parentId position status avatar").sort({ position: 1 }).lean();
 
 // Lựa chọn cho ô tìm kiếm và bộ lọc: điểm khởi hành, điểm đến có trong các tour đang hoạt động.
 const searchOptions = async () => {

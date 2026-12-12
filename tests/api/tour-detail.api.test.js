@@ -56,6 +56,8 @@ describe("GET /tour/detail/:slug", () => {
     // Ảnh như code mẫu: Swiper ảnh lớn + dải ảnh nhỏ (2 ảnh), Viewer.js phóng to trong tour-detail.js
     expect(res.text).toContain('class="swiper swiper-box-images-main"');
     expect(res.text).toContain('class="swiper swiper-box-images-thumb"');
+    // Ảnh nền breadcrumb là ảnh đại diện tour, như code mẫu
+    expect(res.text).toMatch(/<div class="box-breadcrumb"><div class="inner-image"><img alt="" src="\/a\.jpg"/);
   });
 
   test("GET_LichHetChoChotDoanQuaHan_ChiXemKhongCoNutDat", async () => {
