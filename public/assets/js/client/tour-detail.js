@@ -2,20 +2,23 @@
 // UC02 bước 3–6, UC03 bước 1–3. Các dòng lịch do server render (views/client/mixins/departure.pug); file này đổi tháng,
 // mở dòng lịch, chọn số khách và cập nhật tạm tính.
 
-// Thư viện ảnh: bấm ảnh nhỏ thì đổi ảnh lớn.
+// Ảnh tour (như code mẫu): Swiper cho ảnh lớn + dải ảnh nhỏ (thumbs), Viewer.js phóng to ảnh khi bấm vào ảnh lớn,
+// ảnh trong Thông tin tour và Lịch trình. Thiếu thư viện nào thì bỏ qua phần đó, trang vẫn xem được.
 (function () {
-  const gallery = document.querySelector("#gallery");
-  if (!gallery) {
-    return;
+  if (window.Swiper && document.querySelector(".swiper-box-images-main")) {
+    const thumbs = document.querySelector(".swiper-box-images-thumb")
+      ? new window.Swiper(".swiper-box-images-thumb", { spaceBetween: 5, slidesPerView: 4, watchSlidesProgress: true, breakpoints: { 576: { spaceBetween: 10 } } })
+      : null;
+    new window.Swiper(".swiper-box-images-main", { spaceBetween: 0, thumbs: thumbs ? { swiper: thumbs } : undefined });
   }
-  gallery.addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-src]");
-    if (!button) {
-      return;
-    }
-    document.querySelector("#gallery-main").src = button.dataset.src;
-    gallery.querySelectorAll("button[data-src]").forEach((item) => item.classList.toggle("active", item === button));
-  });
+  if (window.Viewer) {
+    [".box-images .inner-images-main", ".box-tour-info", ".box-tour-schedule"].forEach((selector) => {
+      const element = document.querySelector(selector);
+      if (element) {
+        new window.Viewer(element, { title: false });
+      }
+    });
+  }
 })();
 
 // "Xem tất cả" thông tin tour: chỉ hiện khi nội dung dài hơn khung.

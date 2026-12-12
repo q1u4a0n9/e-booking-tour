@@ -13,15 +13,25 @@ block main
     .container
       .inner-wrap#tour-detail(data-selected=selectedId data-name=tour.name)
         .inner-left
+          //- Ảnh như code mẫu: ảnh lớn và dải ảnh nhỏ trượt bằng Swiper (bấm ảnh nhỏ thì đổi ảnh lớn),
+          //- bấm ảnh lớn thì phóng to bằng Viewer.js (tour-detail.js).
           if images.length
-            .box-gallery#gallery
-              .inner-main
-                img#gallery-main(alt=tour.name src=images[0])
+            .box-images
+              .inner-images-main
+                .swiper.swiper-box-images-main
+                  .swiper-wrapper
+                    each src, index in images
+                      .swiper-slide
+                        .inner-image
+                          img(alt=`${tour.name} – ảnh ${index + 1}` src=src loading=(index ? "lazy" : null))
               if images.length > 1
-                .inner-thumbs
-                  each src, index in images
-                    button(type="button" data-src=src class=(index === 0 ? "active" : null) aria-label=`Xem ảnh ${index + 1}`)
-                      img(alt="" src=src loading="lazy")
+                .inner-images-thumb
+                  .swiper.swiper-box-images-thumb
+                    .swiper-wrapper
+                      each src, index in images
+                        .swiper-slide
+                          .inner-image
+                            img(alt=`Xem ảnh ${index + 1}` src=src loading="lazy")
 
           .box-departures#lich-khoi-hanh
             .inner-head
