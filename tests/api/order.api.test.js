@@ -149,3 +149,70 @@ describe("Trang đặt thành công, thanh toán online (UC04 bước 10; Y20)",
     expect(res.text).toContain("đang được xây dựng");
   });
 });
+
+describe("Tra cứu đơn /order/lookup (UC06; Y4, Y20)", () => {
+  const mongoose = require("mongoose");
+  const Order = require("../../models/order.model");
+  const deposit = () => new Order({
+    code: "OD2612123216", fullName: "Lê Văn An", phone: "0933333333", email: "an@example.com", agreedTerms: true,
+    items: [{ departureId: new mongoose.Types.ObjectId(), tourName: "Mù Cang Chải", departureDate: new Date(Date.now() + 30 * 86400000), locationFromId: new mongoose.Types.ObjectId(), quantityAdult: 1, priceAdult: 4800000, priceChildren: 0, priceBaby: 0 }],
+    subTotal: 4800000, total: 4800000, paymentMethod: "bank", paymentType: "deposit", depositAmount: 3360000, paidAmount: 3360000,
+    status: "pending_confirm", paymentStatus: "deposit", remainingDueDate: new Date(Date.now() + 20 * 86400000)
+  });
+
+  test("GET_KhongCoCookie_ChiHienFormDienSanMaDon", async () => {
+    // Act
+    const res = await request(app).get("/order/lookup?code=OD2612123216");
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('value="OD2612123216"');
+    expect(res.text).not.toContain('id="lookup-result"');
+    expect(bookingService.lookup).not.toHaveBeenCalled();
+  });
+
+  test("POST_DungMaVaSdt_NhoCookieRoiHienDonKhiTaiLai", async () => {
+    // Arrange
+    const order = deposit();
+    bookingService.lookup.mockResolvedValue(order);
+    bookingService.transferInfo.mockResolvedValue({ bankName: "Vietcombank", bankAccount: "0011001234567", bankOwner: "CONG TY X", amount: 1440000, content: "OD2612123216", qr: null });
+    const agent = request.agent(app);
+
+    // Act: SĐT gửi trong body, đường dẫn trả về chỉ có mã đơn (Y20)
+    const post = await agent.post("/order/lookup").send({ code: " od2612123216 ", phone: "0933 333 333" });
+    const page = await agent.get(post.body.redirect);
+
+    // Assert
+    expect(post.status).toBe(200);
+    expect(post.body.redirect).toBe("/order/lookup?code=OD2612123216");
+    expect(bookingService.lookup).toHaveBeenCalledWith("OD2612123216", "0933333333");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('id="lookup-result"');
+    expect(page.text).toContain("Đã cọc");
+    expect(page.text).toContain("1.440.000 ₫");          // còn lại
+    expect(page.text).toContain("Thông tin chuyển khoản phần còn lại");
+    expect(page.text).toContain("Gửi yêu cầu hủy");      // nút hủy (GĐ7 nối)
+  });
+
+  test("POST_SaiSdt_Bao404CauChungKhongNoiOSai", async () => {
+    // Arrange: luồng 2a
+    bookingService.lookup.mockResolvedValue(null);
+
+    // Act
+    const res = await request(app).post("/order/lookup").send({ code: "OD2612123216", phone: "0900000000" });
+
+    // Assert
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ code: "error", message: "Mã đơn hoặc số điện thoại không đúng." });
+    expect(res.headers["set-cookie"]).toBeUndefined();
+  });
+
+  test("POST_SdtLaObject_Bao400KhongTraCsdl", async () => {
+    // Act: Y4 – { "$ne": "" } không được tới câu truy vấn
+    const res = await request(app).post("/order/lookup").send({ code: "OD2612123216", phone: { $ne: "" } });
+
+    // Assert
+    expect(res.status).toBe(400);
+    expect(bookingService.lookup).not.toHaveBeenCalled();
+  });
+});

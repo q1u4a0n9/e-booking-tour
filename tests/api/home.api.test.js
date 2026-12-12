@@ -71,13 +71,4 @@ describe("Dữ liệu chung của trang khách (GĐ4)", () => {
     expect(res.text).not.toContain("mất kết nối");
     log.mockRestore();
   });
-
-  test.each(["/order/lookup"])("GET_ChucNangChuaLam %s_HienTrangTamKhong404", async (url) => {
-    // Act
-    const res = await request(app).get(url);
-
-    // Assert
-    expect(res.status).toBe(200);
-    expect(res.text).toContain("đang được xây dựng");
-  });
 });

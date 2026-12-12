@@ -1,0 +1,146 @@
+//- Tra cứu đơn (màn hình C10, UC06; lớp OrderLookupPage trong CLS-03), chuyển từ FE-preview/order-lookup.html + order-lookup.js.
+//- Form gửi mã đơn + SĐT bằng POST /order/lookup (SĐT không lên URL, Y20); đúng thì trang tải lại GET /order/lookup?code=
+//- và server render đơn. Biến từ OrderController.lookupPage: code, order, view (toOrderView), transfer, now.
+//- Nút "Thanh toán" mở trang thanh toán (GĐ6 nối cổng); nút hủy đơn (UC07) GĐ7 làm.
+extends ../layouts/default.pug
+include ../mixins/order.pug
+
+block main
+  .page-section
+    .container
+      .narrow.narrow-wide
+        h1.page-title Tra cứu đơn đặt tour
+        //- lookup(code, phone)
+        form.box-panel.lookup-form#lookup-form(method="post" action="/order/lookup" novalidate)
+          .form-group
+            label.form-label(for="lk-code") Mã đơn
+            input.form-control#lk-code(name="code" value=code placeholder="Ví dụ: OD2612120417" autocomplete="off" maxlength="20")
+          .form-group
+            label.form-label(for="lk-phone") Số điện thoại đặt tour
+            input.form-control#lk-phone(name="phone" inputmode="tel" maxlength="15" placeholder="Ví dụ: 0912345678")
+          .form-group.is-btn
+            span.form-label(aria-hidden="true") &nbsp;
+            button.btn.btn-primary(type="submit")
+              i.fa-solid.fa-magnifying-glass
+              | Tra cứu
+        p.form-hint.lookup-hint Không cần tài khoản. Mã đơn có trong email xác nhận giữ chỗ.
+
+        if view
+          .lookup-result#lookup-result
+            .box-panel
+              .order-head
+                span.inner-code Đơn #[span.mono= view.code]
+                span.badges
+                  +status-badge(view.status)
+                  +status-badge(view.paymentStatus)
+              p.muted.order-meta Đặt lúc #{fmt.dateTime(order.createdAt)} · Người liên hệ: #{order.fullName} · #{order.email}
+              if view.holding
+                p.order-meta
+                  +countdown(order.holdExpiresAt, "Giữ chỗ còn")
+                  span.muted  đến #{fmt.dateTime(order.holdExpiresAt)} · #{view.method}
+
+            .box-panel
+              .inner-title Tour đã đặt
+              +order-items(view)
+              if order.note
+                p.muted.order-meta Yêu cầu thêm: #{order.note}
+
+            .box-panel
+              .inner-title Hành khách
+              if view.passengers.length
+                .table-wrap
+                  table.table-simple
+                    thead
+                      tr
+                        th Họ tên
+                        th Loại
+                        th Giới tính
+                        th Ngày sinh
+                        th Giấy tờ
+                    tbody
+                      each p in view.passengers
+                        tr
+                          td= p.fullName
+                          td= p.type
+                          td= p.gender
+                          td= p.birthday
+                          td.mono= p.document
+              else if order.passengerInfoLater
+                .notice.notice-info Bạn đã chọn để nhân viên liên hệ lấy thông tin hành khách. Nhân viên sẽ gọi tới số #{order.phone} trước khi xác nhận đơn.
+              else
+                .notice.notice-info Chưa có thông tin hành khách.
+
+            .box-panel
+              .inner-title Thanh toán
+              .sum-list
+                div
+                  span Tổng tiền
+                  span= fmt.money(view.total)
+                div
+                  span Hình thức
+                  span #{view.type} · #{view.method}
+                div
+                  span Đã trả
+                  span= fmt.money(view.paid)
+                .is-total
+                  span Còn lại
+                  span.text-price= fmt.money(view.remaining)
+                if view.holding
+                  div.muted
+                    span Hạn thanh toán (giữ chỗ)
+                    span= fmt.dateTime(order.holdExpiresAt)
+                if view.remainingDueDate
+                  div.muted
+                    span Hạn trả phần còn lại
+                    span= fmt.date(view.remainingDueDate)
+
+              //- R15: báo hạn trả phần còn lại và điều gì xảy ra nếu quá hạn.
+              if view.dueState === "ok"
+                .notice.notice-info.notice-gap Vui lòng trả phần còn lại #{fmt.money(view.due)} trước hết ngày #[b= fmt.date(view.remainingDueDate)]. Nếu quá hạn, nhân viên sẽ nhắc một lần; hết ngày #{fmt.date(view.finalDueDate)} vẫn chưa trả thì đơn bị hủy, phí theo chính sách hủy tour, phần đã trả vượt phí được hoàn lại.
+              else if view.dueState === "late"
+                .notice.notice-error.notice-gap Bạn đã quá hạn trả phần còn lại. Vui lòng thanh toán trước hết ngày #[b= fmt.date(view.finalDueDate)], nếu không đơn bị hủy, phí theo chính sách hủy tour (phần đã trả vượt phí được hoàn lại).
+              else if view.dueState === "over"
+                .notice.notice-error.notice-gap Đã quá hạn chót trả phần còn lại (#{fmt.date(view.finalDueDate)}). Nhân viên sẽ liên hệ để hủy đơn theo chính sách.
+
+              //- Nút theo trạng thái (UC06 bước 4).
+              if order.status === "cancelled"
+                .notice.notice-warn.notice-gap Đơn đã hủy.
+              else if order.status === "expired"
+                .notice.notice-warn.notice-gap Đơn đã hết hạn giữ chỗ nên không thanh toán hay hủy được nữa. Bạn có thể đặt lại.
+              else if order.status === "completed" || view.departed
+                .notice.notice-warn.notice-gap Tour đã khởi hành, không hủy online được.
+              else if order.status === "pending_payment" && !view.holding
+                .notice.notice-warn.notice-gap Đơn đã quá hạn giữ chỗ, hệ thống sẽ chuyển sang "Hết hạn" và trả chỗ.
+              if view.canPay || view.cancelKind
+                .actions.actions-gap
+                  if view.canPay
+                    - const gateway = order.paymentMethod === "zalopay" ? "zalopay" : "vnpay"
+                    a.btn.btn-primary(href=`/order/payment-${gateway}?code=${view.code}`)
+                      | Thanh toán online #{fmt.money(view.due)}
+                  if view.cancelKind
+                    button.btn.btn-danger(type="button" disabled title="Hủy đơn online sẽ có ở bản sau")= view.cancelKind === "cancel" ? "Hủy đơn" : "Gửi yêu cầu hủy"
+                if view.cancelKind
+                  p.form-hint Hủy đơn trên website đang được hoàn thiện. Cần hủy, vui lòng gọi #[b= settingWebsiteInfo.phone].
+
+            if transfer
+              .box-panel#bank-info
+                .inner-title Thông tin chuyển khoản#{order.paymentStatus === "deposit" ? " phần còn lại" : ""}
+                +bank-transfer(transfer)
+
+            if view.history.length
+              .box-panel
+                .inner-title Lịch sử đơn
+                .table-wrap
+                  table.table-simple
+                    tbody
+                      each row in view.history
+                        tr
+                          td.muted.nowrap= row.at
+                          td
+                            if row.status
+                              +status-badge(row.status)
+                          td= row.note
+
+block scripts
+  script(src="/assets/js/client/order.js")
+  script(src="/assets/js/client/order-lookup.js")

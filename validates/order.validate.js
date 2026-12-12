@@ -69,3 +69,12 @@ module.exports.create = Joi.object({
   passengers: Joi.array().items(passenger).max(MAX_GUESTS).default([])
     .messages({ "array.base": INVALID, "array.max": INVALID, "object.base": INVALID })
 });
+
+// Tra cứu đơn (UC06 bước 1): mã đơn + SĐT đã dùng khi đặt. Chỉ kiểm dạng; sai mã hay sai SĐT thì service báo chung
+// một câu (luồng 2a). Chuỗi bắt buộc (không nhận object như { "$ne": "" }, Y4).
+module.exports.lookup = Joi.object({
+  code: Joi.string().trim().uppercase().pattern(/^OD\d{10}$/).required()
+    .messages({ "string.pattern.base": "Mã đơn gồm OD và 10 chữ số, ví dụ OD2612120417", "string.empty": "Nhập mã đơn", "any.required": "Nhập mã đơn", "string.base": INVALID }),
+  phone: Joi.string().replace(/\s/g, "").pattern(/^0\d{9}$/).required()
+    .messages({ "string.pattern.base": "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0", "string.empty": "Nhập số điện thoại đặt tour", "any.required": "Nhập số điện thoại đặt tour", "string.base": INVALID })
+});
