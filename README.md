@@ -44,7 +44,7 @@ Nạp dữ liệu ban đầu (thành phố, 5 nhóm quyền, tài khoản quản
 docker compose exec app node scripts/seed.js --demo
 ```
 
-Nạp tour mẫu để xem trang khách (8 danh mục, 9 tour, 47 lịch khởi hành ở tương lai; không tạo tài khoản, chạy lại không tạo trùng):
+Nạp tour mẫu để xem trang khách (10 danh mục, 12 tour lấy từ CSDL của code mẫu, 74 lịch khởi hành ở tương lai; không tạo tài khoản, chạy lại không tạo trùng; thêm `--xoa-tour-mau-cu` để xóa 9 tour mẫu của bản trước):
 
 ```powershell
 docker compose exec app node scripts/seed-tours.js
