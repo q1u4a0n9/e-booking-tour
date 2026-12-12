@@ -6,7 +6,8 @@ const AppError = require("../helpers/app-error.helper");
 const { parseDateVN, toInputDate, endOfDayVN, todayVN, addDays, daysBetween } = require("../helpers/date.helper");
 const { escapeRegex } = require("../helpers/string.helper");
 const { paginate } = require("../helpers/pagination.helper");
-const { priceOf } = require("../helpers/booking.helper");
+const { priceOf, fitQuantity, seatsOf } = require("../helpers/booking.helper");
+const { toDepartureRow, unavailableReason } = require("../helpers/departure-row.helper");
 const fmt = require("../helpers/format.helper");
 const { DEPARTURE_STATUS } = require("../config/enum");
 
@@ -298,6 +299,58 @@ module.exports.listOpen = (tourId, now = new Date()) => Departure
   .find({ tourId: tourId, deleted: false, status: { $ne: "cancelled" }, departureDate: { $gte: todayVN(now) } })
   .populate("locations", "name")
   .sort({ departureDate: 1 });
+
+// Giá, số chỗ, trạng thái MỚI NHẤT của các lịch trong giỏ (UC03 bước 5, POST /cart/detail). Giỏ nằm ở
+// localStorage nên có thể cũ hoặc bị sửa tay: trình duyệt chỉ gửi mã lịch, điểm đón, số khách; mọi con số
+// khác lấy từ CSDL. Lịch không đặt được nữa thì bỏ khỏi giỏ (5a), vượt số chỗ còn thì giảm số khách (5b),
+// đổi điểm đón nếu điểm cũ không còn áp dụng; mỗi lần như vậy thêm một câu vào notices để báo khách.
+// items: [{ departureId, locationFrom, adult, children, baby }] (đã qua Joi). Chưa giữ chỗ nào ở bước này.
+module.exports.cartDetail = async (items, now = new Date()) => {
+  const departures = await Departure.find({ _id: { $in: items.map((item) => item.departureId) }, deleted: false })
+    .populate("tourId", "name slug avatar destination status deleted")
+    .populate("locations", "name");
+  const byId = new Map(departures.map((departure) => [String(departure._id), departure]));
+
+  const result = { items: [], notices: [] };
+  items.forEach((item) => {
+    const departure = byId.get(item.departureId.toLowerCase());
+    const tour = departure && departure.tourId;
+    const name = tour ? `"${tour.name}" ngày ${fmt.date(departure.departureDate)}` : "một lịch khởi hành";
+
+    const reason = unavailableReason(departure, now);
+    if (reason) {
+      result.notices.push(`Đã bỏ ${name} khỏi giỏ: ${reason}.`);
+      return;
+    }
+
+    const quantity = fitQuantity(item, departure.stock);
+    const guests = (q) => seatsOf({ quantityAdult: q.adult, quantityChildren: q.children }) + q.baby;
+    if (guests(quantity) < guests(item)) {
+      result.notices.push(`${name} chỉ còn ${departure.stock} chỗ, số khách đã giảm còn ${guests(quantity)}.`);
+    }
+
+    const row = toDepartureRow(departure, now);
+    const location = row.locations.find((city) => city.id === item.locationFrom) || row.locations[0];
+    if (item.locationFrom && location.id !== item.locationFrom) {
+      result.notices.push(`${name} không còn đón ở điểm bạn chọn, đã đổi thành ${location.name}.`);
+    }
+
+    result.items.push({
+      departureId: row.id,
+      code: row.code,
+      tour: { name: tour.name, slug: tour.slug, avatar: tour.avatar, destination: tour.destination },
+      dates: `${fmt.weekday(row.departureDate)} ${fmt.date(row.departureDate)} → ${fmt.weekday(row.returnDate)} ${fmt.date(row.returnDate)}`,
+      shortDate: fmt.dayMonth(row.departureDate),
+      stock: row.stock,
+      badge: row.badge,
+      prices: { adult: row.prices.adult.price, children: row.prices.children.price, baby: row.prices.baby.price },
+      locations: row.locations,
+      locationFrom: location.id,
+      ...quantity
+    });
+  });
+  return result;
+};
 
 module.exports.departureCode = departureCode;
 module.exports.bookingDeadlineOf = bookingDeadlineOf;

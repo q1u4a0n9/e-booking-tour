@@ -180,3 +180,26 @@ describe("cancelPolicyRows – bảng phí hủy hiện cho khách (R17)", () =>
     expect([15, 14, 6, 2].map(booking.cancelFeePercent)).toEqual(rows.map((row) => row.percent));
   });
 });
+
+describe("fitQuantity – giảm số khách cho vừa số chỗ còn (UC03 luồng 5b)", () => {
+  test("fitQuantity_DuCho_GiuNguyen", () => {
+    // Act + Assert
+    expect(booking.fitQuantity({ adult: 2, children: 1, baby: 1 }, 16)).toEqual({ adult: 2, children: 1, baby: 1 });
+  });
+
+  test("fitQuantity_ThieuCho_BotTreEmTruocRoiNguoiLonEmBeGiuNguyen", () => {
+    // Act + Assert: còn 3 chỗ, em bé không chiếm chỗ
+    expect(booking.fitQuantity({ adult: 2, children: 3, baby: 1 }, 3)).toEqual({ adult: 2, children: 1, baby: 1 });
+    expect(booking.fitQuantity({ adult: 5, children: 2, baby: 1 }, 3)).toEqual({ adult: 3, children: 0, baby: 1 });
+  });
+
+  test("fitQuantity_KhongCoNguoiLon_ThemMotNguoiLon", () => {
+    // Act + Assert: R11 mỗi dòng ít nhất 1 người lớn
+    expect(booking.fitQuantity({ adult: 0, children: 1, baby: 0 }, 5).adult).toBe(1);
+  });
+
+  test("fitQuantity_QuaMuoiKhach_BotEmBeTruoc", () => {
+    // Act + Assert: R11 tối đa 10 khách
+    expect(booking.fitQuantity({ adult: 4, children: 2, baby: 6 }, 20)).toEqual({ adult: 4, children: 2, baby: 4 });
+  });
+});

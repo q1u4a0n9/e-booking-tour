@@ -1,0 +1,74 @@
+//- Giỏ hàng (màn hình C4, UC03; lớp CartPage trong CLS-03), chuyển từ FE-preview/cart.html.
+//- Giỏ nằm ở localStorage nên server chỉ trả khung; cart.js chép <template> thành từng dòng và điền bằng
+//- textContent (dữ liệu không bao giờ thành HTML).
+extends ../layouts/default.pug
+include ../mixins/departure.pug
+
+block main
+  .page-section
+    .container
+      .order-head.cart-head
+        h1.page-title Giỏ Hàng
+        a.muted(href="/search")
+          | Xem thêm tour
+          i.fa-solid.fa-angle-right
+      .cart-notices#cart-notices(role="status")
+
+      .box-panel#cart-loading
+        .empty
+          i.fa-solid.fa-spinner.fa-spin
+          p Đang lấy giá và số chỗ mới nhất…
+      .box-panel#cart-error(hidden)
+        .empty
+          i.fa-solid.fa-triangle-exclamation
+          p#cart-error-message
+          button.btn.btn-primary#cart-retry(type="button") Thử lại
+      .box-panel#cart-empty(hidden)
+        .empty
+          i.fa-solid.fa-cart-shopping
+          p Giỏ hàng đang trống.
+          a.btn.btn-primary(href="/search") Xem các tour
+
+      .cart-layout#cart-layout(hidden)
+        .box-panel
+          .inner-title
+            span Các lịch đã chọn
+            label.check.cart-check-all
+              input#check-all(type="checkbox")
+              | Chọn tất cả
+          #cart-list
+        .sticky-box
+          .box-panel
+            .inner-title Tóm tắt
+            .sum-list#cart-summary
+            p.form-hint.cart-hint Giá lấy theo từng lịch khởi hành lúc #[span#cart-time]. Chỗ chỉ được giữ khi bạn hoàn tất đặt tour ở bước sau.
+            button.btn.btn-primary.btn-block#btn-checkout(type="button") Đặt tour
+
+  template#cart-item-template
+    .cart-item
+      .inner-check
+        input(type="checkbox" data-check aria-label="Chọn lịch này để đặt")
+      a.inner-image(data-link)
+        img(alt="" data-field="avatar")
+      .inner-info
+        a.inner-name(data-link data-field="name")
+        span.muted
+          span(data-field="dates")
+          |  ·
+          span.mono(data-field="code")
+        label.inner-location
+          | Khởi hành tại
+          select.form-control(data-location)
+      .qty-list
+        +stepper("adult", "Người lớn", 1, 0)
+        +stepper("children", "Trẻ em", 0, 0)
+        +stepper("baby", "Em bé", 0, 0)
+      .inner-line
+        span.badge(data-field="badge")
+        span.text-price(data-field="total")
+        button.inner-remove(type="button" data-remove aria-label="Xóa khỏi giỏ")
+          i.fa-regular.fa-trash-can
+
+block scripts
+  script(src="/assets/js/client/quantity.js")
+  script(src="/assets/js/client/cart.js")

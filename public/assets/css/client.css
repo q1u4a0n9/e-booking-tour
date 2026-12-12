@@ -3339,3 +3339,16 @@ textarea.form-control { min-height: 84px; resize: vertical; }
   .departure-item .inner-row { grid-template-columns: 1fr auto; }
   .departure-item .qty-row .inner-price { grid-row: auto; grid-column: auto; }
 }
+/* Giỏ hàng */
+.cart-head { margin-bottom: 16px; }
+.cart-head .page-title { margin: 0; }
+.cart-notices { display: grid; gap: 10px; margin-bottom: 16px; }
+.cart-notices:empty { display: none; }
+.cart-item .inner-check input { width: 18px; height: 18px; accent-color: var(--color-primary); }
+.cart-item .inner-location { display: flex; align-items: center; gap: 8px; color: var(--color-muted); }
+.cart-item .inner-location .form-control { padding: 6px 10px; width: auto; }
+.cart-item .inner-line .text-price { font-size: 16px; white-space: nowrap; }
+.cart-check-all { font-size: 14px; font-weight: 400; color: var(--color-text); }
+.cart-hint { margin: 12px 0; }
+.cart-item .inner-location { flex-wrap: wrap; }
+.cart-item .inner-line .badge { align-self: start; }

@@ -461,3 +461,80 @@ describe("DepartureService.listOpen – lịch hiện ở trang chi tiết (UC02
     });
   });
 });
+
+describe("DepartureService.cartDetail – giá, chỗ, trạng thái mới nhất của giỏ (UC03 bước 5)", () => {
+  const mongoose = require("mongoose");
+  const RealDeparture = jest.requireActual("../../models/departure.model");
+  const RealTour = jest.requireActual("../../models/tour.model");
+  const DAY = 86400000;
+  const now = new Date();
+  const hn = { _id: new mongoose.Types.ObjectId(), name: "Hà Nội" };
+  const lc = { _id: new mongoose.Types.ObjectId(), name: "Lào Cai" };
+  const tour = new RealTour({ code: "SP001", name: "Sa Pa", slug: "sa-pa-sp001", status: "active" });
+  const make = (offset, fields = {}) => {
+    const date = new Date(now.getTime() + offset * DAY);
+    const item = new RealDeparture({
+      code: `SP001-${offset}`, tourId: new mongoose.Types.ObjectId(), departureDate: date, returnDate: new Date(date.getTime() + 3 * DAY),
+      bookingDeadline: new Date(date.getTime() - 3 * DAY), priceAdult: 3900000, priceNewAdult: 3500000, priceChildren: 2200000, priceBaby: 0,
+      seats: 20, stock: 3, ...fields
+    });
+    Object.defineProperty(item, "tourId", { value: tour });
+    Object.defineProperty(item, "locations", { value: [hn, lc], configurable: true });
+    return item;
+  };
+  const line = (departure, fields = {}) => ({ departureId: departure.id, locationFrom: String(lc._id), adult: 1, children: 0, baby: 0, ...fields });
+
+  test("cartDetail_LichConDat_TraGiaTuCsdlVaGiuDiemDon", async () => {
+    // Arrange
+    const open = make(20);
+    Departure.find.mockImplementation(() => chain([open]));
+
+    // Act
+    const result = await departureService.cartDetail([line(open, { adult: 2 })], now);
+
+    // Assert
+    expect(result.notices).toEqual([]);
+    expect(result.items[0]).toMatchObject({ departureId: open.id, adult: 2, locationFrom: String(lc._id), stock: 3, prices: { adult: 3500000, children: 2200000, baby: 0 } });
+  });
+
+  test("cartDetail_VuotChoConLai_GiamSoKhachVaBao", async () => {
+    // Arrange
+    const open = make(20);
+    Departure.find.mockImplementation(() => chain([open]));
+
+    // Act
+    const result = await departureService.cartDetail([line(open, { adult: 2, children: 2 })], now);
+
+    // Assert (luồng 5b)
+    expect(result.items[0]).toMatchObject({ adult: 2, children: 1 });
+    expect(result.notices[0]).toContain("chỉ còn 3 chỗ, số khách đã giảm còn 3");
+  });
+
+  test("cartDetail_LichQuaHanHoacKhongCo_BoKhoiGioVaBao", async () => {
+    // Arrange: lịch 2 ngày nữa đã qua hạn đặt (trước 3 ngày); một mã lịch không còn trong CSDL
+    const late = make(2);
+    Departure.find.mockImplementation(() => chain([late]));
+
+    // Act
+    const result = await departureService.cartDetail([line(late), line({ id: "aaaaaaaaaaaaaaaaaaaaaaaa" })], now);
+
+    // Assert (luồng 5a)
+    expect(result.items).toEqual([]);
+    expect(result.notices[0]).toContain("đã quá hạn nhận đặt");
+    expect(result.notices[1]).toBe("Đã bỏ một lịch khởi hành khỏi giỏ: lịch khởi hành không còn tồn tại.");
+  });
+
+  test("cartDetail_DiemDonKhongConApDung_DoiSangDiemDauVaBao", async () => {
+    // Arrange
+    const open = make(20);
+    Object.defineProperty(open, "locations", { value: [hn] });
+    Departure.find.mockImplementation(() => chain([open]));
+
+    // Act
+    const result = await departureService.cartDetail([line(open)], now);
+
+    // Assert
+    expect(result.items[0].locationFrom).toBe(String(hn._id));
+    expect(result.notices[0]).toContain("đã đổi thành Hà Nội");
+  });
+});

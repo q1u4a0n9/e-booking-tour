@@ -72,7 +72,7 @@ describe("Dữ liệu chung của trang khách (GĐ4)", () => {
     log.mockRestore();
   });
 
-  test.each(["/cart", "/checkout?departureId=abc", "/order/lookup"])("GET_ChucNangChuaLam %s_HienTrangTamKhong404", async (url) => {
+  test.each(["/checkout?departureId=abc", "/order/lookup"])("GET_ChucNangChuaLam %s_HienTrangTamKhong404", async (url) => {
     // Act
     const res = await request(app).get(url);
 
