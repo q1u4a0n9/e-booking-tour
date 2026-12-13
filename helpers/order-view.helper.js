@@ -34,6 +34,19 @@ module.exports.toOrderView = (order, now = new Date()) => {
   });
   const domesticOf = new Map(items.map((item) => [item.departureId, item.domestic]));
   const holding = order.status === "pending_payment" && order.holdExpiresAt && order.holdExpiresAt > now;
+  const finalDueDate = order.finalDueDate();
+  const active = ["pending_confirm", "confirmed"].includes(order.status);
+  // R15: đơn đã cọc – "ok" còn trong hạn trả phần còn lại (đi − 10), "late" quá hạn nhưng còn được trả tới hết
+  // hạn chót (đi − 9), "over" qua hạn chót (nhân viên sẽ hủy theo R17).
+  let dueState = null;
+  if (order.paymentStatus === "deposit" && active && order.remainingDueDate) {
+    if (now <= order.remainingDueDate) {
+      dueState = "ok";
+    } else {
+      dueState = now <= finalDueDate ? "late" : "over";
+    }
+  }
+  const departed = order.items.some((item) => item.departureDate <= now);
   return {
     code: order.code,
     status: labels.ORDER_STATUS[order.status],
@@ -48,7 +61,15 @@ module.exports.toOrderView = (order, now = new Date()) => {
     holding,
     holdExpiresAt: order.holdExpiresAt,
     remainingDueDate: order.paymentType === "deposit" ? order.remainingDueDate : null,
-    finalDueDate: order.finalDueDate(),
+    finalDueDate,
+    dueState,
+    // Nút "Thanh toán" (UC05, GĐ6 nối cổng): còn giữ chỗ, hoặc đã cọc và chưa qua hạn chót.
+    canPay: Boolean(holding || (dueState && dueState !== "over")),
+    // Nút hủy (UC07, GĐ7 làm): đơn còn hiệu lực và tour chưa khởi hành.
+    cancelKind: (holding || (active && !departed))
+      ? (order.paymentStatus === "unpaid" ? "cancel" : "request")
+      : null,
+    departed,
     passengers: (order.passengers || []).map((p) => ({
       fullName: p.fullName,
       type: labels.PASSENGER_TYPE[p.type],

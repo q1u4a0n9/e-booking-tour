@@ -5,7 +5,6 @@ const tourController = require("../../controllers/client/tour.controller");
 const cartController = require("../../controllers/client/cart.controller");
 const contactController = require("../../controllers/client/contact.controller");
 const orderController = require("../../controllers/client/order.controller");
-const comingSoonController = require("../../controllers/client/coming-soon.controller");
 const { asyncHandler } = require("../../helpers/async-handler.helper");
 const { validate } = require("../../middlewares/validate.middleware");
 const cartValidate = require("../../validates/cart.validate");
@@ -36,7 +35,8 @@ router.get("/order/success", asyncHandler(orderController.success));
 router.get("/order/payment-vnpay", asyncHandler(orderController.paymentPending("VNPay")));
 router.get("/order/payment-zalopay", asyncHandler(orderController.paymentPending("ZaloPay")));
 
-// Chưa làm: hiện trang "đang xây dựng". Làm xong mục nào thì thay bằng route thật.
-router.get("/order/lookup", comingSoonController.show({ title: "Tra cứu đơn", menu: "lookup" }));
+// Tra cứu đơn (UC06): mã đơn + SĐT, SĐT chỉ gửi trong body (Y20).
+router.get("/order/lookup", asyncHandler(orderController.lookupPage));
+router.post("/order/lookup", validate(orderValidate.lookup), asyncHandler(orderController.lookup));
 
 module.exports = router;

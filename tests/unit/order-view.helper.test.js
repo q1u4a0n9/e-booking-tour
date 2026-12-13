@@ -69,3 +69,39 @@ describe("toOrderView", () => {
     expect(maskId("")).toBe("");
   });
 });
+
+describe("toOrderView – hạn trả phần còn lại, nút thanh toán và hủy (R15, UC06 bước 4)", () => {
+  const paid = (extra = {}) => order({ status: "pending_confirm", paymentStatus: "deposit", paidAmount: 21700000, holdExpiresAt: null, ...extra });
+
+  test.each([
+    ["TrongHan", "2027-01-05T00:00:00Z", "ok", true],
+    ["QuaHanConHanChot", "2027-01-11T05:00:00Z", "late", true],
+    ["QuaHanChot", "2027-01-12T00:00:00Z", "over", false]
+  ])("toOrderView_DaCoc%s_DueState %s", (name, at, state, canPay) => {
+    // Act
+    const view = toOrderView(paid(), new Date(at));
+
+    // Assert: hạn trả hết 10/01, hạn chót hết 11/01 (giờ Việt Nam)
+    expect(view.dueState).toBe(state);
+    expect(view.canPay).toBe(canPay);
+    expect(view.cancelKind).toBe("request");
+  });
+
+  test("toOrderView_DangGiuCho_ThanhToanVaHuyNgay", () => {
+    // Act
+    const view = toOrderView(order(), new Date("2026-12-12T05:00:00Z"));
+
+    // Assert
+    expect(view.canPay).toBe(true);
+    expect(view.cancelKind).toBe("cancel");
+  });
+
+  test.each([["expired"], ["cancelled"]])("toOrderView_%s_KhongCoNut", (status) => {
+    // Act
+    const view = toOrderView(order({ status }), new Date("2026-12-12T05:00:00Z"));
+
+    // Assert
+    expect(view.canPay).toBe(false);
+    expect(view.cancelKind).toBeNull();
+  });
+});

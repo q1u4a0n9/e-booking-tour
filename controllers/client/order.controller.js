@@ -84,3 +84,33 @@ module.exports.paymentPending = (gateway) => async (req, res) => {
     transfer: null
   });
 };
+
+// ---------- Tra cứu đơn (UC06; màn hình C10, lớp OrderLookupPage trong CLS-03) ----------
+
+// GET /order/lookup?code= – form tra cứu (điền sẵn mã đơn từ email, trang đặt thành công). Trình duyệt này vừa đặt
+// hoặc vừa tra đúng đơn đó (cookie recentOrders có SĐT) thì hiện luôn đơn, không phải nhập lại SĐT.
+module.exports.lookupPage = async (req, res) => {
+  const { code, order } = await recentOrderOf(req);
+  const now = new Date();
+  res.render("client/pages/order-lookup", {
+    pageTitle: "Tra cứu đơn",
+    activeMenu: "lookup",
+    code: /^OD\d{10}$/.test(code) ? code : "",
+    order,
+    view: order ? toOrderView(order, now) : null,
+    transfer: order ? await bookingService.transferInfo(order, now) : null,
+    now
+  });
+};
+
+// POST /order/lookup – tìm đơn theo mã đơn + SĐT (CLS-04: lookup(code, phone); UC06 bước 2). SĐT gửi trong body, không
+// lên URL (Y20). Đúng thì nhớ vào cookie recentOrders rồi chuyển sang GET /order/lookup?code= để hiện đơn.
+module.exports.lookup = async (req, res) => {
+  const order = await bookingService.lookup(req.body.code, req.body.phone);
+  if (!order) {
+    // Luồng 2a: không nói rõ mã đơn hay SĐT sai, để người khác không dò được.
+    return res.status(404).json({ code: "error", message: "Mã đơn hoặc số điện thoại không đúng." });
+  }
+  recentOrder.remember(req, res, order);
+  res.json({ code: "success", message: "Đã tìm thấy đơn", redirect: `/order/lookup?code=${order.code}` });
+};
