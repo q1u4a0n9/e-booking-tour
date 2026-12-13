@@ -17,7 +17,8 @@ class AccountAdmin {
   -password: String
   -avatar: String
   -positionCompany: String
-  -status: String
+  -role: ObjectId
+  -status: AccountStatus
   +checkPassword(raw): Boolean
   +can(permission): Boolean
 }
@@ -41,12 +42,17 @@ class SettingWebsiteInfo {
   -phone: String
   -email: String
   -address: String
+  -officeHours: String
   -logo: String
   -favicon: String
   -sakuraEffect: Boolean
   -bankName: String
   -bankAccount: String
   -bankOwner: String
+  -updatedBy: ObjectId
+  {static} +load(): SettingWebsiteInfo
+  {static} +current(): SettingWebsiteInfo
+  {static} +clearCache(): void
 }
 
 class Contact {
@@ -78,8 +84,16 @@ abstract class AuditableEntity {
 AccountAdmin "0..*" -- "1" Role : thuộc nhóm >
 AccountAdmin "1" -- "0..1" ForgotPassword : yêu cầu OTP >
 BaseEntity <|-- AuditableEntity
+BaseEntity <|-- ForgotPassword
+BaseEntity <|-- SettingWebsiteInfo
 AuditableEntity <|-- AccountAdmin
 AuditableEntity <|-- Role
 AuditableEntity <|-- Contact
 AuditableEntity ..> AccountAdmin : createdBy, updatedBy,\ndeletedBy >
+
+note bottom of ForgotPassword
+  otp: chuỗi băm bcrypt của mã 6 số,
+  không lưu mã thô; createdAt dùng để
+  chặn gửi lại mã trong 60 giây
+end note
 @enduml

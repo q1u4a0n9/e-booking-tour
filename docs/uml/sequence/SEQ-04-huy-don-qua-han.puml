@@ -22,13 +22,15 @@ JOB -> BS : expireHolds()
 BS -> ORD : find({ status: "pending_payment",\nholdExpiresAt < now })
 ORD --> BS : orders[]
 loop Mỗi đơn quá hạn
+  note over BS : Mở transaction (session) cho đơn
   BS -> ORD : expire()
   note right of ORD : updateOne có điều kiện\nstatus = "pending_payment";\nghi lịch sử trạng thái
   ORD --> BS : true / false
   alt true
     loop Mỗi dòng đơn item
-      BS -> DS : release(item)
-      DS -> DEP : release(qty)
+      BS -> DS : release(item, session)
+      DS -> DEP : release(qty, session)
+      note right of DEP : Cộng trả chỗ;\n"full" có chỗ lại thì về "open"
     end
     BS -> EM : send(email, "Đơn đã hết hạn", html)
   else false

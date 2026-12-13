@@ -27,9 +27,10 @@ OC -> CS : requestCancel(code, phone, reason)
 CS -> ORD : findOne({ code, phone })
 ORD --> CS : order
 alt Đơn chưa thanh toán ("unpaid")
+  note over CS : Mở transaction (session)
   CS -> ORD : cancel(reason)
   loop Mỗi dòng đơn item
-    CS -> DS : release(item)
+    CS -> DS : release(item, session)
   end
   CS -> EM : send(email, "Đã hủy đơn", html)
   CS --> OC : Đơn đã hủy

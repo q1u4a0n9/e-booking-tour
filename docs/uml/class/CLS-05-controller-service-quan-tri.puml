@@ -11,8 +11,10 @@ hide empty members
 title CLS-05. Sơ đồ lớp thiết kế – Phân hệ quản trị (Controller – Service – Entity)
 
 class AuthController <<Controller>> #E6E0F8 {
+  +loginPage(): void
   +login(): void
   +logout(): void
+  +forgotPasswordPage(): void
   +forgotPassword(): void
   +verifyOtp(): void
   +resetPassword(): void
@@ -23,24 +25,39 @@ class DashboardController <<Controller>> #E6E0F8 {
 }
 class CategoryController <<Controller>> #E6E0F8 {
   +list(): void
+  +createPage(): void
   +create(): void
+  +editPage(): void
   +update(): void
+  +changeMulti(): void
   +softDelete(): void
+  +trash(): void
+  +restore(): void
+  +destroy(): void
 }
 class TourAdminController <<Controller>> #E6E0F8 {
   +list(): void
+  +createPage(): void
   +create(): void
+  +editPage(): void
   +update(): void
+  +changeMulti(): void
   +softDelete(): void
+  +trash(): void
   +restore(): void
   +destroy(): void
 }
 class DepartureController <<Controller>> #E6E0F8 {
+  +list(): void
   +listByTour(): void
   +create(): void
   +createBulk(): void
   +update(): void
   +close(): void
+  +softDelete(): void
+  +trash(): void
+  +restore(): void
+  +destroy(): void
 }
 class OrderAdminController <<Controller>> #E6E0F8 {
   +list(): void
@@ -68,45 +85,75 @@ class FinanceController <<Controller>> #E6E0F8 {
 }
 class AccountController <<Controller>> #E6E0F8 {
   +list(): void
+  +createPage(): void
   +create(): void
+  +editPage(): void
   +update(): void
 }
 class RoleController <<Controller>> #E6E0F8 {
   +list(): void
+  +createPage(): void
   +create(): void
+  +editPage(): void
   +update(): void
 }
 class ProfileController <<Controller>> #E6E0F8 {
+  +editPage(): void
   +edit(): void
   +changePassword(): void
 }
 class SettingController <<Controller>> #E6E0F8 {
+  +list(): void
   +websiteInfo(): void
   +update(): void
 }
+class UploadController <<Controller>> #E6E0F8 {
+  +image(): void
+}
 
 class AuthService <<Service>> #DFF0D8 {
-  +login(email, pass, remember): String
+  +login(email, pass, remember): {token, account}
   +sendOtp(email): void
   +verifyOtp(email, otp): Boolean
-  +resetPassword(id, pass): void
+  +createResetToken(email): String
+  +findAccountByResetToken(token): AccountAdmin
+  +resetPassword(id, pass): AccountAdmin
 }
 class ReportService <<Service>> #DFF0D8 {
   +overview(): Object
   +revenueByDay(month, year): Number[]
 }
 class CatalogService <<Service>> #DFF0D8 {
-  +saveCategory(data): Category
-  +saveTour(data): Tour
-  +softDelete(id): void
-  +restore(id): void
-  +destroy(id): void
+  +listCategories(query): Object
+  +getCategory(id): Category
+  +saveCategory(data, actor, id, file): Category
+  +changeMultiCategory(action, ids, actor): Number
+  +softDeleteCategory(id, actor): Category
+  +listCategoryTrash(query): Object
+  +restoreCategory(id, actor): Category
+  +destroyCategory(id): Category
+  +listTours(query): Object
+  +getTour(id): Tour
+  +saveTour(data, actor, id, files): Tour
+  +changeMultiTour(action, ids, actor): Number
+  +softDelete(id, actor): Tour
+  +listTrash(query): Object
+  +restore(id, actor, status): Tour
+  +destroy(id): Tour
 }
 class DepartureService <<Service>> #DFF0D8 {
-  +create(data): Departure
-  +createBulk(dates): Departure[]
-  +update(id, data): void
-  +close(id): void
+  +list(query): Object
+  +getDeparture(id): Departure
+  +earliestDepartureDate(domestic): Date
+  +templateFor(tour): Object
+  +create(tourId, data, actor): Departure
+  +createBulk(tourId, data, actor): Departure[]
+  +update(id, data, actor): Departure
+  +close(id, actor): Departure
+  +softDelete(id, actor): Departure
+  +listTrash(query): Object
+  +restore(id, actor): Departure
+  +destroy(id): Departure
   +cancel(id): void
 }
 class OrderService <<Service>> #DFF0D8 {
@@ -114,7 +161,7 @@ class OrderService <<Service>> #DFF0D8 {
   +getDetail(id): Order
   +confirm(id, staff): void
   +savePassengers(id, list): void
-  +exportGroupList(departureId): File
+  +exportGroupList(departureId): {departure, rows, orderCount, missing}
   +changeDeparture(id, departureId, locationFrom, staff): Order
   +reduceGuests(id, quantities, staff): Order
   +buildZaloMessage(id, type, staff): String
@@ -138,12 +185,19 @@ class RefundService <<Service>> #DFF0D8 {
   +markRefunded(id, txCode, refundedAt): void
 }
 class AccountService <<Service>> #DFF0D8 {
-  +saveAccount(data): AccountAdmin
-  +saveRole(data): Role
-  +updateProfile(id, data): void
+  +listAccounts(filter): AccountAdmin[]
+  +getAccount(id): AccountAdmin
+  +saveAccount(data, actor, id, file): AccountAdmin
+  +listRoles(keyword): Object[]
+  +getRole(id): Role
+  +saveRole(data, actor, id): Role
+  +updateProfile(id, data): AccountAdmin
+  +changePassword(id, currentPassword, newPassword): AccountAdmin
 }
 class UploadService <<Service>> #DFF0D8 {
-  +upload(file): String
+  +upload(file, folder): String
+  +resolveImage(file, keptUrl, currentUrl, folder): String
+  +resolveImages(files, list, currentList, folder): String[]
 }
 class EmailService <<Service>> #DFF0D8
 class DailyOrderJob <<Job>> #DFF0D8 {
@@ -167,21 +221,28 @@ class SettingWebsiteInfo <<Entity>> #FFF9C4
 
 AuthController ..> AuthService
 ProfileController ..> AccountService
+ProfileController ..> UploadService
 AccountController ..> AccountService
 RoleController ..> AccountService
 DashboardController ..> ReportService
 CategoryController ..> CatalogService
 TourAdminController ..> CatalogService
-TourAdminController ..> UploadService
 DepartureController ..> DepartureService
+DepartureController ..> CatalogService
 OrderAdminController ..> OrderService
 DailyOrderJob ..> OrderService
 CancelRequestController ..> CancelService
 FinanceController ..> PaymentService
 FinanceController ..> RefundService
 SettingController ..> UploadService
+UploadController ..> UploadService
 
 AuthService ..> EmailService
+AuthService ..> SettingWebsiteInfo
+EmailService ..> SettingWebsiteInfo
+AccountService ..> UploadService
+CatalogService ..> UploadService
+OrderService ..> DepartureService
 OrderService ..> EmailService
 CancelService ..> RefundService
 CancelService ..> DepartureService
@@ -194,7 +255,9 @@ AccountService ..> AccountAdmin
 AccountService ..> Role
 CatalogService ..> Category
 CatalogService ..> Tour
+CatalogService ..> Departure
 DepartureService ..> Departure
+DepartureService ..> Tour
 OrderService ..> Order
 OrderService ..> Passenger
 CancelService ..> CancelRequest

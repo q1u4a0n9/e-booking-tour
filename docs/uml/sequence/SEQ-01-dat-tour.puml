@@ -43,14 +43,13 @@ loop Mỗi dòng đơn item
   DEP --> DS : departure
   DS -> DEP : isBookable(now)
   DEP --> DS : true / false
-  DS -> DEP : reserve(qty)
-  note right of DEP : updateOne có điều kiện\nstatus = "open", stock >= qty
+  DS -> DEP : reserve(qty, session)
+  note right of DEP : updateOne có điều kiện\nstatus = "open", stock >= qty;\ncòn 0 chỗ thì chuyển "full"
   DEP --> DS : true / false
   DS --> BS : true / false
 end
 alt Có dòng không giữ được chỗ
-  BS -> BS : abortTransaction()
-  note right of BS : Các dòng đã trừ chỗ được hoàn lại
+  note over BS, DEP : Hủy transaction (session): các dòng đã trừ chỗ được hoàn lại
   BS --> OC : SeatNotEnoughError(departure, stock)
   OC --> UI : Lỗi "Lịch ... chỉ còn N chỗ"
   UI --> KH : Hiển thị lỗi, gợi ý lịch khác của tour
@@ -61,7 +60,7 @@ else Giữ được chỗ cho tất cả dòng
   opt Khách đã nhập hành khách
     BS -> PAS : create(passengers)
   end
-  BS -> BS : commitTransaction()
+  note over BS, PAS : Hoàn tất transaction (session)
   BS -> EM : send(email, "Xác nhận giữ chỗ", html)
   BS --> OC : order
   OC --> UI : Đặt thành công (mã đơn, phương thức)

@@ -28,7 +28,7 @@ node "E-Booking Tour (Express)" as APPNODE {
 database "MongoDB Atlas" as DB
 cloud "VNPay (sandbox)" as VNP
 cloud "ZaloPay (sandbox)" as ZLP
-cloud "Gmail SMTP" as SMTP
+cloud "Gmail API\n(HTTPS, OAuth2)" as GMAIL
 cloud "Cloudinary" as CLD
 
 KH --> WEB
@@ -42,7 +42,7 @@ BOOK --> MAIL
 JOB --> BOOK : trả chỗ đơn quá hạn
 PAY --> VNP : tạo yêu cầu, IPN
 PAY --> ZLP : tạo yêu cầu, callback
-MAIL --> SMTP
+MAIL --> GMAIL : gửi thư
 TOUR --> UP
 UP --> CLD
 APPNODE --> DB : mọi phân hệ đọc/ghi\nqua Mongoose

@@ -14,23 +14,27 @@ title DB-01. Sơ đồ quan hệ các collection (MongoDB)
 entity "categories" as categories {
   * _id : ObjectId
   --
-  name, slug (unique)
-  parent : ObjectId
+  name, slug (unique khi chưa xóa)
+  parentId : ObjectId
+  avatar, description
   status, position, deleted
 }
 entity "tours" as tours {
   * _id : ObjectId
   --
   code (unique), name, slug (unique)
-  category : ObjectId
+  categoryId : ObjectId
   locations : ObjectId[]
+  destination, time, vehicle, domestic
+  avatar, images : String[], information
   schedules : [{day, title, description}]
-  status, deleted, createdBy, updatedBy
+  status, position
+  deleted, createdBy, updatedBy
 }
 entity "departures" as departures {
   * _id : ObjectId
   --
-  code (unique)
+  code (unique khi chưa xóa)
   tourId : ObjectId
   departureDate, returnDate, bookingDeadline
   price* / priceNew* (3 loại khách)
@@ -40,7 +44,7 @@ entity "departures" as departures {
   meetingPoint, meetingTime
   note
   locations : ObjectId[]
-  status
+  status, deleted
 }
 entity "cities" as cities {
   * _id : ObjectId
@@ -53,12 +57,13 @@ entity "orders" as orders {
   code (unique)
   fullName, phone, email, address, note
   items : [{departureId, tourName, departureDate,
-    locationFrom, quantity*, price*}]
+    locationFromId, quantity*, price*}]
   subTotal, total, depositAmount, paidAmount
   paymentMethod, paymentType, paymentStatus
   status, holdExpiresAt, remainingDueDate
   passengerInfoLater
-  history : [{from, to, note, actorId, at, kind}]
+  history : [{kind, fromStatus, toStatus, channel,
+    result, note, actorId, createdAt}]
 }
 entity "passengers" as passengers {
   * _id : ObjectId
@@ -108,8 +113,8 @@ entity "roles" as roles {
   permissions : String[]
 }
 
-categories ||--o{ categories : parent
-categories ||--o{ tours
+categories ||--o{ categories : parentId
+categories ||--o{ tours : categoryId
 tours ||--o{ departures
 tours }o--|{ cities : locations
 departures }o--|{ cities : locations

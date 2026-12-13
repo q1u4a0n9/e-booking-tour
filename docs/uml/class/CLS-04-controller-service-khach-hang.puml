@@ -41,13 +41,16 @@ class ContactController <<Controller>> #E6E0F8 {
 }
 
 class TourService <<Service>> #DFF0D8 {
-  +search(filter): Tour[]
-  +getDetail(slug): Tour
+  +home(): Object
+  +search(query): {tours, pagination, category, path, values, sort, cities, destinations}
+  +getDetail(slug): {tour, path}
 }
 class DepartureService <<Service>> #DFF0D8 {
+  +openByTours(tourIds, now, criteria): Map
   +listOpen(tourId): Departure[]
+  +cartDetail(items): {items, notices}
   +reserve(item, session): Boolean
-  +release(item): void
+  +release(item, session): void
 }
 class BookingService <<Service>> #DFF0D8 {
   +createOrder(orderData): Order
@@ -67,7 +70,7 @@ class EmailService <<Service>> #DFF0D8 {
   +send(to, subject, html): void
 }
 class ContactService <<Service>> #DFF0D8 {
-  +subscribe(email): Contact
+  +subscribe(email): {contact, restored}
 }
 interface PaymentGateway #DFF0D8 {
   +createUrl(order, amount): String
@@ -80,6 +83,7 @@ class ExpireHoldJob <<Job>> #DFF0D8 {
 }
 
 class Tour <<Entity>> #FFF9C4
+class Category <<Entity>> #FFF9C4
 class Departure <<Entity>> #FFF9C4
 class Order <<Entity>> #FFF9C4
 class Passenger <<Entity>> #FFF9C4
@@ -98,6 +102,7 @@ PaymentController ..> PaymentService
 ContactController ..> ContactService
 ExpireHoldJob ..> BookingService
 BookingService ..> SettingWebsiteInfo
+EmailService ..> SettingWebsiteInfo
 
 BookingService ..> DepartureService
 BookingService ..> EmailService
@@ -110,6 +115,8 @@ VNPayGateway ..|> PaymentGateway
 ZaloPayGateway ..|> PaymentGateway
 
 TourService ..> Tour
+TourService ..> Category
+TourService ..> DepartureService
 DepartureService ..> Departure
 BookingService ..> Order
 BookingService ..> Passenger
@@ -118,4 +125,12 @@ PaymentService ..> Order
 CancelService ..> CancelRequest
 CancelService ..> Order
 ContactService ..> Contact
+
+note bottom of DepartureService
+  listOpen: lịch từ hôm nay, trừ lịch đã hủy;
+  chỉ lịch isBookable(now) mới có nút đặt.
+  cartDetail: lý do không đặt được viết ở một chỗ
+  (unavailableReason, gồm tour ngừng bán),
+  GĐ5 tạo đơn dùng lại.
+end note
 @enduml
