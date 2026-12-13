@@ -3,7 +3,7 @@
 jest.mock("../../services/booking.service", () => {
   const AppError = jest.requireActual("../../helpers/app-error.helper");
   class SeatNotEnoughError extends AppError {}
-  return { createOrder: jest.fn(), SeatNotEnoughError };
+  return { createOrder: jest.fn(), lookup: jest.fn(), transferInfo: jest.fn(), SeatNotEnoughError };
 });
 
 const request = require("supertest");
@@ -18,7 +18,10 @@ const body = (extra = {}) => ({
   ...extra
 });
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  process.env.JWT_SECRET = "test-secret-order-api";
+});
 
 describe("POST /order/create", () => {
   test("POST_HopLe_TraMaDonVaDuongDanTrangTiepTheo", async () => {
@@ -31,6 +34,7 @@ describe("POST /order/create", () => {
     // Assert: chỉ dữ liệu đã qua Joi tới service; SĐT không nằm trong đường dẫn (Y20)
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ code: "success", order: { code: "OD2612120417" }, redirect: "/order/success?code=OD2612120417" });
+    expect(res.headers["set-cookie"][0]).toMatch(/^recentOrders=.+; Path=\/order; .*HttpOnly/);
     expect(res.body.redirect).not.toContain("0912345678");
     const data = bookingService.createOrder.mock.calls[0][0];
     expect(data.total).toBeUndefined();
@@ -68,5 +72,80 @@ describe("POST /order/create", () => {
     // Assert
     expect(res.status).toBe(400);
     expect(bookingService.createOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe("Trang đặt thành công, thanh toán online (UC04 bước 10; Y20)", () => {
+  const mongoose = require("mongoose");
+  const Order = require("../../models/order.model");
+  const fake = (extra = {}) => {
+    const doc = new Order({
+      code: "OD2612120417", fullName: "Nguyễn Văn An", phone: "0912345678", email: "an@example.com", agreedTerms: true,
+      items: [{ departureId: new mongoose.Types.ObjectId(), tourName: "Sa Pa 3N2Đ", departureDate: new Date(Date.now() + 30 * 86400000), locationFromId: new mongoose.Types.ObjectId(), quantityAdult: 1, priceAdult: 3500000, priceChildren: 0, priceBaby: 0 }],
+      subTotal: 3500000, total: 3500000, paymentMethod: "bank", paymentType: "full", holdExpiresAt: new Date(Date.now() + 3600000), ...extra
+    });
+    return doc;
+  };
+  // Đặt một đơn qua API để trình duyệt (agent) nhận cookie recentOrders như thật.
+  const placed = async (order) => {
+    bookingService.createOrder.mockResolvedValue(order);
+    const agent = request.agent(app);
+    const res = await agent.post("/order/create").send(body({ paymentMethod: order.paymentMethod }));
+    return { agent, redirect: res.body.redirect };
+  };
+
+  test("GET_success_CoCookieDonVuaDat_HienMaDonThongTinChuyenKhoanVaVietQr", async () => {
+    // Arrange
+    const order = fake();
+    const { agent, redirect } = await placed(order);
+    bookingService.lookup.mockResolvedValue(order);
+    bookingService.transferInfo.mockResolvedValue({ bankName: "Vietcombank", bankAccount: "0011001234567", bankOwner: "CONG TY X", amount: 3500000, content: "OD2612120417", qr: "<svg id=\"qr\"></svg>" });
+
+    // Act
+    const res = await agent.get(redirect);
+
+    // Assert: SĐT lấy từ cookie (không có trên URL) rồi tra như UC06
+    expect(redirect).toBe("/order/success?code=OD2612120417");
+    expect(bookingService.lookup).toHaveBeenCalledWith("OD2612120417", "0912345678");
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("Đặt tour thành công");
+    expect(res.text).toContain("0011001234567");
+    expect(res.text).toContain('<svg id="qr"></svg>');
+    expect(res.text).toContain("data-countdown=");
+  });
+
+  test("GET_success_KhongCoCookie_ChuyenSangTraCuuDon", async () => {
+    // Act: người khác đoán được mã đơn nhưng không phải trình duyệt đã đặt
+    const res = await request(app).get("/order/success?code=OD2612120417");
+
+    // Assert
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe("/order/lookup?code=OD2612120417");
+    expect(bookingService.lookup).not.toHaveBeenCalled();
+  });
+
+  test("GET_success_MaDonLaObject_ChuyenSangTraCuuKhongLoi", async () => {
+    // Act: Y4 – ?code[$ne]=x
+    const res = await request(app).get("/order/success?code[$ne]=x");
+
+    // Assert
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe("/order/lookup");
+  });
+
+  test("POST_create_VnPay_ChuyenTrangThanhToanDangXayDung", async () => {
+    // Arrange
+    const order = fake({ paymentMethod: "vnpay", holdExpiresAt: new Date(Date.now() + 15 * 60000) });
+    const { agent, redirect } = await placed(order);
+    bookingService.lookup.mockResolvedValue(order);
+
+    // Act
+    const res = await agent.get(redirect);
+
+    // Assert: GĐ6 nối cổng VNPay vào chính đường dẫn này (Thiết kế 4.1)
+    expect(redirect).toBe("/order/payment-vnpay?code=OD2612120417");
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("Thanh toán VNPay");
+    expect(res.text).toContain("đang được xây dựng");
   });
 });

@@ -289,3 +289,66 @@ describe("newCode – mã đơn", () => {
     expect(bookingService.newCode(new Date("2026-12-11T23:30:00Z"))).toMatch(/^OD261212\d{4}$/);
   });
 });
+
+describe("BookingService.lookup – tìm đơn theo mã đơn + SĐT (UC06; Y4)", () => {
+  test.each([
+    ["MaLaObject", { $ne: "" }, "0912345678"],
+    ["SdtLaObject", "OD2612120417", { $ne: "" }],
+    ["MaSaiDang", "OD12", "0912345678"],
+    ["SdtSaiDang", "OD2612120417", "12345"]
+  ])("lookup_%s_NullKhongHoiCsdl", async (name, code, phone) => {
+    // Arrange
+    const findOne = jest.spyOn(Order, "findOne");
+
+    // Act + Assert: không đưa giá trị lạ vào câu truy vấn
+    expect(await bookingService.lookup(code, phone)).toBeNull();
+    expect(findOne).not.toHaveBeenCalled();
+  });
+
+  test("lookup_HopLe_ChuanHoaRoiTimDungCaHai", async () => {
+    // Arrange
+    const query = chain({ code: "OD2612120417" });
+    const findOne = jest.spyOn(Order, "findOne").mockReturnValue(query);
+
+    // Act
+    const order = await bookingService.lookup(" od2612120417 ", "0912 345 678");
+
+    // Assert: mã in hoa, SĐT bỏ dấu cách; kèm lịch, điểm đón, hành khách
+    expect(findOne).toHaveBeenCalledWith({ code: "OD2612120417", phone: "0912345678" });
+    expect(query.populate).toHaveBeenCalledWith(expect.objectContaining({ path: "passengers" }));
+    expect(order.code).toBe("OD2612120417");
+  });
+});
+
+describe("BookingService.transferInfo – khi nào hiện thông tin chuyển khoản (R19, UC06 bước 3)", () => {
+  const SettingWebsiteInfo = require("../../models/setting-website-info.model");
+  const base = (extra) => new Order({
+    code: "OD2612120417", fullName: "An", phone: "0912345678", email: "an@x.test", agreedTerms: true,
+    items: [{ departureId: new mongoose.Types.ObjectId(), tourName: "Sa Pa", departureDate: new Date(now.getTime() + 30 * DAY), locationFromId: hn._id, quantityAdult: 1, priceAdult: 3000000, priceChildren: 0, priceBaby: 0 }],
+    subTotal: 3000000, total: 3000000, paymentMethod: "bank", paymentType: "deposit", depositAmount: 2100000,
+    holdExpiresAt: new Date(now.getTime() + 3600000), remainingDueDate: new Date(now.getTime() + 20 * DAY), ...extra
+  });
+
+  beforeEach(() => {
+    jest.spyOn(SettingWebsiteInfo, "current").mockResolvedValue({ bankName: "Vietcombank", bankAccount: "0011001234567", bankOwner: "CONG TY X" });
+  });
+
+  test.each([
+    ["ChuyenKhoanDangGiuCho_SoTienCoc", {}, 2100000],
+    ["DaCocChuaQuaHanChot_PhanConLai", { status: "pending_confirm", paymentStatus: "deposit", paidAmount: 2100000, paymentMethod: "vnpay" }, 900000],
+    ["TienMatDangGiuCho_KhongHien", { paymentMethod: "cash" }, null],
+    ["ChuyenKhoanQuaHanGiuCho_KhongHien", { holdExpiresAt: new Date(now.getTime() - 1000) }, null],
+    ["DaCocQuaHanChot_KhongHien", { status: "confirmed", paymentStatus: "deposit", paidAmount: 2100000, remainingDueDate: new Date(now.getTime() - 3 * DAY) }, null],
+    ["DaTraDu_KhongHien", { status: "confirmed", paymentStatus: "paid", paidAmount: 3000000 }, null]
+  ])("transferInfo_%s", async (name, extra, amount) => {
+    // Act
+    const result = await bookingService.transferInfo(base(extra), now);
+
+    // Assert
+    if (amount === null) {
+      expect(result).toBeNull();
+    } else {
+      expect(result).toMatchObject({ amount, content: "OD2612120417", bankAccount: "0011001234567" });
+    }
+  });
+});

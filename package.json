@@ -28,6 +28,7 @@
     "mongoose": "^8.24.13",
     "multer": "^2.5.0",
     "pug": "^3.0.3",
+    "qrcode": "1.5.4",
     "xss": "^1.0.17"
   },
   "devDependencies": {

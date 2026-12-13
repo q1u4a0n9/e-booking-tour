@@ -1,0 +1,90 @@
+//- Đặt tour thành công (màn hình C9, UC04 bước 10), chuyển từ FE-preview/order-success.html + payment.js phần C9.
+//- mode "success": chuyển khoản (thông tin tài khoản + VietQR) hoặc tiền mặt (địa chỉ văn phòng).
+//- mode "payment": đơn VNPay/ZaloPay – GĐ5 chưa có cổng thanh toán, trang báo "đang xây dựng" (GĐ6 nối).
+//- Biến từ OrderController.success / paymentPending: order, view (toOrderView), transfer (BookingService.transferInfo), gateway.
+extends ../layouts/default.pug
+include ../mixins/order.pug
+
+block main
+  .page-section
+    .container
+      .narrow
+        .box-panel.text-center
+          if mode === "payment"
+            .result-icon.is-wait
+              i.fa-solid.fa-hourglass-half
+            h1.page-title.result-title Thanh toán #{gateway}
+            p.muted Đơn #[b.mono.order-code= view.code] đã được giữ chỗ. Cổng thanh toán #{gateway} đang được xây dựng, sẽ có ở bản sau.
+          else
+            .result-icon.is-ok
+              i.fa-solid.fa-check
+            h1.page-title.result-title Đặt tour thành công
+            p.muted Mã đơn của bạn là #[b.mono.order-code= view.code]. Email xác nhận giữ chỗ được gửi tới #{order.email}.
+          if view.holding
+            p
+              +countdown(order.holdExpiresAt, mode === "payment" ? "Giữ chỗ còn" : "Thanh toán trong")
+            p.muted Hạn: #{fmt.dateTime(order.holdExpiresAt)}. Quá hạn mà chưa thanh toán thì đơn tự hủy và trả chỗ.
+          else
+            .notice.notice-info Đơn đang ở trạng thái #{view.status.text.toLowerCase()}.
+
+        if mode === "payment"
+          .box-panel
+            .inner-title Số tiền thanh toán
+            .sum-list
+              div
+                span Tổng tiền đơn
+                span= fmt.money(view.total)
+              div
+                span Khoản trả lần này
+                span= view.type
+              .is-total
+                span Số tiền
+                span.text-price= fmt.money(view.due)
+            .notice.notice-warn.notice-gap
+              | Thanh toán online qua #{gateway} chưa mở. Muốn giữ đơn lâu hơn, vui lòng gọi #[b= settingWebsiteInfo.phone] để nhân viên hỗ trợ chuyển sang chuyển khoản hoặc tiền mặt.
+            .actions.actions-gap
+              button.btn.btn-primary(type="button" disabled)
+                i.fa-solid.fa-lock
+                | Thanh toán #{fmt.money(view.due)}
+              a.btn.btn-light(href=`/order/success?code=${view.code}`) Xem đơn
+        else if order.paymentMethod === "bank"
+          .box-panel
+            .inner-title Thông tin chuyển khoản
+            if transfer
+              +bank-transfer(transfer)
+            else if view.holding
+              .notice.notice-info Nhân viên bán hàng sẽ gọi cho bạn và gửi số tài khoản nhận chuyển khoản. Cần gấp, vui lòng gọi #[b= settingWebsiteInfo.phone].
+        else if order.paymentMethod === "cash"
+          .box-panel
+            .inner-title Thanh toán tại văn phòng
+            dl.kv
+              dt Địa chỉ
+              dd= settingWebsiteInfo.address
+              if settingWebsiteInfo.officeHours
+                dt Giờ làm việc
+                dd= settingWebsiteInfo.officeHours
+              dt Điện thoại
+              dd= settingWebsiteInfo.phone
+              dt Số tiền
+              dd.text-price #{fmt.money(view.due)}#{order.paymentType === "deposit" ? " (cọc 70%)" : ""}
+
+        .box-panel
+          .inner-title Đơn của bạn
+          +order-items(view)
+          .sum-list.sum-gap
+            .is-total
+              span Tổng tiền
+              span= fmt.money(view.total)
+            if view.remainingDueDate
+              div.muted
+                span Còn lại sau khi cọc, trả trước hết ngày #{fmt.date(view.remainingDueDate)}
+                span= fmt.money(view.total - order.depositAmount)
+          if order.paymentMethod === "bank" || order.paymentMethod === "cash"
+            p.form-hint Nhân viên bán hàng sẽ gọi tới số #{order.phone} trong giờ làm việc để xác nhận đơn.
+          p.form-hint Lưu lại mã đơn #[b.mono= view.code] và số điện thoại #{order.phone} để tra cứu, thanh toán phần còn lại hoặc hủy đơn.
+          .actions
+            a.btn.btn-primary(href=`/order/lookup?code=${view.code}`) Tra cứu đơn
+            a.btn.btn-light(href="/") Về trang chủ
+
+block scripts
+  script(src="/assets/js/client/order.js")
