@@ -1,0 +1,71 @@
+//- Email xác nhận giữ chỗ (UC04 bước 9, UC10). Biến: order (Order vừa tạo), website (SettingWebsiteInfo.current()),
+//- labels (helpers/order-label.helper.js), fmt, lookupUrl (link tra cứu đơn, chỉ có mã đơn), isOnline.
+//- Không ghi SĐT của khách vào link (Y20): trang tra cứu hỏi lại SĐT.
+extends layout.pug
+
+block content
+  - const due = order.amountDue()
+  - const td = "padding:6px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top"
+  p Xin chào #{order.fullName},
+  p
+    | Cảm ơn bạn đã đặt tour tại #{website.websiteName}. Đơn
+    b(style="font-family:Consolas,monospace;font-size:17px")  #{order.code}
+    |  đã được giữ chỗ đến
+    b  #{fmt.dateTime(order.holdExpiresAt)}
+    | . Quá hạn mà chưa thanh toán thì đơn tự hủy và chỗ được mở bán lại.
+
+  table(role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;margin:12px 0")
+    each item in order.items
+      tr
+        td(style=td)
+          b= item.tourName
+          br
+          span(style="color:#6b7280") Khởi hành #{fmt.date(item.departureDate)} · #{labels.guestText(item)}
+        td(style=td + ";text-align:right;white-space:nowrap")= fmt.money(item.subTotal())
+    tr
+      td(style="padding:8px;font-weight:bold") Tổng tiền
+      td(style="padding:8px;text-align:right;font-weight:bold")= fmt.money(order.total)
+    tr
+      td(style="padding:8px") Cần trả lần này (#{labels.PAYMENT_TYPE[order.paymentType].toLowerCase()})
+      td(style="padding:8px;text-align:right;font-weight:bold;color:#d9301f")= fmt.money(due)
+    if order.paymentType === "deposit"
+      tr
+        td(style="padding:8px;color:#6b7280") Phần còn lại, trả trước hết ngày #{fmt.date(order.remainingDueDate)}
+        td(style="padding:8px;text-align:right;color:#6b7280")= fmt.money(order.total - order.depositAmount)
+
+  if order.paymentMethod === "bank"
+    p(style="margin-top:16px") #[b Thông tin chuyển khoản]
+    if website.bankName && website.bankAccount
+      table(role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px")
+        tr
+          td(style="padding:2px 12px 2px 0;color:#6b7280") Ngân hàng
+          td= website.bankName
+        tr
+          td(style="padding:2px 12px 2px 0;color:#6b7280") Số tài khoản
+          td(style="font-family:Consolas,monospace")= website.bankAccount
+        tr
+          td(style="padding:2px 12px 2px 0;color:#6b7280") Chủ tài khoản
+          td= website.bankOwner
+        tr
+          td(style="padding:2px 12px 2px 0;color:#6b7280") Số tiền
+          td: b= fmt.money(due)
+        tr
+          td(style="padding:2px 12px 2px 0;color:#6b7280") Nội dung
+          td: b(style="font-family:Consolas,monospace")= order.code
+      p(style="color:#6b7280") Ghi đúng mã đơn trong nội dung chuyển khoản để kế toán xác nhận nhanh.
+    else
+      p Nhân viên bán hàng sẽ gọi cho bạn và gửi số tài khoản nhận chuyển khoản.
+  else if order.paymentMethod === "cash"
+    p(style="margin-top:16px")
+      | #[b Thanh toán tại văn phòng:] #{website.address}
+      if website.officeHours
+        |  (#{website.officeHours})
+      | . Mang theo mã đơn #{order.code}.
+  else
+    p(style="margin-top:16px") Bạn chọn thanh toán qua #{labels.PAYMENT_METHOD[order.paymentMethod]}: hãy hoàn tất thanh toán trước hạn giữ chỗ.
+
+  if !isOnline
+    p Nhân viên bán hàng sẽ gọi tới số #{order.phone} trong giờ làm việc để xác nhận đơn.
+  p
+    a(href=lookupUrl style="display:inline-block;background:#0b7a75;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px") Xem đơn
+  p(style="color:#6b7280") Tra cứu đơn bằng mã #{order.code} và số điện thoại đã dùng khi đặt.

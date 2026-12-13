@@ -556,6 +556,36 @@ describe("DepartureService.cartDetail – giá, chỗ, trạng thái mới nhấ
     expect(result.notices[0]).toContain("đã đổi thành Hà Nội");
   });
 
+  test("cartDetail_TrangDatTour_CoNgayDiDuocCocHanTraPhuongTienVaLyDoBo", async () => {
+    // Arrange: GĐ5 – trang Đặt tour dùng lại API này (cả "Đặt ngay"); lịch 20 ngày nữa được cọc (R15)
+    const open = make(20, { outbound: { type: "Xe giường nằm", from: "Hà Nội", departTime: "21:00", to: "Sa Pa", arriveTime: "05:00" } });
+    const late = make(2);
+    Departure.find.mockImplementation(() => chain([open, late]));
+
+    // Act
+    const result = await departureService.cartDetail([line(open), line(late)], now);
+
+    // Assert
+    expect(result.items[0]).toMatchObject({
+      departureDate: toInputDate(open.departureDate), returnDate: toInputDate(open.returnDate),
+      domestic: true, canDeposit: true, remainingDue: expect.stringMatching(/^\d{2}\/\d{2}\/\d{4}$/)
+    });
+    expect(result.items[0].legs).toEqual([{ label: "Chiều đi", text: expect.stringContaining("Xe giường nằm · Hà Nội 21:00") }]);
+    expect(result.unavailable).toEqual([{ departureId: late.id, reason: expect.stringContaining("quá hạn nhận đặt"), slug: "sa-pa-sp001" }]);
+  });
+
+  test("cartDetail_LichDiTrong10Ngay_KhongDuocCoc", async () => {
+    // Arrange: R15 – còn 8 ngày (vẫn trong hạn nhận đặt trong nước) thì chỉ cho trả đủ
+    const soon = make(8);
+    Departure.find.mockImplementation(() => chain([soon]));
+
+    // Act
+    const result = await departureService.cartDetail([line(soon)], now);
+
+    // Assert
+    expect(result.items[0].canDeposit).toBe(false);
+  });
+
   test("cartDetail_LichKhongConDiemDon_VanTraDongKhongLoi", async () => {
     // Arrange: dữ liệu lỗi, lịch không còn điểm đón nào
     const open = make(20);
@@ -629,5 +659,51 @@ describe("DepartureService – ngày đi sớm nhất theo hạn nhận đặt (
 
     // Assert
     expect(template.earliestDate).toBe("2026-12-27");
+  });
+});
+
+describe("DepartureService.reserve, release – giữ, trả chỗ một dòng đơn trong transaction (CLS-04, SEQ-01, SEQ-04)", () => {
+  const item = { departureId: "dep1", quantityAdult: 2, quantityChildren: 1, quantityBaby: 1 };
+  const departure = (bookable) => ({ isBookable: jest.fn(() => bookable), reserve: jest.fn().mockResolvedValue(true), release: jest.fn().mockResolvedValue() });
+
+  test("reserve_LichConNhanDat_DocBangSessionVaTruSoChoKhongTinhEmBe", async () => {
+    // Arrange
+    const found = departure(true);
+    const query = chain(found);
+    Departure.findOne.mockReturnValue(query);
+    const now = new Date();
+
+    // Act
+    const ok = await departureService.reserve(item, "phien", now);
+
+    // Assert: 2 người lớn + 1 trẻ em = 3 chỗ, em bé không chiếm chỗ (R06)
+    expect(ok).toBe(true);
+    expect(Departure.findOne).toHaveBeenCalledWith({ _id: "dep1", deleted: false });
+    expect(query.session).toHaveBeenCalledWith("phien");
+    expect(found.isBookable).toHaveBeenCalledWith(now);
+    expect(found.reserve).toHaveBeenCalledWith(3, "phien");
+  });
+
+  test.each([["KhongConNhanDat", departure(false)], ["KhongCoLich", null]])("reserve_%s_TraFalseKhongTru", async (name, found) => {
+    // Arrange
+    Departure.findOne.mockReturnValue(chain(found));
+
+    // Act + Assert
+    expect(await departureService.reserve(item, "phien")).toBe(false);
+    if (found) {
+      expect(found.reserve).not.toHaveBeenCalled();
+    }
+  });
+
+  test("release_CoLich_TraSoChoCuaDongTrongSession", async () => {
+    // Arrange
+    const found = departure(true);
+    Departure.findOne.mockReturnValue(chain(found));
+
+    // Act
+    await departureService.release(item, "phien");
+
+    // Assert
+    expect(found.release).toHaveBeenCalledWith(3, "phien");
   });
 });

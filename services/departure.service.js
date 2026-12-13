@@ -7,8 +7,8 @@ const AppError = require("../helpers/app-error.helper");
 const { parseDateVN, toInputDate, endOfDayVN, todayVN, addDays, daysBetween } = require("../helpers/date.helper");
 const { escapeRegex } = require("../helpers/string.helper");
 const { paginate } = require("../helpers/pagination.helper");
-const { priceOf, fitQuantity, seatsOf } = require("../helpers/booking.helper");
-const { toDepartureRow, unavailableReason } = require("../helpers/departure-row.helper");
+const { priceOf, fitQuantity, seatsOf, canDeposit, daysLeft, remainingDueDateOf } = require("../helpers/booking.helper");
+const { toDepartureRow, unavailableReason, legText } = require("../helpers/departure-row.helper");
 const fmt = require("../helpers/format.helper");
 const { DEPARTURE_STATUS } = require("../config/enum");
 
@@ -318,13 +318,16 @@ module.exports.listOpen = (tourId, now = new Date()) => Departure
 // khác lấy từ CSDL. Lịch không đặt được nữa thì bỏ khỏi giỏ (5a), vượt số chỗ còn thì giảm số khách (5b),
 // đổi điểm đón nếu điểm cũ không còn áp dụng; mỗi lần như vậy thêm một câu vào notices để báo khách.
 // items: [{ departureId, locationFrom, adult, children, baby }] (đã qua Joi). Chưa giữ chỗ nào ở bước này.
+// GĐ5: trang Đặt tour (/checkout) cũng gọi API này (cả "Đặt ngay"), nên mỗi dòng có thêm ngày đi, ngày về,
+// tour trong nước hay không (hộ chiếu R12), được cọc không và hạn trả phần còn lại (R15), phương tiện;
+// lịch bị bỏ ghi thêm vào unavailable [{ departureId, reason, slug }] để trang "Đặt ngay" báo đúng lý do.
 module.exports.cartDetail = async (items, now = new Date()) => {
   const departures = await Departure.find({ _id: { $in: items.map((item) => item.departureId) }, deleted: false })
-    .populate("tourId", "name slug avatar destination status deleted")
+    .populate("tourId", "name slug avatar destination domestic status deleted")
     .populate("locations", "name");
   const byId = new Map(departures.map((departure) => [String(departure._id), departure]));
 
-  const result = { items: [], notices: [] };
+  const result = { items: [], notices: [], unavailable: [] };
   items.forEach((item) => {
     const departure = byId.get(item.departureId.toLowerCase());
     const tour = departure && departure.tourId;
@@ -333,6 +336,7 @@ module.exports.cartDetail = async (items, now = new Date()) => {
     const reason = unavailableReason(departure, now);
     if (reason) {
       result.notices.push(`Đã bỏ ${name} khỏi giỏ: ${reason}.`);
+      result.unavailable.push({ departureId: item.departureId, reason, slug: tour ? tour.slug : "" });
       return;
     }
 
@@ -361,10 +365,43 @@ module.exports.cartDetail = async (items, now = new Date()) => {
       prices: { adult: row.prices.adult.price, children: row.prices.children.price, baby: row.prices.baby.price },
       locations: row.locations,
       locationFrom: location ? location.id : "",
+      departureDate: toInputDate(row.departureDate),
+      returnDate: toInputDate(row.returnDate),
+      domestic: tour.domestic !== false,
+      canDeposit: canDeposit(daysLeft(departure.departureDate, now)),
+      remainingDue: fmt.date(remainingDueDateOf(departure.departureDate)),
+      legs: [["Chiều đi", row.outbound, row.departureDate], ["Chiều về", row.inbound, row.returnDate]]
+        .map(([label, leg, date]) => ({ label, text: legText(leg, date) }))
+        .filter((leg) => leg.text),
       ...quantity
     });
   });
   return result;
+};
+
+// ---------- Giữ chỗ, trả chỗ khi đặt tour (CLS-04, GĐ5) ----------
+
+// Giữ chỗ cho một dòng đơn trong transaction của BookingService.createOrder (CLS-04: reserve(item, session); SEQ-01
+// bước "reserve(item, session)"). item: dòng đơn (OrderItem) có departureId, quantityAdult, quantityChildren.
+// Đọc lại lịch BẰNG session, kiểm isBookable(now) rồi gọi Departure.reserve(qty, session): lệnh trừ có điều kiện
+// stock >= qty nên hai đơn cùng tranh chỗ cuối thì chỉ một đơn trừ được (SEQ-02). Em bé không chiếm chỗ (seatsOf).
+// Trả true nếu giữ được chỗ, false nếu lịch không còn nhận đặt hoặc không đủ chỗ.
+module.exports.reserve = async (item, session, now = new Date()) => {
+  const departure = await Departure.findOne({ _id: item.departureId, deleted: false }).session(session);
+  if (!departure || !departure.isBookable(now)) {
+    return false;
+  }
+  return departure.reserve(seatsOf(item), session);
+};
+
+// Trả chỗ của một dòng đơn trong cùng transaction với việc đổi trạng thái đơn (CLS-04: release(item, session);
+// SEQ-04 đơn quá hạn, SEQ-06, SEQ-07 hủy đơn). Lịch "Hết chỗ" có chỗ lại thì về "Mở bán" (Departure.release).
+module.exports.release = async (item, session) => {
+  const departure = await Departure.findOne({ _id: item.departureId }).session(session);
+  if (!departure) {
+    return; // lịch đã bị xóa vĩnh viễn: không còn chỗ nào để trả
+  }
+  await departure.release(seatsOf(item), session);
 };
 
 module.exports.departureCode = departureCode;

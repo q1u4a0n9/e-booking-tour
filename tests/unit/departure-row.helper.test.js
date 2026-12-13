@@ -70,3 +70,18 @@ describe("unavailableReason – vì sao lịch không đặt được (UC03 lu�
     expect(unavailableReason(item, NOW)).toBe(expected);
   });
 });
+
+describe("legText – phương tiện viết gọn cho tóm tắt đơn (GĐ5)", () => {
+  const { legText } = require("../../helpers/departure-row.helper");
+  const date = new Date("2026-12-19T17:00:00Z"); // 20/12 giờ Việt Nam
+
+  test.each([
+    ["DuThongTin", { type: "Máy bay", code: "VJ1831", from: "Hà Nội", departTime: "05:30", to: "Đà Nẵng", arriveTime: "06:50" }, "Máy bay VJ1831 · Hà Nội 05:30 (20/12) → Đà Nẵng 06:50"],
+    ["ChiCoGioDi", { type: "Xe khách", departTime: "21:00" }, "Xe khách · đi 21:00"],
+    ["ChuaNhap", { type: "" }, ""],
+    ["Null", null, ""]
+  ])("legText_%s", (name, leg, expected) => {
+    // Act + Assert
+    expect(legText(leg, date)).toBe(expected);
+  });
+});

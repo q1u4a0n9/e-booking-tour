@@ -43,6 +43,21 @@ const unavailableReason = (departure, now = new Date()) => {
     || `đã quá hạn nhận đặt (${fmt.date(departure.bookingDeadline)})`;
 };
 
+// Một chiều phương tiện viết gọn cho tóm tắt đơn (trang Đặt tour, Tra cứu đơn), cùng cách với mixin leg ở chi tiết
+// tour: "Máy bay VJ1831 · Hà Nội 05:30 (20/12) → Đà Nẵng 06:50". Chưa nhập phương tiện thì chuỗi rỗng.
+const legText = (leg, date) => {
+  if (!leg || !leg.type) {
+    return "";
+  }
+  const vehicle = [leg.type, leg.code].filter(Boolean).join(" ");
+  if (!leg.from && !leg.to) {
+    return leg.departTime ? `${vehicle} · đi ${leg.departTime}` : vehicle;
+  }
+  const from = [leg.from, leg.departTime, date ? `(${fmt.dayMonth(date)})` : ""].filter(Boolean).join(" ");
+  const to = [leg.to, leg.arriveTime].filter(Boolean).join(" ");
+  return `${vehicle} · ${from} → ${to}`;
+};
+
 // departure: document Mongoose (cần isBookable), locations đã populate tên thành phố.
 const toDepartureRow = (departure, now = new Date()) => {
   const bookable = departure.isBookable(now);
@@ -75,4 +90,4 @@ const groupByMonth = (rows) => {
   return [...months].map(([key, count]) => ({ key, label: key.split("-").reverse().join("/"), count }));
 };
 
-module.exports = { toDepartureRow, groupByMonth, unavailableReason };
+module.exports = { toDepartureRow, groupByMonth, unavailableReason, legText };

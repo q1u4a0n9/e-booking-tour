@@ -202,6 +202,8 @@ module.exports = {
   seatsOf,
   hasEnoughSeats,
   ONLINE_METHODS,
+  HOLD_MINUTES_ONLINE,
+  HOLD_MINUTES_OFFLINE,
   isOnline,
   holdExpiresAtOf,
   daysLeft,

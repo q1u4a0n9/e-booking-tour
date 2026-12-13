@@ -1,0 +1,168 @@
+//- Đặt tour (màn hình C5, UC04 bước 1–3 và luồng 1a "Đặt ngay"; lớp BookingForm trong CLS-03), chuyển từ
+//- FE-preview/checkout.html. Các lịch đặt lấy từ giỏ (dòng đang chọn trong CartStore) hoặc ?departureId= của
+//- nút "Đặt ngay"; giá, số chỗ lấy mới từ server (POST /cart/detail) nên phần danh sách do checkout.js vẽ.
+//- Mọi chữ lấy từ dữ liệu được điền bằng textContent qua các <template> bên dưới.
+//- Biến từ OrderController.checkout: rules (cọc %, số ngày hạn trả, phút giữ chỗ).
+extends ../layouts/default.pug
+include ../mixins/departure.pug
+
+block main
+  .page-section
+    .container
+      h1.page-title Đặt Tour
+      .checkout-notices#checkout-notices(role="status")
+
+      .box-panel#checkout-loading
+        .empty
+          i.fa-solid.fa-spinner.fa-spin
+          p Đang lấy giá và số chỗ mới nhất…
+
+      form.checkout-layout#booking-form(novalidate hidden data-deposit-percent=rules.depositPercent data-due-days=rules.dueDays data-hold-online=rules.holdOnline data-hold-offline=rules.holdOffline)
+        div
+          //- Chỉ có khi vào từ "Đặt ngay": selectQuantity(locationFrom, adult, children, baby)
+          .box-panel.checkout-step#step-quantity(hidden)
+            .inner-title Lịch đã chọn
+            p.checkout-dep
+              b(data-q="name")
+              br
+              span.muted
+                span(data-q="dates")
+                |  ·
+                span.mono(data-q="code")
+                |  · còn #[span(data-q="stock")] chỗ
+            .form-grid
+              .form-group
+                label.form-label(for="q-loc") Khởi hành tại
+                select.form-control#q-loc
+              .qty-list#q-steps
+                +stepper("adult", "Người lớn", 1, 0)
+                +stepper("children", "Trẻ em", 0, 0)
+                +stepper("baby", "Em bé", 0, 0)
+            p.form-hint.checkout-hint
+              a#q-change(href="/") Đổi ngày khởi hành
+              |  · Giỏ hàng của bạn không thay đổi.
+
+          //- enterContact(contact)
+          .box-panel.checkout-step
+            .inner-title Thông tin liên hệ
+            .form-grid
+              .form-group
+                label.form-label(for="fullName") Họ và tên #[span.req *]
+                input.form-control#fullName(name="fullName" autocomplete="name" maxlength="100")
+              .form-group
+                label.form-label(for="phone") Số điện thoại #[span.req *]
+                input.form-control#phone(name="phone" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="Ví dụ: 0912345678")
+              .form-group
+                label.form-label(for="email") Email #[span.req *]
+                input.form-control#email(name="email" type="email" autocomplete="email" maxlength="100" placeholder="Nhận email xác nhận và mã đơn")
+              .form-group
+                label.form-label(for="address") Địa chỉ
+                input.form-control#address(name="address" autocomplete="street-address" maxlength="200")
+              .form-group.is-full
+                label.form-label(for="note") Yêu cầu thêm
+                textarea.form-control#note(name="note" maxlength="1000" placeholder="Ví dụ: cần 1 phòng đơn, ăn chay, đón tại điểm khác…")
+
+          //- enterPassengers(list), tickPassengerInfoLater()
+          .box-panel.checkout-step
+            .inner-title Thông tin hành khách
+            label.check
+              input#pax-later(type="checkbox" name="passengerInfoLater")
+              span
+                b Nhân viên liên hệ lấy thông tin
+                br
+                span.muted Bỏ qua phần dưới, nhân viên bán hàng sẽ gọi xác nhận và nhập giúp bạn.
+            //- Gợi ý theo quyết định 26/11/2026: muốn được gọi tư vấn trước khi trả tiền thì chọn chuyển khoản, tiền mặt.
+            p.notice.notice-info.pax-later-hint
+              i.fa-regular.fa-lightbulb
+              | Muốn nhân viên gọi tư vấn trước khi trả tiền? Ở phần thanh toán, chọn #[b Chuyển khoản] hoặc #[b Tiền mặt tại văn phòng] để được giữ chỗ #{rules.holdOffline} (VNPay, ZaloPay chỉ giữ #{rules.holdOnline}).
+            #pax-box
+            .notice.notice-info#pax-later-note(hidden) Nhân viên sẽ gọi để lấy họ tên, ngày sinh, giấy tờ của từng hành khách trước khi xác nhận đơn.
+            p.form-hint#pax-age-hint Độ tuổi tính vào ngày khởi hành: người lớn từ 12 tuổi, trẻ em 2–11 tuổi, em bé dưới 2 tuổi.
+
+          //- submit(paymentMethod, paymentType): phương thức và hình thức trả
+          .box-panel.checkout-step
+            .inner-title Phương thức thanh toán
+            .pay-options
+              label.pay-option
+                input(type="radio" name="paymentMethod" value="vnpay" checked)
+                b VNPay
+                small Giữ chỗ #{rules.holdOnline}
+              label.pay-option
+                input(type="radio" name="paymentMethod" value="zalopay")
+                b ZaloPay
+                small Giữ chỗ #{rules.holdOnline}
+              label.pay-option
+                input(type="radio" name="paymentMethod" value="bank")
+                b Chuyển khoản
+                small Giữ chỗ #{rules.holdOffline}
+              label.pay-option
+                input(type="radio" name="paymentMethod" value="cash")
+                b Tiền mặt tại văn phòng
+                small Giữ chỗ #{rules.holdOffline}
+            .form-label.checkout-sub Hình thức trả
+            .pay-options.is-two
+              label.pay-option
+                input(type="radio" name="paymentType" value="full" checked)
+                b Trả đủ 100%
+                small Thanh toán một lần
+              label.pay-option#opt-deposit
+                input(type="radio" name="paymentType" value="deposit")
+                b Đặt cọc #{rules.depositPercent}%
+                small#deposit-hint
+
+          .box-panel.checkout-step
+            label.check
+              input#agree(type="checkbox" name="agreedTerms")
+              span Tôi đã đọc và đồng ý #[a(href="#" data-policy) Điều khoản và Chính sách hủy tour]
+            #agree-error
+            div
+              button.btn.btn-primary#btn-submit(type="submit")
+                i.fa-solid.fa-lock
+                | Đặt tour
+
+        .sticky-box
+          .box-panel
+            .inner-title Tóm tắt đơn
+            #summary-items
+            .sum-list#summary-total
+
+  //- Một hành khách: chép rồi đặt id riêng cho từng ô (checkout.js).
+  template#pax-template
+    .pax-row
+      .pax-row-head
+        span.badge(data-pax="label")
+        small(data-pax="age")
+      .pax-fields
+        .form-group.is-wide
+          label.form-label(data-for="fullName") Họ và tên #[span.req *]
+          input.form-control(data-f="fullName" maxlength="100" placeholder="Như trên giấy tờ")
+        .form-group
+          label.form-label(data-for="gender") Giới tính #[span.req *]
+          select.form-control(data-f="gender")
+            option(value="") Chọn
+            option(value="male") Nam
+            option(value="female") Nữ
+        .form-group
+          label.form-label(data-for="birthday") Ngày sinh #[span.req *]
+          input.form-control(type="date" data-f="birthday")
+        .form-group
+          label.form-label(data-for="idNumber") CCCD
+          input.form-control(data-f="idNumber" maxlength="20" inputmode="numeric" placeholder="Không bắt buộc")
+        .form-group(data-foreign)
+          label.form-label(data-for="passportNumber") Số hộ chiếu #[span.req *]
+          input.form-control(data-f="passportNumber" maxlength="20")
+        .form-group(data-foreign)
+          label.form-label(data-for="passportExpiry") Hộ chiếu hết hạn #[span.req *]
+          input.form-control(type="date" data-f="passportExpiry")
+
+  //- Một lịch trong tóm tắt đơn.
+  template#summary-template
+    .summary-item
+      span.inner-name(data-s="name")
+      span.muted(data-s="dates")
+      .leg-list.is-compact(data-s="legs")
+      .sum-list(data-s="lines")
+
+block scripts
+  script(src="/assets/js/client/quantity.js")
+  script(src="/assets/js/client/checkout.js")

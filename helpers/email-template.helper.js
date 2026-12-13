@@ -15,3 +15,7 @@ module.exports.renderEmail = (name, data = {}) => {
   }
   return pug.renderFile(path.join(EMAIL_VIEWS, `${name}.pug`), { website: websiteDefault, ...data });
 };
+
+// Địa chỉ gốc của website để đặt link trong email (link tra cứu đơn...). Render tự đặt RENDER_EXTERNAL_URL
+// (https://e-booking-tour.onrender.com); chạy trên máy thì dùng localhost với cổng PORT.
+module.exports.siteUrl = () => (process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, "");

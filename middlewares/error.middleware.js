@@ -83,7 +83,8 @@ module.exports.errorHandler = (error, req, res, next) => {
   res.status(status);
 
   if (wantsJson(req)) {
-    return res.json({ code: "error", message: message });
+    const details = error instanceof AppError && error.details ? error.details : {};
+    return res.json({ ...details, code: "error", message: message });
   }
 
   // Trang lỗi dùng layout trang khách (views/client/pages/error.pug).

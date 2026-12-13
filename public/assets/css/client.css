@@ -3361,3 +3361,17 @@ textarea.form-control { min-height: 84px; resize: vertical; }
 .box-images .inner-images-thumb .swiper-slide-thumb-active .inner-image { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .box-images { margin-bottom: 30px; }
 .box-tour-info .inner-content img, .box-tour-schedule .inner-content img { cursor: zoom-in; }
+/* GĐ5: trang Đặt tour (checkout.pug) */
+.checkout-notices { display: grid; gap: 10px; margin-bottom: 16px; }
+.checkout-notices:empty { display: none; }
+.checkout-dep { margin: 0 0 12px; }
+.checkout-hint { margin: 8px 0 0; }
+.checkout-sub { margin-top: 6px; }
+.pay-options.is-two { grid-template-columns: repeat(2, 1fr); }
+.pay-option.is-disabled { opacity: .5; cursor: not-allowed; }
+.pax-group + .pax-group { margin-top: 16px; }
+.pax-group .inner-head { font-weight: 600; margin: 12px 0 8px; }
+.checkout-layout .just-validate-error-label { color: var(--color-price) !important; font-size: 12px; }
+.checkout-layout .just-validate-error-field { border-color: var(--color-price); }
+#agree-error:empty { display: none; }
+#agree-error .just-validate-error-label { margin-top: 6px; }
