@@ -108,4 +108,24 @@ schema.methods.finalDueDate = function () {
   return finalDueDateOf(this.remainingDueDate);
 };
 
+// Chuyển đơn quá hạn giữ chỗ sang "Hết hạn" (CLS-01: expire(): Boolean; SEQ-04, UC09 bước 2). Lệnh CÓ ĐIỀU KIỆN: chỉ
+// đổi khi đơn VẪN "Chờ thanh toán" và đã qua hạn giữ chỗ, nên đơn vừa được thanh toán (GĐ6 đổi sang "Chờ xác nhận"
+// cùng lúc) thì không bị hủy nhầm (luồng 2a). Ghi lịch sử trạng thái trong cùng lệnh. session: transaction của
+// BookingService.expireHolds (trả chỗ cùng transaction). Trả true nếu đã chuyển "Hết hạn".
+schema.methods.expire = async function (session = null, now = new Date()) {
+  const result = await this.constructor.updateOne(
+    { _id: this._id, status: "pending_payment", holdExpiresAt: { $lte: now } },
+    {
+      $set: { status: "expired" },
+      $push: { history: { kind: "status", fromStatus: "pending_payment", toStatus: "expired", note: "Quá hạn giữ chỗ mà chưa thanh toán: hệ thống tự hủy và trả chỗ", actorId: null, createdAt: now } }
+    },
+    { session }
+  );
+  if (result.modifiedCount === 0) {
+    return false;
+  }
+  this.status = "expired";
+  return true;
+};
+
 module.exports = mongoose.model("Order", schema, "orders");
