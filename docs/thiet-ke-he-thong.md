@@ -1,6 +1,6 @@
 # Thiết kế hệ thống – E-Booking Tour
 
-> **Bản chụp ngày 12/12/2026** (bản sửa số 145) xuất từ Claude Docs để nộp kèm mã nguồn. Bản gốc, luôn mới nhất: https://claude.ai/code/artifact/3e5c62fc-6bfd-412a-a1ca-dfae1fc0993e . Khi hai bản khác nhau thì theo bản gốc. Ảnh sơ đồ chép từ thư mục `UML/` của báo cáo vào `docs/uml/`.
+> **Bản chụp ngày 12/12/2026** (bản sửa số 147) xuất từ Claude Docs để nộp kèm mã nguồn. Bản gốc, luôn mới nhất: https://claude.ai/code/artifact/3e5c62fc-6bfd-412a-a1ca-dfae1fc0993e . Khi hai bản khác nhau thì theo bản gốc. Ảnh sơ đồ chép từ thư mục `UML/` của báo cáo vào `docs/uml/`.
 
 Tài liệu thiết kế cho tiến độ lần 2, xây dựng từ Doc. Hình vẽ bằng PlantUML, file nguồn nằm trong UML/class, UML/database, UML/architecture.
 
@@ -77,7 +77,7 @@ Mỗi đối tượng trong sequence diagram mang đúng tên một lớp: giao 
 | --- | --- | --- |
 | OrderStatus | pending\_payment, pending\_confirm, confirmed, completed, expired, cancelled | Chờ thanh toán, Chờ xác nhận, Đã xác nhận, Hoàn thành, Hết hạn, Đã hủy |
 | PaymentStatus | unpaid, deposit, paid, refunded | Chưa thanh toán, Đã cọc, Đã thanh toán, Đã hoàn tiền |
-| DepartureStatus | open, full, closed, cancelled | Mở bán, Hết chỗ, Đã chốt đoàn, Đã hủy |
+| DepartureStatus | open, full, closed, cancelled | Mở bán, Hết chỗ, Đã chốt đoàn, Đã hủy. Nhãn "Hết hạn đặt" (lịch mở bán đã qua hạn nhận đặt) được tính từ ngày, không phải giá trị lưu trong CSDL |
 | CancelRequest.status | pending, approved, rejected | Chờ duyệt, Đã duyệt, Từ chối |
 | Refund.status | pending, done | Chờ hoàn, Đã hoàn |
 | Payment.status (TransactionStatus) | success, failed | Giao dịch thành công, Thất bại |
@@ -100,10 +100,19 @@ Cách đọc tên và tham số trong CLS-05:
 
 - **Tham số chung:** `actor` là tài khoản đang thao tác (để ghi người tạo, sửa, xóa); `id` bỏ trống là tạo mới, có `id` là sửa. `createPage()`, `editPage()` chỉ mở trang form (GET). Hàm phụ nạp dữ liệu cho ô chọn không vẽ.
 - **CatalogService** phục vụ cả danh mục và tour: hàm có chữ Category (`softDeleteCategory`, `restoreCategory`, `destroyCategory`) là của danh mục; `softDelete`, `restore`, `destroy` là của tour.
-- **Tạo lịch khởi hành:** `DepartureController` gọi `create` khi thêm một lịch, gọi `createBulk` khi có `repeatUntil`: hệ thống tự sinh các ngày lặp lại mỗi tuần từ `departureDate` đến `repeatUntil`, tối đa 30 lịch.
+- **Tạo lịch khởi hành:** `DepartureController` gọi `create` khi thêm một lịch, gọi `createBulk` khi có `repeatUntil`: hệ thống tự sinh các ngày lặp lại mỗi tuần từ `departureDate` đến `repeatUntil`, tối đa 30 lịch. Ngày đi sớm nhất là hôm nay + 3 ngày (trong nước) hoặc + 15 ngày (nước ngoài), tính bằng earliestDepartureDate(domestic), để hạn nhận đặt còn ở tương lai (R07).
 - **Đăng nhập và quên mật khẩu:** `login` trả cả token và tài khoản để controller mở mục menu đầu tiên nhóm được xem (UC11). Sau khi nhập đúng OTP, `createResetToken` mở phiên tạm: JWT 10 phút trong cookie httpOnly `resetToken`, ký bằng `JWT_SECRET` cộng chuỗi băm mật khẩu hiện tại nên chỉ dùng được một lần; middleware `verifyResetToken` dùng `findAccountByResetToken` để biết tài khoản nào đang đặt lại mật khẩu (UC12).
 - **Ảnh:** kiểm tra dữ liệu và nghiệp vụ xong mới gọi `UploadService`, nên form sai không để lại ảnh rác. `resolveImage` (một ảnh) và `resolveImages` (album có thứ tự) quyết định giữ ảnh cũ, bỏ hay tải ảnh mới.
 - **Tour.hasOrders():** đúng khi có đơn chứa một lịch khởi hành của tour, tính cả đơn đã hủy, đã hết hạn (R08).
+
+Phía khách (CLS-04):
+
+- **Trang chủ:** `TourService.home()` trả điểm khởi hành, điểm đến cho ô tìm kiếm, ưu đãi giờ chót và mỗi danh mục gốc một khối tour. Giá "từ", ngày đi, số chỗ của thẻ tour lấy bằng `DepartureService.openByTours`, một truy vấn cho mọi tour, với điều kiện `Departure.bookableFilter(now)` (giống `isBookable(now)`).
+- **Tìm kiếm:** `TourService.search(query)` trả `{ tours, pagination, category, path, values, sort, cities, destinations }`. Khách gõ không dấu ("da nang") thì tìm thêm trong `slug`, khớp từ đầu mỗi tiếng.
+- **Menu, footer:** middleware gọi `Category.activeTree()` cho mọi trang khách; cây danh mục nhớ tạm 60 giây và được xóa ngay khi quản trị sửa danh mục.
+- **Chi tiết tour:** `listOpen(tourId)` trả các lịch từ hôm nay, trừ lịch đã hủy; chỉ lịch `isBookable(now)` có nút đặt. "Đặt ngay" gửi kèm điểm khởi hành và số khách để trang đặt tour điền sẵn.
+- **Giỏ hàng:** `DepartureService.cartDetail(items)` chỉ nhận `departureId`, `locationFrom`, `adult`, `children`, `baby` (tối đa 30 dòng), giá luôn lấy từ CSDL; trả `{ items, notices }` để báo khách những gì đã đổi. Lý do không đặt được viết ở một chỗ (`unavailableReason`, gồm tour ngừng bán) để bước tạo đơn dùng lại.
+- **Đăng ký nhận tin:** `ContactService.subscribe(email)` trả `{ contact, restored }`; `restored` đúng khi khôi phục email từng bị xóa.
 
 **Hình 1.7. CLS-06 – Các kiểu liệt kê (Enum)**
 
@@ -195,7 +204,7 @@ Các collection còn lại giữ cấu trúc như code hiện tại, trừ các 
 - `tours`: bỏ giá, số chỗ, ngày khởi hành; đổi `category` thành `categoryId`; thêm `code` (3–10 chữ in hoa hoặc số, không đổi sau khi tạo), `destination` (điểm đến), `domestic` (trong nước hay nước ngoài, dùng tính hạn đặt R07 và yêu cầu hộ chiếu R12). `slug` = tên không dấu + mã tour nên luôn khác nhau. Không chọn ảnh đại diện thì lấy ảnh đầu của album.
 - `accounts-admin`: đổi `role` từ chuỗi sang ObjectId tham chiếu `roles`.
 - `forgot-password`: thêm `attempts`, `createdAt`; `otp` lưu chuỗi băm bcrypt.
-- `cities`, `roles`, `contacts`: giữ nguyên các trường.
+- `cities`, `roles`: giữ nguyên các trường. `contacts`: `email` lưu chữ thường; thời điểm đăng ký là `createdAt`. Đăng ký lại email đã bị xóa thì khôi phục bằng một lệnh có điều kiện `deleted: true` và ghi lại `createdAt` (Mongoose cần `overwriteImmutable`).
 
 Mô tả, lịch trình nhập bằng TinyMCE được làm sạch HTML bằng thư viện `xss` trước khi lưu, để trang khách không chạy mã lạ.
 
@@ -214,6 +223,7 @@ Collection `setting-website-info` thêm các trường `bankName`, `bankAccount`
 | tours | code unique; slug unique | Mã tour không trùng, đường dẫn thân thiện |
 | categories | `slug` unique, chỉ tính danh mục chưa xóa (partial index) | Đường dẫn thân thiện; danh mục đã xóa mềm không giữ đường dẫn mãi |
 | accounts-admin | `email` unique | Đăng nhập |
+| contacts | email unique, tính cả email đã xóa mềm | Không lưu trùng; đăng ký lại email đã xóa thì khôi phục bản ghi cũ (UC08) |
 | forgot-password | `expireAt` TTL | OTP tự xóa sau 5 phút |
 
 Lúc khởi động, ứng dụng gọi `syncIndexes()` để cơ sở dữ liệu đã có tự đổi sang index mới khi schema thay đổi.
@@ -386,7 +396,7 @@ Render gói Free chặn kết nối ra cổng SMTP 465 và 587, nên ứng dụn
 
 | Thành phần | Công nghệ |
 | --- | --- |
-| Giao diện | Pug, HTML/CSS/JS, Swiper, AOS, JustValidate, TinyMCE, FilePond, Chart.js |
+| Giao diện | Pug, HTML/CSS/JS. Trang khách dùng lại Swiper, AOS, Viewer.js, JustValidate như code mẫu (ghim phiên bản, có integrity); trang quản trị dùng JustValidate, TinyMCE, FilePond, SortableJS, Chart.js |
 | Máy chủ | Node.js 22, Express 4, JWT, bcryptjs, Joi, Multer, xss (làm sạch HTML), node-cron (bộ hẹn giờ) |
 | Cơ sở dữ liệu | MongoDB Atlas, Mongoose 8 |
 | Dịch vụ ngoài | VNPay, ZaloPay (sandbox), Cloudinary, Gmail API (gửi email) |
@@ -405,10 +415,10 @@ Quyền hạn: **Công khai** = không cần đăng nhập; **Cổng thanh toán
 | --- | --- | --- | --- | --- |
 | / | GET | Trang chủ | Công khai | Có sẵn |
 | /category/{slug} | GET | Danh sách tour theo danh mục | Công khai | Có sẵn |
-| /search | GET | Tìm kiếm, lọc tour theo điểm khởi hành, điểm đến, ngày đi, giá, số khách | Công khai | Sửa |
-| /tour/detail/{slug} | GET | Chi tiết tour và các lịch khởi hành theo tháng | Công khai | Sửa |
+| /search | GET | Tìm kiếm, lọc tour theo điểm khởi hành, điểm đến, ngày đi, giá, số khách; gõ không dấu vẫn tìm được; sắp xếp, 6 tour một trang | Công khai | Sửa |
+| /tour/detail/{slug} | GET | Chi tiết tour, các lịch khởi hành theo tháng (cả lịch chỉ xem: hết chỗ, đã chốt đoàn, hết hạn đặt) và khối chính sách hủy | Công khai | Sửa |
 | /cart | GET | Trang giỏ hàng | Công khai | Có sẵn |
-| /cart/detail | POST | Lấy giá, số chỗ, trạng thái mới nhất của các lịch trong giỏ | Công khai | Sửa |
+| /cart/detail | POST | Lấy giá, số chỗ, trạng thái mới nhất của các lịch trong giỏ; bỏ lịch không đặt được, giảm số khách khi vượt chỗ (chỉ nhận mã lịch, điểm đón, số khách; tối đa 30 dòng) | Công khai | Sửa |
 | /checkout | GET | Trang đặt tour: từ giỏ hàng, hoặc "Đặt ngay" với ?departureId= (khách chọn số khách trên trang) | Công khai | Mới |
 | /order/create | POST | Tạo đơn và giữ chỗ | Công khai | Sửa |
 | /order/success | GET | Trang đặt thành công (mã đơn + SĐT) | Công khai | Có sẵn |
@@ -419,7 +429,7 @@ Quyền hạn: **Công khai** = không cần đăng nhập; **Cổng thanh toán
 | /order/payment-vnpay-ipn | GET | VNPay báo kết quả giao dịch (máy chủ gọi máy chủ) | Cổng thanh toán | Mới |
 | /order/payment-zalopay | GET | Tạo đơn ZaloPay và chuyển hướng | Công khai | Sửa |
 | /order/payment-zalopay-result | POST | ZaloPay báo kết quả giao dịch | Cổng thanh toán | Sửa |
-| /contact/create | POST | Đăng ký nhận tin | Công khai | Có sẵn |
+| /contact/create | POST | Đăng ký nhận tin; email đã bị quản trị xóa thì khôi phục | Công khai | Sửa |
 
 ### 4.2. API trang quản trị
 
@@ -453,7 +463,7 @@ Quy ước: gửi `GET` tới cùng đường dẫn thì mở trang form (đăng
 | /tour/undo/{id} | PATCH | Khôi phục tour; nhận thêm { status: "inactive" } để khôi phục và dừng hoạt động luôn (R08) | tour-trash | Sửa |
 | /tour/delete-destroy/{id} | PATCH | Xóa vĩnh viễn tour cùng các lịch khởi hành của tour; từ chối nếu tour đã có đơn, kể cả đơn đã hủy, đã hết hạn (R08) | tour-trash | Sửa |
 | /tour/{tourId}/departures | GET | Danh sách lịch khởi hành của tour | departure-view | Mới |
-| /tour/{tourId}/departures | POST | Thêm một lịch khởi hành; có repeatUntil thì thêm nhiều lịch lặp lại mỗi tuần đến ngày đó (tối đa 30 lịch) | departure-edit | Mới |
+| /tour/{tourId}/departures | POST | Thêm một lịch khởi hành; có repeatUntil thì thêm nhiều lịch lặp lại mỗi tuần đến ngày đó (tối đa 30 lịch). Ngày đi từ hôm nay + 3 ngày (trong nước) hoặc + 15 ngày (nước ngoài) (R07) | departure-edit | Mới |
 | /departure/list | GET | Lịch khởi hành của mọi tour theo tháng; lọc theo tour, trạng thái, tìm theo mã | departure-view | Mới |
 | /departure/{id} | PATCH | Sửa giá, số chỗ, điểm đón, phương tiện, ghi chú của lịch; không bớt số chỗ thấp hơn số đã đặt | departure-edit | Mới |
 | /departure/{id}/close | PATCH | Chốt đoàn, ngừng nhận khách | departure-edit | Mới |
