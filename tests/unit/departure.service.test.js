@@ -5,9 +5,11 @@ jest.mock("../../models/departure.model", () => ({
   bookableFilter: jest.fn(() => ({ status: "open" }))
 }));
 jest.mock("../../models/tour.model", () => ({ find: jest.fn(), findOne: jest.fn() }));
+jest.mock("../../models/order.model", () => ({ exists: jest.fn() }));
 
 const Departure = require("../../models/departure.model");
 const Tour = require("../../models/tour.model");
+const Order = require("../../models/order.model");
 const departureService = require("../../services/departure.service");
 const { parseDateVN, toInputDate } = require("../../helpers/date.helper");
 const { chain, doc } = require("../helpers/model-mocks");
@@ -31,6 +33,7 @@ beforeEach(() => {
   Tour.findOne.mockResolvedValue(TOUR);
   Departure.find.mockImplementation(() => chain([]));
   Departure.insertMany.mockImplementation(async (docs) => docs);
+  Order.exists.mockResolvedValue(null); // mặc định lịch chưa có đơn
 });
 
 describe("Hàm thuần: mã lịch, hạn đặt, lặp lại mỗi tuần", () => {
@@ -389,6 +392,21 @@ describe("DepartureService.softDelete", () => {
     // Assert
     expect(error.status).toBe(409);
     expect(error.message).toContain("đối soát");
+  });
+
+  test("softDelete_LichDaCoDonDaHetHan_Bao409KhongGhiGi", async () => {
+    // Arrange: đơn hết hạn đã trả chỗ (stock = seats) nhưng vẫn trỏ tới lịch (đề xuất #16, R08)
+    Order.exists.mockResolvedValue({ _id: "o1" });
+    Departure.findOne.mockReturnValue(chain({ code: "HG001-201226" }));
+
+    // Act
+    const error = await departureService.softDelete("dep1", actor).catch((e) => e);
+
+    // Assert
+    expect(Order.exists).toHaveBeenCalledWith({ "items.departureId": "dep1" });
+    expect(error.status).toBe(409);
+    expect(error.message).toContain("Lịch HG001-201226 đã có đơn đặt (kể cả đơn đã hủy, hết hạn) nên không xóa được");
+    expect(Departure.updateOne).not.toHaveBeenCalled();
   });
 
   test("softDelete_KhongCoLich_Bao404", async () => {

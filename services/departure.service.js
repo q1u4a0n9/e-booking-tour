@@ -2,6 +2,7 @@
 // của tour (UC15.1). Ngày theo giờ Việt Nam (helpers/date.helper.js).
 const Departure = require("../models/departure.model");
 const Tour = require("../models/tour.model");
+const Order = require("../models/order.model");
 const AppError = require("../helpers/app-error.helper");
 const { parseDateVN, toInputDate, endOfDayVN, todayVN, addDays, daysBetween } = require("../helpers/date.helper");
 const { escapeRegex } = require("../helpers/string.helper");
@@ -416,11 +417,22 @@ module.exports.close = async (id, actor) => {
   return departure;
 };
 
+// Lịch đã có đơn (mọi trạng thái, theo index items.departureId của orders) thì từ chối xóa (R08, UC15.1 luồng 6b).
+const refuseIfHasOrders = async (id, action) => {
+  if (await Order.exists({ "items.departureId": id })) {
+    const departure = await Departure.findOne({ _id: id }).select("code");
+    const code = departure ? departure.code : "này";
+    throw new AppError(`Lịch ${code} đã có đơn đặt (kể cả đơn đã hủy, hết hạn) nên không ${action} được. Hãy chốt đoàn để ngừng bán, hoặc hủy lịch để khách được hoàn tiền!`, 409);
+  }
+};
+
 // Xóa mềm lịch tạo nhầm (UC15.1 luồng 6b, R08): chỉ khi CHƯA ai giữ chỗ (stock = seats). Một lệnh có
 // điều kiện: khách đặt đúng lúc nhân viên bấm xóa thì hoặc khách giữ được chỗ và lịch không bị xóa, hoặc
 // lịch đã xóa và reserve() trả false (reserve chỉ nhận lịch deleted: false). Lưu người xóa, thời điểm (R20).
-// GĐ5: kiểm thêm Order theo items.departureId, vì đơn hết hạn hoặc đã hủy cũng trả lại đủ chỗ.
+// Đề xuất #16 (GĐ5): lịch đã có đơn thì cũng không xóa, kể cả đơn đã hết hạn hay đã hủy (chỗ đã trả lại đủ nên
+// stock = seats, nhưng đơn vẫn trỏ tới lịch này để đối soát, R08, R20).
 module.exports.softDelete = async (id, actor) => {
+  await refuseIfHasOrders(id, "xóa");
   const result = await Departure.updateOne(
     { _id: id, deleted: false, status: { $ne: "cancelled" }, $expr: { $eq: ["$stock", "$seats"] } },
     { $set: { deleted: true, deletedBy: actor._id, deletedAt: new Date() } }
@@ -488,9 +500,10 @@ module.exports.restore = async (id, actor) => {
   }
 };
 
-// Xóa vĩnh viễn lịch trong thùng rác. Lịch vào thùng rác khi chưa ai giữ chỗ nên không mất dữ liệu đơn;
-// điều kiện stock = seats kiểm lại cho chắc. GĐ5: từ chối thêm nếu có Order theo items.departureId.
+// Xóa vĩnh viễn lịch trong thùng rác. Lịch vào thùng rác khi chưa ai giữ chỗ và chưa có đơn nên không mất dữ
+// liệu đơn; điều kiện stock = seats và kiểm Order (đề xuất #17, GĐ5) làm lại cho chắc.
 module.exports.destroy = async (id) => {
+  await refuseIfHasOrders(id, "xóa vĩnh viễn");
   const departure = await Departure.findOneAndDelete({ _id: id, deleted: true, $expr: { $eq: ["$stock", "$seats"] } });
   if (!departure) {
     throw new AppError("Không tìm thấy lịch khởi hành trong thùng rác!", 404);

@@ -2,6 +2,7 @@
 const mongoose = require("mongoose");
 const Tour = require("../../models/tour.model");
 const Departure = require("../../models/departure.model");
+const Order = require("../../models/order.model");
 
 const valid = () => ({
   code: "hg001",
@@ -69,9 +70,11 @@ describe("Tour", () => {
     expect(tour.isActive()).toBe(expected);
   });
 
-  test.each([[{ _id: "dep1" }, true], [null, false]])("hasOrders_LichCoNguoiGiuCho %p_Tra %s", async (found, expected) => {
-    // Arrange: tạm thời (chưa có Order) coi lịch có stock < seats là đã có đơn (R08)
-    const exists = jest.spyOn(Departure, "exists").mockResolvedValue(found);
+  test.each([[{ _id: "o1" }, true], [null, false]])("hasOrders_CoDonChuaLichCuaTour %p_Tra %s", async (found, expected) => {
+    // Arrange: đề xuất #13 – có Order chứa một lịch của tour (tính cả đơn đã hủy, hết hạn) là "đã có đơn" (R08)
+    const ids = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()];
+    const find = jest.spyOn(Departure, "find").mockReturnValue({ distinct: jest.fn().mockResolvedValue(ids) });
+    const exists = jest.spyOn(Order, "exists").mockResolvedValue(found);
     const tour = new Tour(valid());
 
     // Act
@@ -79,7 +82,24 @@ describe("Tour", () => {
 
     // Assert
     expect(result).toBe(expected);
-    expect(exists).toHaveBeenCalledWith({ tourId: tour._id, $expr: { $lt: ["$stock", "$seats"] } });
+    expect(find).toHaveBeenCalledWith({ tourId: tour._id });
+    expect(exists).toHaveBeenCalledWith({ "items.departureId": { $in: ids } });
+    find.mockRestore();
+    exists.mockRestore();
+  });
+
+  test("hasOrders_TourChuaCoLich_FalseKhongHoiOrder", async () => {
+    // Arrange
+    const find = jest.spyOn(Departure, "find").mockReturnValue({ distinct: jest.fn().mockResolvedValue([]) });
+    const exists = jest.spyOn(Order, "exists");
+
+    // Act
+    const result = await new Tour(valid()).hasOrders();
+
+    // Assert
+    expect(result).toBe(false);
+    expect(exists).not.toHaveBeenCalled();
+    find.mockRestore();
     exists.mockRestore();
   });
 });

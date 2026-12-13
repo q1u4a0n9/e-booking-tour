@@ -14,8 +14,13 @@
 //   Order.depositAmount                   → depositOf(total)
 //   CancelRequest.calcFee(now, departureDate), CancelService.calcFee(order, now) (SEQ-06)
 //                                         → cancelFee(total, paidAmount, daysLeft)
-// Chưa có, để GĐ5–GĐ6 thêm cùng test: tính daysLeft từ hai mốc ngày theo giờ Việt Nam,
-// và Order.amountDue() (SEQ-03: 70% / 100% / phần còn lại trừ số đã trả).
+//   Order.amountDue()          (SEQ-03)   → amountDue(this)
+//   Order.finalDueDate()                  → finalDueDateOf(this.remainingDueDate)
+//   Passenger.ageGroup(departureDate)     → ageGroupOf(birthday, departureDate)
+// GĐ5 thêm: daysLeft (số ngày còn lại theo giờ Việt Nam), hạn giữ chỗ R13, hạn trả phần còn lại R15.
+// Hai hàm daysLeft, ageGroupOf dùng helpers/date.helper.js (cũng là hàm thuần, ngày theo giờ Việt Nam).
+
+const { parseDateVN, toInputDate, todayVN, endOfDayVN, addDays, daysBetween } = require("./date.helper");
 
 // R15: mức đặt cọc 70% tổng tiền.
 const DEPOSIT_PERCENT = 70;
@@ -123,6 +128,64 @@ const fitQuantity = ({ adult, children, baby }, stock) => {
 // Lịch khởi hành còn đủ chỗ cho dòng này không.
 const hasEnoughSeats = (seatsLeft, item) => seatsOf(item) <= seatsLeft;
 
+// ---------- Thêm ở GĐ5 (đặt tour) ----------
+
+// R13: giữ chỗ 15 phút khi trả online (VNPay, ZaloPay), 24 giờ khi chuyển khoản hoặc tiền mặt.
+const ONLINE_METHODS = ["vnpay", "zalopay"];
+const HOLD_MINUTES_ONLINE = 15;
+const HOLD_MINUTES_OFFLINE = 24 * 60;
+const isOnline = (paymentMethod) => ONLINE_METHODS.includes(paymentMethod);
+const holdExpiresAtOf = (paymentMethod, now) => new Date(now.getTime()
+  + (isOnline(paymentMethod) ? HOLD_MINUTES_ONLINE : HOLD_MINUTES_OFFLINE) * 60 * 1000);
+
+// Số ngày còn lại từ hôm nay tới ngày đi, đếm theo NGÀY giờ Việt Nam (đi 20/12, hôm nay 10/12 lúc 23:00 → 10).
+const daysLeft = (departureDate, now) => daysBetween(todayVN(now), parseDateVN(toInputDate(departureDate)));
+
+// Ngày đi sớm nhất của các dòng đơn: đơn nhiều dòng tính hạn trả, quyền đặt cọc theo lịch này. items: [{ departureDate }].
+const earliestDateOf = (items) => items.reduce((min, item) => (!min || item.departureDate < min ? item.departureDate : min), null);
+
+// R15: hạn trả phần còn lại = hết ngày (đi − 10); quá hạn vẫn được trả đến hết ngày (đi − 9) là hạn chót,
+// sau đó nhân viên hủy đơn theo R17. Đơn nhiều dòng tính theo lịch đi sớm nhất.
+const remainingDueDateOf = (departureDate) => endOfDayVN(addDays(departureDate, -REMAINING_DUE_DAYS));
+const finalDueDateOf = (remainingDueDate) => (remainingDueDate ? endOfDayVN(addDays(remainingDueDate, 1)) : null);
+
+// Số tiền khách cần trả LẦN TỚI (SEQ-03, Order.amountDue()): chưa trả thì 70% (cọc) hoặc 100% (trả đủ) trừ số
+// đã ghi nhận (kế toán có thể ghi một phần, UC21 luồng 2a); đã cọc thì phần còn lại; đã trả đủ, hết hạn, đã hủy: 0.
+const amountDue = ({ status, paymentStatus, paymentType, total, depositAmount, paidAmount = 0 }) => {
+  if (status === "expired" || status === "cancelled") {
+    return 0;
+  }
+  if (paymentStatus === "unpaid") {
+    return Math.max(0, (paymentType === "deposit" ? depositAmount : total) - paidAmount);
+  }
+  if (paymentStatus === "deposit") {
+    return Math.max(0, total - paidAmount);
+  }
+  return 0;
+};
+
+// R06: loại khách theo tuổi VÀO NGÀY ĐI: người lớn từ 12 tuổi, trẻ em 2–11 tuổi, em bé dưới 2 tuổi.
+// Trả "adult" | "child" | "baby" (enum PassengerType), hoặc null khi ngày sinh sai hay sau ngày đi.
+const ageAt = (birthday, date) => {
+  const [by, bm, bd] = toInputDate(birthday).split("-").map(Number);
+  const [y, m, d] = toInputDate(date).split("-").map(Number);
+  if (!by || !y) {
+    return null;
+  }
+  const age = y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+  return age >= 0 ? age : null;
+};
+const ageGroupOf = (birthday, departureDate) => {
+  const age = ageAt(birthday, departureDate);
+  if (age === null) {
+    return null;
+  }
+  if (age >= 12) {
+    return "adult";
+  }
+  return age >= 2 ? "child" : "baby";
+};
+
 module.exports = {
   DEPOSIT_PERCENT,
   REMAINING_DUE_DAYS,
@@ -137,5 +200,15 @@ module.exports = {
   cancelPolicyRows,
   cancelFee,
   seatsOf,
-  hasEnoughSeats
+  hasEnoughSeats,
+  ONLINE_METHODS,
+  isOnline,
+  holdExpiresAtOf,
+  daysLeft,
+  earliestDateOf,
+  remainingDueDateOf,
+  finalDueDateOf,
+  amountDue,
+  ageAt,
+  ageGroupOf
 };
