@@ -62,3 +62,39 @@ mixin bank-transfer(transfer)
       dt Nội dung
       dd: b.mono= transfer.content
   p.form-hint Quét mã VietQR bằng ứng dụng ngân hàng là đúng số tiền và nội dung #[b.mono= transfer.content]. Chuyển tay thì ghi đúng mã đơn trong nội dung để kế toán xác nhận nhanh.
+
+//- Khối thanh toán online (PaymentPage.pay(), màn hình C6, UC05 bước 1–2; nút "Thanh toán" của UC06 bước 4), chuyển từ
+//- FE-preview/payment.html + payment.js phần C6. Số tiền lần này do server tính (view.due: cọc 70%, trả đủ hoặc phần còn
+//- lại). Chọn cổng rồi bấm: form GET sang /order/payment-vnpay hoặc /order/payment-zalopay (PaymentController tạo yêu
+//- cầu có chữ ký rồi chuyển sang cổng). public/assets/js/client/order.js đổi action theo cổng đã chọn; tắt JS thì VNPay.
+mixin pay-box(view)
+  .box-panel#pay-box
+    .inner-title= view.payKind === "remaining" ? "Thanh toán phần còn lại" : "Thanh toán online"
+    .sum-list
+      div
+        span Tổng tiền đơn
+        span= fmt.money(view.total)
+      if view.paid
+        div
+          span Đã trả
+          span= fmt.money(view.paid)
+      div
+        span Khoản trả lần này
+        span= view.payKindText
+      .is-total
+        span Số tiền
+        span.text-price= fmt.money(view.due)
+    form.pay-form(method="get" action=`/order/payment-${view.payGateways[0].key}` data-pay-form)
+      input(type="hidden" name="code" value=view.code)
+      .form-label.pay-choose Cổng thanh toán
+      .pay-options.is-two
+        each gateway, index in view.payGateways
+          label.pay-option
+            input(type="radio" name="gateway" value=gateway.key checked=index === 0)
+            b= gateway.name
+            small= gateway.hint
+      .actions.actions-gap
+        button.btn.btn-primary(type="submit")
+          i.fa-solid.fa-lock
+          | Thanh toán #{fmt.money(view.due)}
+      p.form-hint Bạn sẽ được chuyển sang trang của cổng thanh toán. Bản demo dùng môi trường thử (sandbox) của VNPay, ZaloPay nên không trừ tiền thật.

@@ -19,9 +19,9 @@ block main
               i.fa-solid.fa-check
             h1.page-title.result-title Thanh toán thành công
             if result.firstPayment
-              p.muted Đơn đã được ghi nhận. Nhân viên sẽ gọi xác nhận đơn trong giờ làm việc; email biên nhận đã được gửi.
+              p.muted Đơn đã được ghi nhận. Nhân viên sẽ gọi xác nhận đơn trong giờ làm việc; email biên nhận được gửi tới email lúc đặt tour.
             else
-              p.muted Đã ghi nhận khoản thanh toán phần còn lại. Email biên nhận đã được gửi.
+              p.muted Đã ghi nhận khoản thanh toán phần còn lại. Email biên nhận được gửi tới email lúc đặt tour.
           else if result.state === "refund"
             .result-icon.is-fail
               i.fa-solid.fa-rotate-left
@@ -68,7 +68,7 @@ block main
               if result.transactionCode
                 dt Giao dịch
                 dd #{fmt.money(result.amount)} · #{result.gateway}#{result.kind ? ` · ${result.kind}` : ""} · #[span.mono= result.transactionCode]
-              if result.total
+              if result.total && result.state !== "refund"
                 dt Đã trả
                 dd #{fmt.money(result.paid)} / #{fmt.money(result.total)}
               if result.remainingDueDate

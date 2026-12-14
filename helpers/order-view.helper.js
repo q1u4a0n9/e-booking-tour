@@ -3,7 +3,13 @@
 const labels = require("./order-label.helper");
 const { legText } = require("./departure-row.helper");
 const fmt = require("./format.helper");
-const { canPayOf } = require("./booking.helper");
+const { canPayOf, paymentKindOf } = require("./booking.helper");
+
+// Hai cổng thanh toán online ở khối "Thanh toán" (PaymentPage.pay()); cổng khách chọn lúc đặt đứng đầu.
+const GATEWAYS = [
+  { key: "vnpay", name: "VNPay", hint: "QR, thẻ ATM, thẻ quốc tế" },
+  { key: "zalopay", name: "ZaloPay", hint: "Ví ZaloPay, QR" }
+];
 
 // Che bớt số giấy tờ khi khách tra cứu (UC06, L6): chỉ hiện 3 số cuối, ví dụ "*********345".
 const maskId = (value) => (value ? `${"*".repeat(Math.max(0, value.length - 3))}${value.slice(-3)}` : "");
@@ -66,6 +72,9 @@ module.exports.toOrderView = (order, now = new Date()) => {
     dueState,
     // Nút "Thanh toán" (UC05): còn giữ chỗ, hoặc đã cọc và chưa qua hạn chót (cùng điều kiện PaymentService kiểm).
     canPay: canPayOf(order, now),
+    payKind: paymentKindOf(order),
+    payKindText: order.paymentStatus === "deposit" ? "Phần còn lại" : labels.PAYMENT_TYPE[order.paymentType],
+    payGateways: order.paymentMethod === "zalopay" ? [...GATEWAYS].reverse() : GATEWAYS,
     // Nút hủy (UC07, GĐ7 làm): đơn còn hiệu lực và tour chưa khởi hành.
     cancelKind: (holding || (active && !departed))
       ? (order.paymentStatus === "unpaid" ? "cancel" : "request")

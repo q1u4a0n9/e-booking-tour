@@ -23,8 +23,8 @@ module.exports.checkout = (req, res) => {
   });
 };
 
-// Trang tiếp theo sau khi đặt (UC04 bước 10): VNPay/ZaloPay sang trang thanh toán (GĐ6 nối cổng thanh toán), chuyển
-// khoản/tiền mặt sang trang đặt thành công. Chỉ có mã đơn trên đường dẫn, không có SĐT (Y20).
+// Trang tiếp theo sau khi đặt (UC04 bước 10): VNPay/ZaloPay sang PaymentController tạo yêu cầu rồi chuyển thẳng tới cổng
+// (UC05), chuyển khoản/tiền mặt sang trang đặt thành công. Chỉ có mã đơn trên đường dẫn, không có SĐT (Y20).
 const nextUrl = (order) => ({
   vnpay: `/order/payment-vnpay?code=${order.code}`,
   zalopay: `/order/payment-zalopay?code=${order.code}`
@@ -52,7 +52,7 @@ const recentOrderOf = async (req) => {
 const toLookup = (res, code) => res.redirect(/^OD\d{10}$/.test(code) ? `/order/lookup?code=${code}` : "/order/lookup");
 
 // GET /order/success?code= – trang đặt thành công (CLS-04: success(code, phone); màn hình C9, UC04 bước 10):
-// mã đơn, hạn giữ chỗ, thông tin chuyển khoản + VietQR hoặc địa chỉ văn phòng, các tour đã đặt.
+// mã đơn, hạn giữ chỗ, thông tin chuyển khoản + VietQR, địa chỉ văn phòng, hoặc khối "Thanh toán" online; các tour đã đặt.
 module.exports.success = async (req, res) => {
   const { code, order } = await recentOrderOf(req);
   if (!order) {
@@ -61,27 +61,9 @@ module.exports.success = async (req, res) => {
   const now = new Date();
   res.render("client/pages/order-success", {
     pageTitle: "Đặt tour thành công",
-    mode: "success",
     order,
     view: toOrderView(order, now),
     transfer: await bookingService.transferInfo(order, now)
-  });
-};
-
-// GET /order/payment-vnpay, /order/payment-zalopay – TẠM (GĐ5): trang "thanh toán đang xây dựng" kèm mã đơn, số tiền,
-// hạn giữ chỗ. GĐ6 thay bằng PaymentController.createVNPay / createZaloPay (tạo yêu cầu thanh toán, chuyển sang cổng).
-module.exports.paymentPending = (gateway) => async (req, res) => {
-  const { code, order } = await recentOrderOf(req);
-  if (!order) {
-    return toLookup(res, code);
-  }
-  res.render("client/pages/order-success", {
-    pageTitle: `Thanh toán ${gateway}`,
-    mode: "payment",
-    gateway,
-    order,
-    view: toOrderView(order, new Date()),
-    transfer: null
   });
 };
 
