@@ -2,12 +2,14 @@
 // Model và transaction là giả; chạy thật với MongoDB replica set (tiền về cùng lúc Bộ hẹn giờ hủy đơn, gửi lặp cùng lúc)
 // ở tests/api/payment-race.api.test.js.
 jest.mock("../../services/email.service", () => ({ send: jest.fn() }));
+jest.mock("../../services/vnpay.gateway", () => ({ isConfigured: jest.fn(), createUrl: jest.fn(), verify: jest.fn(), parseResult: jest.fn() }));
 
 const mongoose = require("mongoose");
 const Order = require("../../models/order.model");
 const Payment = require("../../models/payment.model");
 const emailService = require("../../services/email.service");
 const paymentService = require("../../services/payment.service");
+const vnpay = require("../../services/vnpay.gateway");
 const { chain } = require("../helpers/model-mocks");
 
 const now = new Date("2026-12-14T03:00:00Z");
@@ -217,5 +219,132 @@ describe("PaymentService.recordResult – gửi lặp, thất bại (UC05 luồn
 
     // Act + Assert
     expect((await paymentService.recordResult(result({ success: false }), now)).outcome).toBe("duplicate");
+  });
+});
+
+describe("PaymentService.createPaymentUrl – tạo yêu cầu thanh toán (SEQ-03 giai đoạn 1, UC05 bước 1–2)", () => {
+  beforeEach(() => {
+    vnpay.isConfigured.mockReturnValue(true);
+    vnpay.createUrl.mockResolvedValue("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=980000000");
+    Order.findOne.mockImplementation(() => chain(current));
+  });
+
+  test("createPaymentUrl_DonGiuCho_TimTheoMaVaSdtSoTienAmountDue", async () => {
+    // Act
+    const url = await paymentService.createPaymentUrl(" od2612140417 ", "vnpay", { phone: "0912 345 678", ipAddr: "1.2.3.4" }, now);
+
+    // Assert: số tiền tính ở server (cọc 70%), không nhận từ trình duyệt
+    expect(url).toContain("sandbox.vnpayment.vn");
+    expect(Order.findOne).toHaveBeenCalledWith({ code: "OD2612140417", phone: "0912345678" });
+    expect(vnpay.createUrl).toHaveBeenCalledWith(current, 9800000, { ipAddr: "1.2.3.4", now });
+  });
+
+  test("createPaymentUrl_DonDaCoc_SoTienPhanConLai", async () => {
+    // Arrange
+    current = order({ status: "confirmed", paymentStatus: "deposit", paidAmount: 9800000, holdExpiresAt: null });
+
+    // Act
+    await paymentService.createPaymentUrl("OD2612140417", "vnpay", { phone: "0912345678" }, now);
+
+    // Assert
+    expect(vnpay.createUrl.mock.calls[0][1]).toBe(4200000);
+  });
+
+  test.each([
+    ["HetHanGiuCho", { holdExpiresAt: new Date("2026-12-14T02:59:00Z") }, "hết hạn giữ chỗ"],
+    ["DaThanhToanDu", { status: "pending_confirm", paymentStatus: "paid", paidAmount: 14000000, holdExpiresAt: null }, "thanh toán đủ"],
+    ["DaCocQuaHanChot", { status: "confirmed", paymentStatus: "deposit", paidAmount: 9800000, remainingDueDate: new Date("2026-12-12T16:59:59.999Z") }, "quá hạn chót"],
+    ["DaHuy", { status: "cancelled" }, "đã hủy"]
+  ])("createPaymentUrl_%s_Bao409KhongTaoUrl", async (name, extra, text) => {
+    // Arrange
+    current = order(extra);
+
+    // Act
+    const error = await paymentService.createPaymentUrl("OD2612140417", "vnpay", { phone: "0912345678" }, now).catch((e) => e);
+
+    // Assert
+    expect(error.status).toBe(409);
+    expect(error.message).toContain(text);
+    expect(vnpay.createUrl).not.toHaveBeenCalled();
+  });
+
+  test("createPaymentUrl_SaiSdt_Bao404", async () => {
+    // Arrange
+    current = null;
+
+    // Act + Assert
+    await expect(paymentService.createPaymentUrl("OD2612140417", "vnpay", { phone: "0900000000" }, now)).rejects.toMatchObject({ status: 404 });
+  });
+
+  test("createPaymentUrl_SdtLaObject_KhongTruyVan", async () => {
+    // Act: Y4
+    await paymentService.createPaymentUrl("OD2612140417", "vnpay", { phone: { $ne: "" } }, now).catch(() => {});
+
+    // Assert
+    expect(Order.findOne).not.toHaveBeenCalled();
+  });
+
+  test("createPaymentUrl_ChuaCauHinhVnpay_Bao503", async () => {
+    // Arrange
+    vnpay.isConfigured.mockReturnValue(false);
+
+    // Act + Assert
+    await expect(paymentService.createPaymentUrl("OD2612140417", "vnpay", { phone: "0912345678" }, now)).rejects.toMatchObject({ status: 503, message: expect.stringContaining("Chưa cấu hình cổng VNPay") });
+  });
+
+  test("createPaymentUrl_CongLa_Bao400", async () => {
+    // Act + Assert
+    await expect(paymentService.createPaymentUrl("OD2612140417", "momo", { phone: "0912345678" }, now)).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe("PaymentService.handleResult, readReturn – kết quả từ cổng (SEQ-03 giai đoạn 2)", () => {
+  test("handleResult_ChuKySai_TuChoiSignatureKhongDocCsdl", async () => {
+    // Arrange
+    vnpay.verify.mockReturnValue(false);
+
+    // Act
+    const error = await paymentService.handleResult("vnpay", { vnp_TxnRef: "x" }, now).catch((e) => e);
+
+    // Assert
+    expect(error.reason).toBe("signature");
+    expect(Order.findOne).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalled();
+  });
+
+  test("handleResult_ChuKyDung_GhiNhanQuaRecordResult", async () => {
+    // Arrange
+    vnpay.verify.mockReturnValue(true);
+    vnpay.parseResult.mockReturnValue(result());
+
+    // Act
+    const res = await paymentService.handleResult("vnpay", { vnp_TxnRef: "OD2612140417-1765700000000" }, now);
+
+    // Assert
+    expect(res.outcome).toBe("paid");
+    expect(create).toHaveBeenCalled();
+  });
+
+  test("readReturn_ChuKyDung_TraKetQuaDonVaGiaoDichDaGhi", async () => {
+    // Arrange
+    vnpay.verify.mockReturnValue(true);
+    vnpay.parseResult.mockReturnValue(result());
+    jest.spyOn(Payment, "findOne").mockResolvedValue({ status: "success" });
+
+    // Act
+    const res = await paymentService.readReturn("vnpay", {});
+
+    // Assert: chỉ đọc, không ghi gì
+    expect(res).toMatchObject({ valid: true, result: result(), order: current, payment: { status: "success" } });
+    expect(create).not.toHaveBeenCalled();
+    expect(Order.updateOne).not.toHaveBeenCalled();
+  });
+
+  test("readReturn_ChuKySai_ValidFalse", async () => {
+    // Arrange
+    vnpay.verify.mockReturnValue(false);
+
+    // Act + Assert
+    expect(await paymentService.readReturn("vnpay", {})).toEqual({ valid: false });
   });
 });

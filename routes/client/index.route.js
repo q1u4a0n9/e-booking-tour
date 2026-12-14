@@ -5,6 +5,7 @@ const tourController = require("../../controllers/client/tour.controller");
 const cartController = require("../../controllers/client/cart.controller");
 const contactController = require("../../controllers/client/contact.controller");
 const orderController = require("../../controllers/client/order.controller");
+const paymentController = require("../../controllers/client/payment.controller");
 const { asyncHandler } = require("../../helpers/async-handler.helper");
 const { validate } = require("../../middlewares/validate.middleware");
 const cartValidate = require("../../validates/cart.validate");
@@ -31,8 +32,12 @@ router.post("/contact/create", validate(contactValidate.subscribe), asyncHandler
 router.get("/checkout", orderController.checkout);
 router.post("/order/create", validate(orderValidate.create), asyncHandler(orderController.create));
 router.get("/order/success", asyncHandler(orderController.success));
-// Thanh toán online: GĐ5 chỉ có trang "đang xây dựng", GĐ6 nối VNPay, ZaloPay (SEQ-03).
-router.get("/order/payment-vnpay", asyncHandler(orderController.paymentPending("VNPay")));
+// Thanh toán online (UC05, SEQ-03). VNPay: tạo yêu cầu rồi chuyển sang VNPay, trang kết quả khi khách quay về (chỉ
+// hiện), IPN do máy chủ VNPay gọi (ghi nhận tiền, kiểm chữ ký nên không cần đăng nhập).
+router.get("/order/payment-vnpay", asyncHandler(paymentController.createVNPay));
+router.get("/order/payment-vnpay-return", asyncHandler(paymentController.vnpayReturn));
+router.get("/order/payment-vnpay-ipn", asyncHandler(paymentController.vnpayIpn));
+// ZaloPay: GĐ6 PR sau nối cổng, tạm thời vẫn là trang "đang xây dựng".
 router.get("/order/payment-zalopay", asyncHandler(orderController.paymentPending("ZaloPay")));
 
 // Tra cứu đơn (UC06): mã đơn + SĐT, SĐT chỉ gửi trong body (Y20).
