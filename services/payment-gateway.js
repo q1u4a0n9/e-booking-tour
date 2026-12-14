@@ -7,9 +7,12 @@
 //   verify(data): Boolean                  – chữ ký của kết quả cổng gửi về có đúng không
 //   parseResult(data): { gateway, orderCode, transactionCode, amount, success, paidAt, message }
 //                                          – đổi kết quả của cổng về dạng chung (gọi sau khi verify)
-// Hiện thực: VNPayGateway (services/vnpay.gateway.js).
+//   verifyReturn(query), parseReturn(query) – như trên cho dữ liệu cổng gắn vào URL khi chuyển trình duyệt khách về
+//                                          (VNPay giống IPN; ZaloPay khác callback)
+// Hiện thực: VNPayGateway (services/vnpay.gateway.js), ZaloPayGateway (services/zalopay.gateway.js).
 const GATEWAYS = {
-  vnpay: require("./vnpay.gateway")
+  vnpay: require("./vnpay.gateway"),
+  zalopay: require("./zalopay.gateway")
 };
 
 // Module của cổng theo tên ("vnpay"), không có thì null.

@@ -37,8 +37,11 @@ router.get("/order/success", asyncHandler(orderController.success));
 router.get("/order/payment-vnpay", asyncHandler(paymentController.createVNPay));
 router.get("/order/payment-vnpay-return", asyncHandler(paymentController.vnpayReturn));
 router.get("/order/payment-vnpay-ipn", asyncHandler(paymentController.vnpayIpn));
-// ZaloPay: GĐ6 PR sau nối cổng, tạm thời vẫn là trang "đang xây dựng".
-router.get("/order/payment-zalopay", asyncHandler(orderController.paymentPending("ZaloPay")));
+// ZaloPay: tạo đơn trên ZaloPay rồi chuyển sang; cùng đường dẫn kết quả: GET là trang khách quay về (chỉ hiện), POST là
+// callback máy chủ ZaloPay gọi (ghi nhận tiền, kiểm MAC).
+router.get("/order/payment-zalopay", asyncHandler(paymentController.createZaloPay));
+router.get("/order/payment-zalopay-result", asyncHandler(paymentController.zaloPayReturn));
+router.post("/order/payment-zalopay-result", asyncHandler(paymentController.zaloPayCallback));
 
 // Tra cứu đơn (UC06): mã đơn + SĐT, SĐT chỉ gửi trong body (Y20).
 router.get("/order/lookup", asyncHandler(orderController.lookupPage));

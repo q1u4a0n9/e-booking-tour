@@ -5,9 +5,9 @@ extends ../layouts/default.pug
 include ../mixins/order.pug
 
 block head
-  if result.refresh
-    //- Cổng báo thành công nhưng chưa gọi IPN: tải lại sau 5 giây để thấy kết quả đã ghi nhận.
-    meta(http-equiv="refresh" content="5")
+  if refreshUrl
+    //- Cổng báo thành công nhưng chưa gọi IPN/callback: tải lại sau 5 giây để thấy kết quả đã ghi nhận.
+    meta(http-equiv="refresh" content=`5;url=${refreshUrl}`)
 
 block main
   .page-section

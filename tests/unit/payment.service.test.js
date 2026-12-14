@@ -2,7 +2,9 @@
 // Model và transaction là giả; chạy thật với MongoDB replica set (tiền về cùng lúc Bộ hẹn giờ hủy đơn, gửi lặp cùng lúc)
 // ở tests/api/payment-race.api.test.js.
 jest.mock("../../services/email.service", () => ({ send: jest.fn() }));
-jest.mock("../../services/vnpay.gateway", () => ({ isConfigured: jest.fn(), createUrl: jest.fn(), verify: jest.fn(), parseResult: jest.fn() }));
+jest.mock("../../services/vnpay.gateway", () => ({
+  isConfigured: jest.fn(), createUrl: jest.fn(), verify: jest.fn(), parseResult: jest.fn(), verifyReturn: jest.fn(), parseReturn: jest.fn()
+}));
 
 const mongoose = require("mongoose");
 const Order = require("../../models/order.model");
@@ -327,8 +329,8 @@ describe("PaymentService.handleResult, readReturn – kết quả từ cổng (S
 
   test("readReturn_ChuKyDung_TraKetQuaDonVaGiaoDichDaGhi", async () => {
     // Arrange
-    vnpay.verify.mockReturnValue(true);
-    vnpay.parseResult.mockReturnValue(result());
+    vnpay.verifyReturn.mockReturnValue(true);
+    vnpay.parseReturn.mockReturnValue(result());
     jest.spyOn(Payment, "findOne").mockResolvedValue({ status: "success" });
 
     // Act
@@ -342,7 +344,7 @@ describe("PaymentService.handleResult, readReturn – kết quả từ cổng (S
 
   test("readReturn_ChuKySai_ValidFalse", async () => {
     // Arrange
-    vnpay.verify.mockReturnValue(false);
+    vnpay.verifyReturn.mockReturnValue(false);
 
     // Act + Assert
     expect(await paymentService.readReturn("vnpay", {})).toEqual({ valid: false });

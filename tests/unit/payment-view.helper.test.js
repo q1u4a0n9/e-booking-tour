@@ -34,9 +34,9 @@ describe("toPaymentResultView", () => {
     expect(view.refresh).toBe(true);
   });
 
-  test("view_ChoQua2Phut_KhongTaiLaiNua", () => {
-    // Act
-    const view = toPaymentResultView({ valid: true, result: result({ paidAt: new Date("2026-12-14T03:01:00Z") }), order: order(), payment: null }, now);
+  test("view_DaTaiLai24Lan_KhongTaiLaiNua", () => {
+    // Act: đã chờ 2 phút (24 lần × 5 giây)
+    const view = toPaymentResultView({ valid: true, result: result(), order: order(), payment: null }, now, 24);
 
     // Assert
     expect(view).toMatchObject({ state: "waiting", refresh: false });

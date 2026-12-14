@@ -173,9 +173,19 @@ describe("GET /order/payment-vnpay-return – khách quay về từ VNPay (chỉ
     // Act
     const res = await request(app).get(`/order/payment-vnpay-return?${vnpQuery()}`);
 
-    // Assert
+    // Assert: tự tải lại sau 5 giây, đếm số lần bằng ?wait= (không làm sai chữ ký)
     expect(res.text).toContain("Đang chờ cổng thanh toán xác nhận");
+    expect(res.text).toMatch(/http-equiv="refresh" content="5;url=\/order\/payment-vnpay-return\?[^"]*wait=1"/);
     expect(create).not.toHaveBeenCalled();
+  });
+
+  test("Return_DaCho24Lan_KhongTaiLaiBaoGoiHotline", async () => {
+    // Act
+    const res = await request(app).get(`/order/payment-vnpay-return?${vnpQuery()}&wait=24`);
+
+    // Assert
+    expect(res.text).toContain("Chưa nhận được xác nhận từ VNPay");
+    expect(res.text).not.toContain('http-equiv="refresh"');
   });
 
   test("Return_KhachHuy_ThanhToanLaiCungCong", async () => {

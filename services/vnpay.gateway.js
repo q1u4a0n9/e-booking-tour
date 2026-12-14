@@ -125,6 +125,10 @@ module.exports.parseResult = (data) => {
   };
 };
 
+// Trang quay về (Return URL) có cùng tham số và cùng cách ký như IPN.
+module.exports.verifyReturn = module.exports.verify;
+module.exports.parseReturn = module.exports.parseResult;
+
 module.exports.SANDBOX_URL = SANDBOX_URL;
 module.exports.sign = sign;
 module.exports.vnTime = vnTime;

@@ -6,6 +6,7 @@
 jest.mock("../../services/email.service", () => ({ send: jest.fn().mockResolvedValue() }));
 
 const mongoose = require("mongoose");
+const crypto = require("crypto");
 const request = require("supertest");
 const app = require("../../app");
 const vnpay = require("../../services/vnpay.gateway");
@@ -31,6 +32,12 @@ const ipnUrl = (order, txnRef, amount = 7000000, extra = {}) => {
     vnp_ResponseCode: "00", vnp_TmnCode: "TESTTMN1", vnp_TransactionNo: "14700001", vnp_TransactionStatus: "00", vnp_TxnRef: txnRef, ...extra
   };
   return `/order/payment-vnpay-ipn?${new URLSearchParams({ ...params, vnp_SecureHash: vnpay.sign(SECRET, params) })}`;
+};
+
+// Body callback như máy chủ ZaloPay gửi: data là chuỗi JSON, mac = HMAC-SHA256(key2, data).
+const zaloCallback = (order, appTransId, amount = 7000000) => {
+  const data = JSON.stringify({ app_id: 2553, app_trans_id: appTransId, app_user: order.code, amount, server_time: Date.now() });
+  return { data, mac: crypto.createHmac("sha256", SECRET).update(data).digest("hex"), type: 1 };
 };
 
 jest.setTimeout(120000);
@@ -65,6 +72,7 @@ describeDb("Ghi nhận tiền với MongoDB replica set thật (SEQ-03)", () => 
   beforeAll(async () => {
     process.env.VNPAY_TMN_CODE = "TESTTMN1";
     process.env.VNPAY_SECRET = SECRET;
+    Object.assign(process.env, { ZALOPAY_APPID: "2553", ZALOPAY_KEY1: "key1-gia", ZALOPAY_KEY2: SECRET });
     jest.spyOn(console, "warn").mockImplementation(() => {}); // cảnh báo "từ chối kết quả" là đúng ý trong các test này
     await mongoose.connect(URL, { dbName: `ebt_pay_${process.pid}_${Date.now()}` });
     await Promise.all([Order.init(), Departure.init(), Payment.init(), Tour.init()]); // tạo index (transactionCode unique...)
@@ -206,5 +214,20 @@ describeDb("Ghi nhận tiền với MongoDB replica set thật (SEQ-03)", () => 
       expect(after.paidAmount).toBe(0);
       expect(stock).toBe(20);
     }
+  });
+  test("CallbackZaloPayQuaHttp_GuiLapCungLuc_Mot1ConLai2", async () => {
+    // Arrange
+    const { order } = await heldOrder(10);
+    const body = zaloCallback(order, `261214_${order.code}_1`);
+
+    // Act: ZaloPay gọi lại cùng callback 3 lần cùng lúc
+    const replies = await Promise.all([1, 2, 3].map(() => request(app).post("/order/payment-zalopay-result").send(body)));
+
+    // Assert
+    expect(replies.map((res) => res.body.return_code).sort()).toEqual([1, 2, 2]);
+    const after = await Order.findById(order._id);
+    expect(after.paidAmount).toBe(7000000);
+    expect(after.paymentStatus).toBe("deposit");
+    expect(await Payment.countDocuments({ orderId: order._id, gateway: "zalopay" })).toBe(1);
   });
 });

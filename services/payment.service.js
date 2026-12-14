@@ -108,10 +108,10 @@ module.exports.handleResult = async (gateway, data, now = new Date()) => {
 // đã tới), để trang biết "đã ghi nhận" hay "đang chờ cổng xác nhận".
 module.exports.readReturn = async (gateway, data) => {
   const gw = gatewayOf(gateway);
-  if (!gw || !gw.verify(data)) {
+  if (!gw || !gw.verifyReturn(data)) {
     return { valid: false };
   }
-  const result = gw.parseResult(data);
+  const result = gw.parseReturn(data);
   const order = CODE_PATTERN.test(result.orderCode) ? await Order.findOne({ code: result.orderCode }) : null;
   const payment = result.transactionCode ? await Payment.findOne({ transactionCode: result.transactionCode }) : null;
   return { valid: true, result, order, payment };

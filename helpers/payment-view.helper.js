@@ -4,8 +4,8 @@
 const labels = require("./order-label.helper");
 const { canPayOf } = require("./booking.helper");
 
-// Cổng báo thành công mà chưa nhận được IPN/callback: trang tự tải lại trong 2 phút đầu để chờ cổng xác nhận.
-const WAIT_MS = 2 * 60 * 1000;
+// Cổng báo thành công mà chưa nhận được IPN/callback: trang tự tải lại 5 giây một lần, tối đa 24 lần (2 phút).
+const MAX_WAIT = 24;
 
 // Phần chung: mã đơn, trạng thái đơn và thanh toán hiện tại, còn thanh toán lại được không.
 const orderPart = (code, order, now) => ({
@@ -20,8 +20,8 @@ const orderPart = (code, order, now) => ({
 });
 
 // state: "success" đã ghi nhận tiền; "waiting" cổng báo thành công, đang chờ IPN; "failed" thất bại hoặc khách hủy;
-// "invalid" chữ ký sai (URL bị sửa).
-module.exports.toPaymentResultView = ({ valid, result, order, payment }, now = new Date()) => {
+// "invalid" chữ ký sai (URL bị sửa). wait: số lần trang đã tự tải lại (tham số ?wait= trên URL).
+module.exports.toPaymentResultView = ({ valid, result, order, payment }, now = new Date(), wait = 0) => {
   if (!valid) {
     return { state: "invalid", code: "", canPay: false };
   }
@@ -38,7 +38,7 @@ module.exports.toPaymentResultView = ({ valid, result, order, payment }, now = n
   if (!result.success) {
     return { ...view, state: "failed", message: result.message };
   }
-  return { ...view, state: "waiting", refresh: Boolean(result.paidAt) && now.getTime() - result.paidAt.getTime() < WAIT_MS };
+  return { ...view, state: "waiting", refresh: wait < MAX_WAIT };
 };
 
 // Không tạo được yêu cầu thanh toán (chưa cấu hình cổng, đơn hết hạn...): trang kết quả báo lỗi.
