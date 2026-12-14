@@ -19,7 +19,8 @@ const orderPart = (code, order, now) => ({
   canPay: Boolean(order) && canPayOf(order, now)
 });
 
-// state: "success" đã ghi nhận tiền; "waiting" cổng báo thành công, đang chờ IPN; "failed" thất bại hoặc khách hủy;
+// state: "success" đã ghi nhận tiền; "refund" tiền về khi đơn đã hết hạn mà hết chỗ hoặc đã hủy (R16), sẽ hoàn lại;
+// "waiting" cổng báo thành công, đang chờ IPN; "failed" thất bại hoặc khách hủy;
 // "invalid" chữ ký sai (URL bị sửa). wait: số lần trang đã tự tải lại (tham số ?wait= trên URL).
 module.exports.toPaymentResultView = ({ valid, result, order, payment }, now = new Date(), wait = 0) => {
   if (!valid) {
@@ -32,6 +33,9 @@ module.exports.toPaymentResultView = ({ valid, result, order, payment }, now = n
     amount: result.amount,
     transactionCode: result.transactionCode
   };
+  if (payment && payment.status === "success" && order && ["expired", "cancelled"].includes(order.status)) {
+    return { ...view, state: "refund", canPay: false }; // R16: tiền đã về nhưng đơn không giữ được, sẽ hoàn lại
+  }
   if (payment && payment.status === "success") {
     return { ...view, state: "success", kind: labels.PAYMENT_KIND[payment.kind], firstPayment: payment.kind !== "remaining" };
   }

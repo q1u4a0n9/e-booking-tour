@@ -32,5 +32,7 @@ module.exports = {
   // bớt khách (UC29, không qua ngân hàng; quyết định 12/12).
   PAYMENT_KIND: ["deposit", "full", "remaining", "transfer"],
   // TransactionStatus: giao dịch thành công hoặc thất bại (khách hủy, thẻ bị từ chối...).
-  TRANSACTION_STATUS: ["success", "failed"]
+  TRANSACTION_STATUS: ["success", "failed"],
+  // RefundStatus: yêu cầu hoàn tiền chờ kế toán hoàn, hoặc đã hoàn (UC22, GĐ7).
+  REFUND_STATUS: ["pending", "done"]
 };

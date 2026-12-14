@@ -22,6 +22,11 @@ block main
               p.muted Đơn đã được ghi nhận. Nhân viên sẽ gọi xác nhận đơn trong giờ làm việc; email biên nhận đã được gửi.
             else
               p.muted Đã ghi nhận khoản thanh toán phần còn lại. Email biên nhận đã được gửi.
+          else if result.state === "refund"
+            .result-icon.is-fail
+              i.fa-solid.fa-rotate-left
+            h1.page-title.result-title Đã nhận tiền nhưng không giữ được đơn
+            p.muted Tiền về sau khi đơn đã hết hạn giữ chỗ và lịch không còn đủ chỗ (hoặc đơn đã hủy). Kế toán sẽ hoàn lại toàn bộ #{fmt.money(result.amount)}; nhân viên sẽ liên hệ để lấy tài khoản nhận tiền.
           else if result.state === "waiting"
             .result-icon.is-wait
               i.fa-solid.fa-hourglass-half

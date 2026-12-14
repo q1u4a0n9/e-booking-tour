@@ -62,3 +62,13 @@ describe("toPaymentResultView", () => {
     expect(toPaymentErrorView("OD2612140417", "Lỗi").code).toBe("OD2612140417");
   });
 });
+
+describe("toPaymentResultView – tiền về khi đơn không giữ được (R16)", () => {
+  test.each([["HetHan", "expired"], ["DaHuy", "cancelled"]])("view_DaGhiGiaoDichDon%s_RefundKhongChoThanhToanLai", (name, status) => {
+    // Act
+    const view = toPaymentResultView({ valid: true, result: result(), order: order({ status }), payment: { status: "success", kind: "deposit" } }, now);
+
+    // Assert
+    expect(view).toMatchObject({ state: "refund", canPay: false, amount: 9800000 });
+  });
+});

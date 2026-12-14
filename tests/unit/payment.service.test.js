@@ -2,6 +2,8 @@
 // Model và transaction là giả; chạy thật với MongoDB replica set (tiền về cùng lúc Bộ hẹn giờ hủy đơn, gửi lặp cùng lúc)
 // ở tests/api/payment-race.api.test.js.
 jest.mock("../../services/email.service", () => ({ send: jest.fn() }));
+jest.mock("../../services/departure.service", () => ({ reserve: jest.fn() }));
+jest.mock("../../services/refund.service", () => ({ create: jest.fn() }));
 jest.mock("../../services/vnpay.gateway", () => ({
   isConfigured: jest.fn(), createUrl: jest.fn(), verify: jest.fn(), parseResult: jest.fn(), verifyReturn: jest.fn(), parseReturn: jest.fn()
 }));
@@ -10,6 +12,8 @@ const mongoose = require("mongoose");
 const Order = require("../../models/order.model");
 const Payment = require("../../models/payment.model");
 const emailService = require("../../services/email.service");
+const departureService = require("../../services/departure.service");
+const refundService = require("../../services/refund.service");
 const paymentService = require("../../services/payment.service");
 const vnpay = require("../../services/vnpay.gateway");
 const { chain } = require("../helpers/model-mocks");
@@ -36,6 +40,8 @@ beforeEach(() => {
   jest.spyOn(console, "warn").mockImplementation(() => {});
   jest.spyOn(console, "error").mockImplementation(() => {});
   emailService.send.mockResolvedValue();
+  departureService.reserve.mockResolvedValue(true);
+  refundService.create.mockResolvedValue({ _id: "r1", amount: 9800000, status: "pending" });
   current = order();
   jest.spyOn(Order, "findOne").mockImplementation(() => chain(current));
   jest.spyOn(Order, "updateOne").mockResolvedValue({ modifiedCount: 1 });
@@ -142,12 +148,12 @@ describe("PaymentService.recordResult – không nhận (UC05 luồng 5a)", () =
     expect(error.reason).toBe("amount");
   });
 
-  test("recordResult_DonDaHetHan_TuChoiReasonState", async () => {
-    // Arrange: GĐ6 PR 5 xử lý R16 (giữ lại chỗ hoặc tạo yêu cầu hoàn tiền)
-    current = order({ status: "expired" });
+  test("recordResult_DonDaHoanThanh_TuChoiReasonState", async () => {
+    // Arrange
+    current = order({ status: "completed", paymentStatus: "paid", paidAmount: 14000000 });
 
     // Act
-    const error = await paymentService.recordResult(result(), now).catch((e) => e);
+    const error = await paymentService.recordResult(result({ amount: 14000000 }), now).catch((e) => e);
 
     // Assert
     expect(error.reason).toBe("state");
@@ -348,5 +354,83 @@ describe("PaymentService.handleResult, readReturn – kết quả từ cổng (S
 
     // Act + Assert
     expect(await paymentService.readReturn("vnpay", {})).toEqual({ valid: false });
+  });
+});
+
+describe("PaymentService.recordResult – tiền về khi đơn đã hết hạn hoặc đã hủy (R16, UC05 luồng 5b)", () => {
+  test("recordResult_DonHetHanConCho_GiuLaiChoTungDongRoiGhiNhan", async () => {
+    // Arrange: Bộ hẹn giờ đã chuyển "Hết hạn" và trả chỗ; tiền cọc về sau đó
+    current = order({ status: "expired" });
+
+    // Act
+    const res = await paymentService.recordResult(result(), now);
+
+    // Assert: giữ lại chỗ bằng DepartureService.reserve(item, session) trong CÙNG transaction với Payment, markPaid
+    expect(res.outcome).toBe("paid");
+    expect(withTransaction).toHaveBeenCalledTimes(1);
+    expect(departureService.reserve).toHaveBeenCalledWith(current.items[0], expect.anything(), now);
+    const [filter, update] = Order.updateOne.mock.calls[0];
+    expect(filter.status).toBe("expired");
+    expect(update.$set).toMatchObject({ status: "pending_confirm", paymentStatus: "deposit", paidAmount: 9800000 });
+    expect(update.$push.history.note).toContain("đã giữ lại được chỗ (R16)");
+    expect(refundService.create).not.toHaveBeenCalled();
+  });
+
+  test("recordResult_DonHetHanHetCho_LuuGiaoDichVaTaoYeuCauHoan", async () => {
+    // Arrange
+    current = order({ status: "expired" });
+    departureService.reserve.mockResolvedValue(false);
+
+    // Act
+    const res = await paymentService.recordResult(result(), now);
+
+    // Assert: transaction đầu bị hủy (không giữ một phần), transaction sau lưu giao dịch + yêu cầu hoàn toàn bộ
+    expect(res.outcome).toBe("refund");
+    expect(withTransaction).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0][0]).toMatchObject({ status: "success", amount: 9800000 });
+    expect(refundService.create).toHaveBeenCalledWith(current, 9800000, expect.anything(), expect.stringContaining("không còn đủ chỗ"), now);
+    expect(Order.updateOne).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ $set: expect.anything() }), expect.anything());
+    expect(emailService.send).toHaveBeenCalledWith("an@example.com", "Đơn OD2612140417: đã nhận tiền, sẽ hoàn lại", expect.stringContaining("hoàn lại"));
+  });
+
+  test("recordResult_DonHetHanSaiSoTien_TuChoiKhongGiuCho", async () => {
+    // Arrange
+    current = order({ status: "expired" });
+
+    // Act
+    const error = await paymentService.recordResult(result({ amount: 1000 }), now).catch((e) => e);
+
+    // Assert
+    expect(error.reason).toBe("amount");
+    expect(departureService.reserve).not.toHaveBeenCalled();
+    expect(refundService.create).not.toHaveBeenCalled();
+  });
+
+  test("recordResult_DonDaHuy_TaoYeuCauHoanSoDaNhan", async () => {
+    // Arrange: R16 – tiền về khi đơn đã hủy
+    current = order({ status: "cancelled" });
+
+    // Act
+    const res = await paymentService.recordResult(result(), now);
+
+    // Assert
+    expect(res.outcome).toBe("refund");
+    expect(departureService.reserve).not.toHaveBeenCalled();
+    expect(refundService.create).toHaveBeenCalledWith(current, 9800000, expect.anything(), expect.stringContaining("đã hủy"), now);
+  });
+
+  test("recordResult_HoanTienGuiLap_Duplicate", async () => {
+    // Arrange: lần trước đã lưu giao dịch + yêu cầu hoàn, lần này tới cùng lúc nên thấy trong transaction thứ hai
+    current = order({ status: "expired" });
+    departureService.reserve.mockResolvedValue(false);
+    Payment.exists.mockImplementationOnce(() => chain(null)).mockImplementationOnce(() => chain(null)).mockImplementationOnce(() => chain({ _id: "p1" }));
+
+    // Act
+    const res = await paymentService.recordResult(result(), now);
+
+    // Assert
+    expect(res.outcome).toBe("duplicate");
+    expect(refundService.create).not.toHaveBeenCalled();
   });
 });

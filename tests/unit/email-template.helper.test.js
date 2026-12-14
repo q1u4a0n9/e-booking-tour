@@ -155,3 +155,31 @@ describe("renderEmail payment-receipt – biên nhận thanh toán (UC05 bước
     expect(html).not.toContain("trả trước hết ngày");
   });
 });
+
+describe("renderEmail payment-refund – đã nhận tiền, sẽ hoàn lại (R16)", () => {
+  const mongoose = require("mongoose");
+  const fmt = require("../../helpers/format.helper");
+  const labels = require("../../helpers/order-label.helper");
+  const website = { websiteName: "TravelxHunter", phone: "1900 1234", email: "hotro@x.test" };
+  const order = (status) => ({
+    code: "OD2612140417", fullName: "An", phone: "0912345678", status,
+    items: [{ departureId: new mongoose.Types.ObjectId(), tourName: "Sa Pa 3N2Đ", departureDate: new Date("2027-01-19T17:00:00Z"), quantityAdult: 2, quantityChildren: 0, quantityBaby: 0 }]
+  });
+  const payment = { gateway: "zalopay", transactionCode: "261214_OD2612140417_1", amount: 9800000 };
+
+  test("paymentRefund_HetHanHetCho_BaoHoanToanBoSoTien", () => {
+    // Act
+    const html = renderEmail("payment-refund", { order: order("expired"), payment, website, labels, fmt });
+
+    // Assert
+    expect(html).toContain("9.800.000 ₫");
+    expect(html).toContain("261214_OD2612140417_1");
+    expect(html).toContain("không còn đủ chỗ");
+    expect(html).toContain("1900 1234");
+  });
+
+  test("paymentRefund_DonDaHuy_BaoDonDaHuy", () => {
+    // Act + Assert
+    expect(renderEmail("payment-refund", { order: order("cancelled"), payment, website, labels, fmt })).toContain("đã được hủy trước khi tiền về");
+  });
+});

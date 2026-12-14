@@ -1,0 +1,21 @@
+//- Email báo đã nhận tiền nhưng sẽ hoàn lại (R16, UC05 luồng 5b, UC10): tiền về khi đơn đã hết hạn giữ chỗ mà lịch không
+//- còn đủ chỗ, hoặc đơn đã hủy. Biến: order, payment (giao dịch vừa lưu), website, labels, fmt.
+extends layout.pug
+
+block content
+  p Xin chào #{order.fullName},
+  p
+    | #{website.websiteName} đã nhận được
+    b  #{fmt.money(payment.amount)}
+    |  qua #{labels.PAYMENT_METHOD[payment.gateway]} (mã giao dịch
+    span(style="font-family:Consolas,monospace")  #{payment.transactionCode}
+    | ) cho đơn
+    b(style="font-family:Consolas,monospace")  #{order.code}
+    | .
+  if order.status === "cancelled"
+    p Tuy nhiên đơn này đã được hủy trước khi tiền về, nên chúng tôi sẽ hoàn lại toàn bộ số tiền trên cho bạn.
+  else
+    p Tuy nhiên đơn đã hết thời gian giữ chỗ trước khi tiền về và lịch khởi hành không còn đủ chỗ, nên chúng tôi rất tiếc không giữ lại được đơn. Toàn bộ số tiền trên sẽ được hoàn lại cho bạn.
+  p Nhân viên sẽ liên hệ số #{order.phone} để lấy thông tin tài khoản nhận tiền hoàn. Cần hỗ trợ ngay, vui lòng gọi #[b= website.phone].
+  each item in order.items
+    p(style="margin:4px 0;color:#6b7280") #[b(style="color:#1f2937")= item.tourName] · khởi hành #{fmt.date(item.departureDate)} · #{labels.guestText(item)}

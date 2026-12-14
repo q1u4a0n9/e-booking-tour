@@ -107,6 +107,8 @@ block main
                 .notice.notice-warn.notice-gap Đơn đã hủy.
               else if order.status === "expired"
                 .notice.notice-warn.notice-gap Đơn đã hết hạn giữ chỗ nên không thanh toán hay hủy được nữa. Bạn có thể đặt lại.
+              if view.refundPending
+                .notice.notice-info.notice-gap Chúng tôi đã nhận #{fmt.money(view.refundPending)} của bạn nhưng đơn không giữ lại được chỗ. Kế toán sẽ hoàn lại số tiền này; nhân viên sẽ gọi tới số #{order.phone} để lấy tài khoản nhận tiền.
               else if order.status === "completed" || view.departed
                 .notice.notice-warn.notice-gap Tour đã khởi hành, không hủy online được.
               else if order.status === "pending_payment" && !view.holding

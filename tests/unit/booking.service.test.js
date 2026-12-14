@@ -3,6 +3,7 @@
 // replica set ở tests/api/booking-race.api.test.js.
 jest.mock("../../services/departure.service", () => ({ reserve: jest.fn(), release: jest.fn() }));
 jest.mock("../../services/email.service", () => ({ send: jest.fn() }));
+jest.mock("../../services/refund.service", () => ({ create: jest.fn() }));
 
 const mongoose = require("mongoose");
 const Departure = require("../../models/departure.model");
@@ -11,6 +12,7 @@ const Order = require("../../models/order.model");
 const Passenger = require("../../models/passenger.model");
 const departureService = require("../../services/departure.service");
 const emailService = require("../../services/email.service");
+const refundService = require("../../services/refund.service");
 const bookingService = require("../../services/booking.service");
 const { toInputDate } = require("../../helpers/date.helper");
 const { chain } = require("../helpers/model-mocks");
@@ -342,7 +344,8 @@ describe("BookingService.lookup – đơn quá hạn mà Bộ hẹn giờ chưa 
       subTotal: 2, total: 2, paymentMethod: "vnpay", paymentType: "full", holdExpiresAt: new Date(now.getTime() - 60000)
     });
     jest.spyOn(order, "expire").mockResolvedValue(true);
-    const findOne = jest.spyOn(Order, "findOne").mockReturnValueOnce(chain(order)).mockReturnValueOnce(chain({ code: "OD2612120417", status: "expired" }));
+    const findOne = jest.spyOn(Order, "findOne").mockReturnValueOnce(chain(order)).mockReturnValueOnce(chain({ paidAmount: 0 }))
+      .mockReturnValueOnce(chain({ code: "OD2612120417", status: "expired" }));
 
     // Act
     const result = await bookingService.lookup("OD2612120417", "0912345678", now);
@@ -351,7 +354,7 @@ describe("BookingService.lookup – đơn quá hạn mà Bộ hẹn giờ chưa 
     expect(order.expire).toHaveBeenCalledWith(expect.anything(), now);
     expect(departureService.release).toHaveBeenCalledTimes(1);
     expect(emailService.send).toHaveBeenCalledWith("an@x.test", "Đơn OD2612120417 đã hết hạn giữ chỗ", expect.any(String));
-    expect(findOne).toHaveBeenCalledTimes(2);
+    expect(findOne).toHaveBeenCalledTimes(3); // tìm đơn, đọc số đã nhận trong transaction (luồng 2b), đọc lại
     expect(result.status).toBe("expired");
   });
 });
@@ -402,6 +405,11 @@ describe("BookingService.expireHolds – hủy đơn quá hạn giữ chỗ (UC0
     jest.spyOn(order, "expire").mockResolvedValue(true);
     return order;
   };
+  let paid;
+  beforeEach(() => {
+    paid = 0;
+    jest.spyOn(Order, "findOne").mockImplementation(() => chain({ paidAmount: paid })); // số đã nhận, đọc trong transaction
+  });
 
   test("expireHolds_HaiDonQuaHan_HuyTrongTransactionTraChoTungDongVaGuiEmail", async () => {
     // Arrange
@@ -435,6 +443,32 @@ describe("BookingService.expireHolds – hủy đơn quá hạn giữ chỗ (UC0
     expect(count).toBe(0);
     expect(departureService.release).not.toHaveBeenCalled();
     expect(emailService.send).not.toHaveBeenCalled();
+  });
+
+  test("expireHolds_ChuaNhanTien_KhongTaoYeuCauHoan", async () => {
+    // Arrange
+    jest.spyOn(Order, "find").mockReturnValue(chain([pending("OD2612120001")]));
+
+    // Act
+    await bookingService.expireHolds(now);
+
+    // Assert
+    expect(refundService.create).not.toHaveBeenCalled();
+  });
+
+  test("expireHolds_DaNhanMotPhanChuaDuCoc_TaoYeuCauHoanTrongCungTransaction", async () => {
+    // Arrange: luồng 2b (R16) – kế toán đã ghi nhận 1.000.000, chưa đủ cọc thì đơn hết hạn
+    paid = 1000000;
+    const a = pending("OD2612120001", { paymentType: "deposit", depositAmount: 3, paidAmount: paid });
+    jest.spyOn(Order, "find").mockReturnValue(chain([a]));
+
+    // Act
+    const count = await bookingService.expireHolds(now);
+
+    // Assert
+    expect(count).toBe(1);
+    expect(refundService.create).toHaveBeenCalledWith(a, 1000000, expect.anything(), expect.stringContaining("R16"), now);
+    expect(Order.findOne.mock.results[0].value.session).toHaveBeenCalled(); // đọc trong transaction
   });
 
   test("expireHolds_MotDonLoi_VanXuLyDonKhacVaGhiLog", async () => {

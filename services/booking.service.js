@@ -10,6 +10,7 @@ const Passenger = require("../models/passenger.model");
 const SettingWebsiteInfo = require("../models/setting-website-info.model");
 const departureService = require("./departure.service");
 const emailService = require("./email.service");
+const refundService = require("./refund.service");
 const AppError = require("../helpers/app-error.helper");
 const { pick } = require("../helpers/object.helper");
 const { parseDateVN, toInputDate } = require("../helpers/date.helper");
@@ -274,7 +275,8 @@ const PHONE_PATTERN = /^0\d{9}$/;
 const findForCustomer = (code, phone) => Order.findOne({ code, phone })
   .populate({ path: "items.departureId", select: "code departureDate returnDate outbound inbound meetingPoint meetingTime tourId", populate: { path: "tourId", select: "name slug domestic" } })
   .populate("items.locationFromId", "name")
-  .populate({ path: "passengers", options: { sort: { createdAt: 1 } } });
+  .populate({ path: "passengers", options: { sort: { createdAt: 1 } } })
+  .populate("refunds"); // R16: tiền về khi đơn đã hết hạn mà hết chỗ thì trang tra cứu báo khoản sẽ được hoàn
 
 module.exports.lookup = async (code, phone, now = new Date()) => {
   const cleanCode = normalizeCode(code);
@@ -314,6 +316,8 @@ const EXPIRE_BATCH = 200; // mỗi lần chạy xử lý tối đa 200 đơn (m�
 
 // Một đơn: đổi "Hết hạn" và trả chỗ từng dòng trong MỘT transaction (SEQ-04, Thiết kế 2.5). Đơn không còn "Chờ thanh
 // toán" (vừa được thanh toán) thì Order.expire trả false: bỏ qua, không trả chỗ (luồng 2a).
+// Luồng 2b (R16): đơn đã được ghi nhận một phần tiền chưa đủ mức cọc (kế toán ghi nhận, UC21 luồng 2a) thì tạo yêu
+// cầu hoàn số đã nhận trong cùng transaction. Số đã nhận đọc lại TRONG transaction để đúng với lúc hết hạn.
 const expireOne = async (order, now) => {
   const session = await mongoose.startSession();
   try {
@@ -323,6 +327,10 @@ const expireOne = async (order, now) => {
       if (expired) {
         for (const item of order.items) {
           await departureService.release(item, session); // cộng trả chỗ; lịch "Hết chỗ" có chỗ lại thì về "Mở bán"
+        }
+        const { paidAmount } = await Order.findOne({ _id: order._id }).select("paidAmount").session(session);
+        if (paidAmount > 0) {
+          await refundService.create(order, paidAmount, session, `Đơn hết hạn khi mới nhận ${fmt.money(paidAmount)}, chưa đủ mức cọc: tạo yêu cầu hoàn số đã nhận (R16)`, now);
         }
       }
     });
@@ -335,8 +343,7 @@ const expireOne = async (order, now) => {
 // Bộ hẹn giờ gọi mỗi phút (ExpireHoldJob.run). Tìm đơn "Chờ thanh toán" đã qua hạn giữ chỗ (index { status,
 // holdExpiresAt }), hủy từng đơn rồi gửi email báo hết hạn (UC10). Một đơn lỗi không làm dừng các đơn khác.
 // Trả số đơn đã chuyển "Hết hạn".
-// Luồng 2b (đơn đã được ghi nhận một phần tiền dưới mức cọc thì tạo yêu cầu hoàn, R16): GĐ6 có Payment, GĐ7 có
-// Refund mới làm được; GĐ5 chưa ghi nhận được tiền nên paidAmount luôn bằng 0.
+// Luồng 2b (đơn đã được ghi nhận một phần tiền dưới mức cọc thì tạo yêu cầu hoàn, R16): ở expireOne (GĐ6).
 // departureIds (tùy chọn, đề xuất #31 b): chỉ hủy đơn quá hạn có dòng thuộc các lịch này.
 module.exports.expireHolds = async (now = new Date(), departureIds = null) => {
   const filter = { status: "pending_payment", holdExpiresAt: { $lt: now } };

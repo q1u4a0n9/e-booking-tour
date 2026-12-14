@@ -16,6 +16,7 @@ const Tour = require("../../models/tour.model");
 const Departure = require("../../models/departure.model");
 const Order = require("../../models/order.model");
 const Payment = require("../../models/payment.model");
+const Refund = require("../../models/refund.model");
 const bookingService = require("../../services/booking.service");
 const paymentService = require("../../services/payment.service");
 
@@ -48,20 +49,22 @@ describeDb("Ghi nhận tiền với MongoDB replica set thật (SEQ-03)", () => 
   let seq = 0;
 
   // Lịch 20 chỗ đã bị một đơn giữ 2 chỗ, và đơn đó (cọc 70% của 2 × 5.000.000). holdOffset < 0: đã quá hạn giữ chỗ.
-  const heldOrder = async (holdOffset) => {
+  // fields: ghi đè trường của đơn (status, paidAmount...); stock: số chỗ còn của lịch.
+  const heldOrder = async (holdOffset, { stock = 18, ...fields } = {}) => {
     seq += 1;
     const n = seq; // các đơn tạo song song: đọc seq sau await thì trùng số
     const date = new Date(Date.now() + (40 + n) * DAY); // mỗi đơn một ngày đi: (tour, ngày đi) là unique
     const departure = await Departure.create({
       code: `PAY-${n}`, tourId: tour._id, departureDate: date, returnDate: new Date(date.getTime() + 2 * DAY),
       bookingDeadline: new Date(date.getTime() - 3 * DAY), priceAdult: 5000000, priceChildren: 3000000, priceBaby: 500000,
-      seats: 20, stock: 18, locations: [city._id], status: "open"
+      seats: 20, stock, locations: [city._id], status: stock > 0 ? "open" : "full"
     });
     const order = await Order.create({
       code: `OD261214${String(n).padStart(4, "0")}`, fullName: "Khách thử", phone: "0912345678", email: "khach@pay.test", agreedTerms: true,
       items: [{ departureId: departure._id, tourName: tour.name, departureDate: date, locationFromId: city._id, quantityAdult: 2, priceAdult: 5000000, priceChildren: 3000000, priceBaby: 500000 }],
       subTotal: 10000000, total: 10000000, paymentMethod: "vnpay", paymentType: "deposit", depositAmount: 7000000,
-      holdExpiresAt: new Date(Date.now() + holdOffset * MINUTE), remainingDueDate: new Date(date.getTime() - 10 * DAY), passengerInfoLater: true
+      holdExpiresAt: new Date(Date.now() + holdOffset * MINUTE), remainingDueDate: new Date(date.getTime() - 10 * DAY), passengerInfoLater: true,
+      ...fields
     });
     return { order, departure };
   };
@@ -75,7 +78,7 @@ describeDb("Ghi nhận tiền với MongoDB replica set thật (SEQ-03)", () => 
     Object.assign(process.env, { ZALOPAY_APPID: "2553", ZALOPAY_KEY1: "key1-gia", ZALOPAY_KEY2: SECRET });
     jest.spyOn(console, "warn").mockImplementation(() => {}); // cảnh báo "từ chối kết quả" là đúng ý trong các test này
     await mongoose.connect(URL, { dbName: `ebt_pay_${process.pid}_${Date.now()}` });
-    await Promise.all([Order.init(), Departure.init(), Payment.init(), Tour.init()]); // tạo index (transactionCode unique...)
+    await Promise.all([Order.init(), Departure.init(), Payment.init(), Refund.init(), Tour.init()]); // tạo index (transactionCode unique...)
     city = await City.create({ name: "Hà Nội" });
     const category = await Category.create({ name: "Tour thử", slug: "tour-thu-pay" });
     tour = await Tour.create({
@@ -119,24 +122,18 @@ describeDb("Ghi nhận tiền với MongoDB replica set thật (SEQ-03)", () => 
       bookingService.expireHolds(new Date())
     ]);
 
-    // Assert: mỗi đơn hoặc đã ghi nhận tiền và vẫn giữ 2 chỗ, hoặc hết hạn, trả 2 chỗ và không có tiền nào được ghi
-    // (R16 ở PR sau). Không bao giờ vừa "Chờ xác nhận" vừa bị trả chỗ.
+    // Assert: dù Bộ hẹn giờ hay tiền về được ghi trước, cuối cùng mỗi đơn đều "Chờ xác nhận", giữ đúng 2 chỗ, nhận tiền
+    // một lần: tiền về trước thì Bộ hẹn giờ bỏ qua đơn (UC09 luồng 2a); Bộ hẹn giờ trước thì tiền về giữ lại chỗ (R16).
+    // Không bao giờ vừa nhận tiền vừa bị trả chỗ.
     for (const [i, { order, departure }] of pairs.entries()) {
       const after = await Order.findById(order._id);
       const dep = await Departure.findById(departure._id);
-      const paid = await Payment.countDocuments({ orderId: order._id, status: "success" });
-      if (after.status === "pending_confirm") {
-        expect(payments[i].outcome).toBe("paid");
-        expect(after.paidAmount).toBe(7000000);
-        expect(dep.stock).toBe(18);
-        expect(paid).toBe(1);
-      } else {
-        expect(after.status).toBe("expired");
-        expect(payments[i]).toBeInstanceOf(paymentService.InvalidPaymentError);
-        expect(after.paidAmount).toBe(0);
-        expect(dep.stock).toBe(20);
-        expect(paid).toBe(0);
-      }
+      expect(payments[i].outcome).toBe("paid");
+      expect(after.status).toBe("pending_confirm");
+      expect(after.paidAmount).toBe(7000000);
+      expect(dep.stock).toBe(18);
+      expect(await Payment.countDocuments({ orderId: order._id, status: "success" })).toBe(1);
+      expect(await Refund.countDocuments({ orderId: order._id })).toBe(0);
     }
   });
 
@@ -201,20 +198,14 @@ describeDb("Ghi nhận tiền với MongoDB replica set thật (SEQ-03)", () => 
       bookingService.expireHolds(new Date())
     ]);
 
-    // Assert: mọi lần đều được trả lời 200 với mã VNPay hợp lệ; đơn hoặc đã thu tiền + giữ chỗ, hoặc hết hạn + trả chỗ
-    replies.forEach((res) => expect(["00", "02"]).toContain(res.body.RspCode));
+    // Assert: một lần "00", hai lần "02" (gửi lặp); đơn đã thu tiền và giữ đúng 2 chỗ dù Bộ hẹn giờ chạy trước hay sau
+    expect(replies.map((res) => res.body.RspCode).sort()).toEqual(["00", "02", "02"]);
     const after = await Order.findById(order._id);
-    const stock = (await Departure.findById(departure._id)).stock;
-    if (after.status === "pending_confirm") {
-      expect(replies.filter((res) => res.body.RspCode === "00")).toHaveLength(1);
-      expect(after.paidAmount).toBe(7000000);
-      expect(stock).toBe(18);
-    } else {
-      expect(after.status).toBe("expired");
-      expect(after.paidAmount).toBe(0);
-      expect(stock).toBe(20);
-    }
+    expect(after.status).toBe("pending_confirm");
+    expect(after.paidAmount).toBe(7000000);
+    expect((await Departure.findById(departure._id)).stock).toBe(18);
   });
+
   test("CallbackZaloPayQuaHttp_GuiLapCungLuc_Mot1ConLai2", async () => {
     // Arrange
     const { order } = await heldOrder(10);
@@ -229,5 +220,77 @@ describeDb("Ghi nhận tiền với MongoDB replica set thật (SEQ-03)", () => 
     expect(after.paidAmount).toBe(7000000);
     expect(after.paymentStatus).toBe("deposit");
     expect(await Payment.countDocuments({ orderId: order._id, gateway: "zalopay" })).toBe(1);
+  });
+  test("R16_DonDaHetHanLichConCho_GiuLaiChoVaGhiNhan", async () => {
+    // Arrange: Bộ hẹn giờ đã chuyển "Hết hạn" và trả 2 chỗ (còn 20)
+    const { order, departure } = await heldOrder(-20);
+    await bookingService.expireHolds(new Date());
+    expect((await Departure.findById(departure._id)).stock).toBe(20);
+
+    // Act: tiền cọc về trễ
+    const res = await request(app).get(ipnUrl(order, `${order.code}-tre`));
+
+    // Assert
+    expect(res.body.RspCode).toBe("00");
+    const after = await Order.findById(order._id);
+    expect(after.status).toBe("pending_confirm");
+    expect(after.paymentStatus).toBe("deposit");
+    expect((await Departure.findById(departure._id)).stock).toBe(18);
+    expect(after.history.some((row) => row.toStatus === "pending_confirm" && row.note.includes("giữ lại được chỗ (R16)"))).toBe(true);
+  });
+
+  test("R16_DonDaHetHanLichHetCho_LuuGiaoDichTaoYeuCauHoanKhongDoiCho", async () => {
+    // Arrange: đơn đã "Hết hạn", lịch vừa bị khách khác đặt hết
+    const { order, departure } = await heldOrder(-20, { status: "expired", stock: 0 });
+
+    // Act
+    const res = await request(app).post("/order/payment-zalopay-result").send(zaloCallback(order, `261214_${order.code}_tre`));
+
+    // Assert: ZaloPay nhận "1" (đã nhận); đơn vẫn "Hết hạn"; kế toán có yêu cầu hoàn 7.000.000
+    expect(res.body.return_code).toBe(1);
+    const after = await Order.findById(order._id);
+    expect(after.status).toBe("expired");
+    expect(after.paidAmount).toBe(0);
+    expect((await Departure.findById(departure._id)).stock).toBe(0);
+    expect(await Payment.countDocuments({ orderId: order._id, status: "success" })).toBe(1);
+    const refunds = await Refund.find({ orderId: order._id });
+    expect(refunds).toHaveLength(1);
+    expect(refunds[0]).toMatchObject({ amount: 7000000, status: "pending" });
+  });
+
+  test("R16_DonHaiDongMotDongHetCho_KhongGiuMotPhanVaTaoYeuCauHoan", async () => {
+    // Arrange: dòng 1 còn chỗ, dòng 2 hết chỗ
+    const { order, departure } = await heldOrder(-20, { status: "expired", stock: 20 });
+    const full = await Departure.create({
+      code: "PAY-FULL", tourId: tour._id, departureDate: new Date(Date.now() + 90 * DAY), returnDate: new Date(Date.now() + 92 * DAY),
+      bookingDeadline: new Date(Date.now() + 87 * DAY), priceAdult: 5000000, priceChildren: 0, priceBaby: 0, seats: 20, stock: 0, locations: [city._id], status: "full"
+    });
+    await Order.updateOne({ _id: order._id }, {
+      $push: { items: { departureId: full._id, tourName: tour.name, departureDate: full.departureDate, locationFromId: city._id, quantityAdult: 1, priceAdult: 5000000, priceChildren: 0, priceBaby: 0 } },
+      $set: { subTotal: 15000000, total: 15000000, depositAmount: 10500000 }
+    });
+
+    // Act
+    const res = await paymentService.recordResult(result(order, `${order.code}-2dong`, 10500000));
+
+    // Assert: chỗ vừa giữ lại ở dòng 1 được trả (transaction bị hủy), không giữ một phần
+    expect(res.outcome).toBe("refund");
+    expect((await Departure.findById(departure._id)).stock).toBe(20);
+    expect((await Order.findById(order._id)).status).toBe("expired");
+    expect(await Refund.countDocuments({ orderId: order._id, amount: 10500000 })).toBe(1);
+  });
+
+  test("UC09Luong2b_HetHanKhiMoiNhanMotPhan_TaoYeuCauHoanSoDaNhan", async () => {
+    // Arrange: kế toán đã ghi nhận 3.000.000 (chưa đủ cọc 7.000.000) rồi đơn quá hạn
+    const { order, departure } = await heldOrder(-1, { paidAmount: 3000000 });
+
+    // Act
+    await bookingService.expireHolds(new Date());
+
+    // Assert
+    expect((await Order.findById(order._id)).status).toBe("expired");
+    expect((await Departure.findById(departure._id)).stock).toBe(20);
+    const refunds = await Refund.find({ orderId: order._id });
+    expect(refunds.map((r) => r.amount)).toEqual([3000000]);
   });
 });
