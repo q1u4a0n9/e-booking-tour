@@ -164,6 +164,40 @@ const amountDue = ({ status, paymentStatus, paymentType, total, depositAmount, p
   return 0;
 };
 
+// ---------- Thêm ở GĐ6 (thanh toán) ----------
+
+// Khoản tiền lần này là gì (PaymentKind của Payment): đơn đã cọc thì trả phần còn lại; chưa trả thì cọc hoặc trả đủ
+// theo hình thức khách chọn khi đặt.
+const paymentKindOf = ({ paymentStatus, paymentType }) => {
+  if (paymentStatus === "deposit") {
+    return "remaining";
+  }
+  return paymentType === "deposit" ? "deposit" : "full";
+};
+
+// Trạng thái thanh toán khi đơn đã nhận tổng cộng `paid` đồng (Order.markPaid): đủ tổng tiền là "Đã thanh toán";
+// đơn cọc mà đủ 70% là "Đã cọc"; chưa tới mức đó (kế toán ghi nhận một phần, UC21 luồng 2a) vẫn "Chưa thanh toán".
+const paymentStatusOf = ({ paymentType, total, depositAmount }, paid) => {
+  if (paid >= total) {
+    return "paid";
+  }
+  if (paymentType === "deposit" && paid >= depositAmount) {
+    return "deposit";
+  }
+  return "unpaid";
+};
+
+// Còn thanh toán online được không (điều kiện tiên quyết của UC05, R15): đơn "Chờ thanh toán" còn hạn giữ chỗ, hoặc đơn
+// "Đã cọc" còn hiệu lực chưa qua hạn chót trả phần còn lại (hết ngày đi − 9). Trang khách (nút "Thanh toán") và
+// PaymentService (trước khi tạo yêu cầu thanh toán) cùng dùng hàm này.
+const canPayOf = ({ status, paymentStatus, holdExpiresAt, remainingDueDate }, now) => {
+  if (status === "pending_payment") {
+    return Boolean(holdExpiresAt) && holdExpiresAt > now;
+  }
+  const finalDue = finalDueDateOf(remainingDueDate);
+  return paymentStatus === "deposit" && ["pending_confirm", "confirmed"].includes(status) && Boolean(finalDue) && now <= finalDue;
+};
+
 // R06: loại khách theo tuổi VÀO NGÀY ĐI: người lớn từ 12 tuổi, trẻ em 2–11 tuổi, em bé dưới 2 tuổi.
 // Trả "adult" | "child" | "baby" (enum PassengerType), hoặc null khi ngày sinh sai hay sau ngày đi.
 const ageAt = (birthday, date) => {
@@ -211,6 +245,9 @@ module.exports = {
   remainingDueDateOf,
   finalDueDateOf,
   amountDue,
+  paymentKindOf,
+  paymentStatusOf,
+  canPayOf,
   ageAt,
   ageGroupOf
 };

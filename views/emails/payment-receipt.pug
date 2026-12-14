@@ -1,0 +1,52 @@
+//- Email biên nhận thanh toán (UC05 bước 7, UC10). Biến: order (đơn sau khi Order.markPaid), payment (Payment vừa lưu),
+//- website (SettingWebsiteInfo.current()), labels, fmt, lookupUrl (link tra cứu đơn, chỉ có mã đơn, Y20).
+extends layout.pug
+
+block content
+  - const td = "padding:6px 8px;border-bottom:1px solid #e5e7eb"
+  - const remaining = Math.max(0, order.total - order.paidAmount)
+  p Xin chào #{order.fullName},
+  p
+    | #{website.websiteName} đã nhận được khoản thanh toán cho đơn
+    b(style="font-family:Consolas,monospace;font-size:17px")  #{order.code}
+    | . Cảm ơn bạn!
+
+  table(role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;margin:12px 0")
+    tr
+      td(style=td + ";color:#6b7280") Số tiền
+      td(style=td + ";text-align:right;font-weight:bold;color:#0b7a75")= fmt.money(payment.amount)
+    tr
+      td(style=td + ";color:#6b7280") Khoản
+      td(style=td + ";text-align:right")= labels.PAYMENT_KIND[payment.kind]
+    tr
+      td(style=td + ";color:#6b7280") Qua
+      td(style=td + ";text-align:right")= labels.PAYMENT_METHOD[payment.gateway]
+    tr
+      td(style=td + ";color:#6b7280") Mã giao dịch
+      td(style=td + ";text-align:right;font-family:Consolas,monospace")= payment.transactionCode
+    tr
+      td(style=td + ";color:#6b7280") Thời gian
+      td(style=td + ";text-align:right")= fmt.dateTime(payment.paidAt)
+    tr
+      td(style=td + ";color:#6b7280") Tổng tiền đơn
+      td(style=td + ";text-align:right")= fmt.money(order.total)
+    tr
+      td(style=td + ";color:#6b7280") Đã trả
+      td(style=td + ";text-align:right")= fmt.money(order.paidAmount)
+    if remaining > 0
+      tr
+        td(style="padding:8px;font-weight:bold") Còn lại, trả trước hết ngày #{fmt.date(order.remainingDueDate)}
+        td(style="padding:8px;text-align:right;font-weight:bold;color:#d9301f")= fmt.money(remaining)
+
+  each item in order.items
+    p(style="margin:4px 0;color:#6b7280") #[b(style="color:#1f2937")= item.tourName] · khởi hành #{fmt.date(item.departureDate)} · #{labels.guestText(item)}
+
+  if payment.kind === "remaining"
+    p Đơn đã được thanh toán đủ. Hẹn gặp bạn trong chuyến đi!
+  else
+    p Nhân viên bán hàng sẽ gọi tới số #{order.phone} trong giờ làm việc để xác nhận đơn#{order.passengerInfoLater ? " và lấy thông tin hành khách" : ""}.
+    if remaining > 0
+      p Phần còn lại trả bằng chuyển khoản hoặc nút "Thanh toán" ở trang tra cứu đơn; hệ thống sẽ gửi email nhắc trước hạn.
+  p
+    a(href=lookupUrl style="display:inline-block;background:#0b7a75;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px") Xem đơn
+  p(style="color:#6b7280") Tra cứu đơn bằng mã #{order.code} và số điện thoại đã dùng khi đặt.

@@ -302,3 +302,49 @@ describe("ageAt, ageGroupOf – loại khách theo tuổi vào ngày đi (R06)",
     expect(booking.ageAt(new Date("abc"), trip)).toBeNull();
   });
 });
+
+describe("paymentKindOf, paymentStatusOf – khoản tiền và trạng thái thanh toán (GĐ6, R15)", () => {
+  const order = { paymentType: "deposit", total: 17850000, depositAmount: 12495000 };
+
+  test.each([
+    ["ChuaTraChonCoc_Coc", { paymentStatus: "unpaid", paymentType: "deposit" }, "deposit"],
+    ["ChuaTraChonTraDu_TraDu", { paymentStatus: "unpaid", paymentType: "full" }, "full"],
+    ["DaCoc_PhanConLai", { paymentStatus: "deposit", paymentType: "deposit" }, "remaining"]
+  ])("paymentKindOf_%s", (name, input, expected) => {
+    // Act + Assert
+    expect(booking.paymentKindOf(input)).toBe(expected);
+  });
+
+  test.each([
+    ["Du70PhanTram_DaCoc", 12495000, "deposit"],
+    ["DuTongTien_DaThanhToan", 17850000, "paid"],
+    ["MotPhanDuoiMucCoc_ChuaThanhToan", 5000000, "unpaid"]
+  ])("paymentStatusOf_DonCoc%s", (name, paid, expected) => {
+    // Act + Assert
+    expect(booking.paymentStatusOf(order, paid)).toBe(expected);
+  });
+
+  test("paymentStatusOf_DonTraDuMoiTra70PhanTram_VanChuaThanhToan", () => {
+    // Act + Assert: đơn chọn trả đủ thì không có mức "Đã cọc"
+    expect(booking.paymentStatusOf({ ...order, paymentType: "full", depositAmount: 0 }, 12495000)).toBe("unpaid");
+  });
+});
+
+describe("canPayOf – còn thanh toán online được không (UC05 điều kiện tiên quyết)", () => {
+  const now = vn("2026-12-14T10:00:00");
+  const order = (extra) => ({ status: "pending_payment", paymentStatus: "unpaid", holdExpiresAt: vn("2026-12-14T10:15:00"), remainingDueDate: null, ...extra });
+
+  test.each([
+    ["ChoThanhToanConHanGiu_True", {}, true],
+    ["ChoThanhToanQuaHanGiu_False", { holdExpiresAt: vn("2026-12-14T09:59:59") }, false],
+    ["DaCocTrongHanTra_True", { status: "pending_confirm", paymentStatus: "deposit", remainingDueDate: vn("2026-12-14T23:59:59.999") }, true],
+    ["DaCocQuaHanTraConHanChot_True", { status: "confirmed", paymentStatus: "deposit", remainingDueDate: vn("2026-12-13T23:59:59.999") }, true],
+    ["DaCocQuaHanChot_False", { status: "confirmed", paymentStatus: "deposit", remainingDueDate: vn("2026-12-12T23:59:59.999") }, false],
+    ["DaThanhToanDu_False", { status: "confirmed", paymentStatus: "paid" }, false],
+    ["HetHan_False", { status: "expired" }, false],
+    ["DaHuy_False", { status: "cancelled", paymentStatus: "deposit", remainingDueDate: vn("2026-12-30T23:59:59.999") }, false]
+  ])("canPayOf_%s", (name, extra, expected) => {
+    // Act + Assert
+    expect(booking.canPayOf(order(extra), now)).toBe(expected);
+  });
+});

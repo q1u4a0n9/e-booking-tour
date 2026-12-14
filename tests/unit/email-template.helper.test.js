@@ -115,3 +115,43 @@ describe("renderEmail order-hold – xác nhận giữ chỗ (UC04 bước 9, UC
     }
   });
 });
+
+describe("renderEmail payment-receipt – biên nhận thanh toán (UC05 bước 7, UC10)", () => {
+  const mongoose = require("mongoose");
+  const Order = require("../../models/order.model");
+  const Payment = require("../../models/payment.model");
+  const fmt = require("../../helpers/format.helper");
+  const labels = require("../../helpers/order-label.helper");
+  const website = { websiteName: "TravelxHunter", phone: "1900 1234", email: "hotro@x.test" };
+  const order = (extra = {}) => new Order({
+    code: "OD2612140417", fullName: "Nguyễn <b>An</b>", phone: "0912345678", email: "an@x.test", agreedTerms: true,
+    items: [{ departureId: new mongoose.Types.ObjectId(), tourName: "Sa Pa 3N2Đ", departureDate: new Date("2027-01-19T17:00:00Z"), locationFromId: new mongoose.Types.ObjectId(), quantityAdult: 2, priceAdult: 7000000, priceChildren: 0, priceBaby: 0 }],
+    subTotal: 14000000, total: 14000000, paymentMethod: "vnpay", paymentType: "deposit", depositAmount: 9800000,
+    status: "pending_confirm", paymentStatus: "deposit", paidAmount: 9800000, remainingDueDate: new Date("2027-01-10T16:59:59.999Z"), ...extra
+  });
+  const payment = (extra = {}) => new Payment({ orderId: new mongoose.Types.ObjectId(), gateway: "vnpay", transactionCode: "OD2612140417-1765700000000", kind: "deposit", amount: 9800000, status: "success", paidAt: new Date("2026-12-14T03:00:00Z"), ...extra });
+  const render = (o, p) => renderEmail("payment-receipt", { order: o, payment: p, website, labels, fmt, lookupUrl: `https://x.test/order/lookup?code=${o.code}` });
+
+  test("paymentReceipt_Coc_CoSoTienMaGiaoDichPhanConLaiVaHan", () => {
+    // Act
+    const html = render(order(), payment());
+
+    // Assert
+    expect(html).toContain("9.800.000 ₫");
+    expect(html).toContain("OD2612140417-1765700000000");
+    expect(html).toContain("Cọc 70%");
+    expect(html).toContain("14/12/2026 10:00");          // thời gian giờ Việt Nam
+    expect(html).toContain("4.200.000 ₫");                // còn lại
+    expect(html).toContain("trả trước hết ngày 10/01/2027");
+    expect(html).toContain("Nguyễn &lt;b&gt;An&lt;/b&gt;");
+  });
+
+  test("paymentReceipt_PhanConLai_BaoDaThanhToanDu", () => {
+    // Act
+    const html = render(order({ paymentStatus: "paid", paidAmount: 14000000 }), payment({ kind: "remaining", amount: 4200000 }));
+
+    // Assert
+    expect(html).toContain("Đơn đã được thanh toán đủ");
+    expect(html).not.toContain("trả trước hết ngày");
+  });
+});
