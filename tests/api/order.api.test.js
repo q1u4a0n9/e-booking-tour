@@ -133,20 +133,24 @@ describe("Trang đặt thành công, thanh toán online (UC04 bước 10; Y20)",
     expect(res.headers.location).toBe("/order/lookup");
   });
 
-  test("POST_create_VnPay_ChuyenTrangThanhToanDangXayDung", async () => {
+  test("POST_create_VnPay_ChuyenSangCongVnpay", async () => {
     // Arrange
+    const env = { ...process.env };
+    process.env.VNPAY_TMN_CODE = "TESTTMN1";
+    process.env.VNPAY_SECRET = "TESTSECRET";
     const order = fake({ paymentMethod: "vnpay", holdExpiresAt: new Date(Date.now() + 15 * 60000) });
     const { agent, redirect } = await placed(order);
-    bookingService.lookup.mockResolvedValue(order);
+    jest.spyOn(Order, "findOne").mockResolvedValue(order);
 
     // Act
     const res = await agent.get(redirect);
 
-    // Assert: GĐ6 nối cổng VNPay vào chính đường dẫn này (Thiết kế 4.1)
+    // Assert: UC04 bước 10 → UC05: GĐ6 nối cổng VNPay vào chính đường dẫn này (Thiết kế 4.1)
     expect(redirect).toBe("/order/payment-vnpay?code=OD2612120417");
-    expect(res.status).toBe(200);
-    expect(res.text).toContain("Thanh toán VNPay");
-    expect(res.text).toContain("đang được xây dựng");
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toMatch(/^https:\/\/sandbox\.vnpayment\.vn\/paymentv2\/vpcpay\.html\?vnp_Amount=350000000&/);
+    jest.restoreAllMocks();
+    process.env = env;
   });
 });
 

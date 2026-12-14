@@ -11,7 +11,8 @@ const AppError = require("../helpers/app-error.helper");
 const { renderEmail, siteUrl } = require("../helpers/email-template.helper");
 const fmt = require("../helpers/format.helper");
 const labels = require("../helpers/order-label.helper");
-const { paymentKindOf } = require("../helpers/booking.helper");
+const { paymentKindOf, canPayOf } = require("../helpers/booking.helper");
+const { gatewayOf } = require("./payment-gateway");
 
 const DUPLICATE_KEY = 11000;
 const CODE_PATTERN = /^OD\d{10}$/;
@@ -42,6 +43,78 @@ const inTransaction = async (work) => {
   } finally {
     await session.endSession();
   }
+};
+
+// ---------- Tạo yêu cầu thanh toán (CLS-04: createPaymentUrl(code, gateway); SEQ-03 giai đoạn 1, UC05 bước 1–2) ----------
+
+const PHONE_PATTERN = /^0\d{9}$/;
+
+// Vì sao đơn không thanh toán online được (điều kiện tiên quyết của UC05 không đúng).
+const cannotPayReason = (order, now) => {
+  if (order.status === "pending_payment" || order.status === "expired") {
+    return "Đơn đã hết hạn giữ chỗ nên không thanh toán được nữa. Bạn có thể đặt lại.";
+  }
+  if (order.paymentStatus === "paid") {
+    return "Đơn đã được thanh toán đủ.";
+  }
+  if (order.paymentStatus === "deposit" && ["pending_confirm", "confirmed"].includes(order.status) && order.finalDueDate() < now) {
+    return `Đã quá hạn chót trả phần còn lại (${fmt.date(order.finalDueDate())}). Vui lòng liên hệ nhân viên.`;
+  }
+  return `Đơn đang ở trạng thái ${labels.ORDER_STATUS[order.status].text.toLowerCase()}, không thanh toán online được.`;
+};
+
+// Trả URL trang thanh toán của cổng để controller chuyển hướng khách sang. Đơn lấy bằng mã đơn + SĐT (SĐT controller đọc
+// từ cookie recentOrders, không bao giờ trên URL – Y20) nên người chỉ biết mã đơn không tạo được yêu cầu cho đơn của
+// người khác. Số tiền luôn là order.amountDue() tính ở server (70%, 100% hoặc phần còn lại), không nhận từ trình duyệt.
+// context: { phone, ipAddr }. Lỗi nghiệp vụ (chưa cấu hình cổng, không có đơn, hết hạn...) ném AppError.
+module.exports.createPaymentUrl = async (code, gateway, { phone, ipAddr } = {}, now = new Date()) => {
+  const gw = gatewayOf(gateway);
+  if (!gw) {
+    throw new AppError("Cổng thanh toán không hợp lệ.", 400);
+  }
+  if (!gw.isConfigured()) {
+    throw new AppError(`Chưa cấu hình cổng ${labels.PAYMENT_METHOD[gateway]}. Vui lòng chọn cổng khác, hoặc gọi hotline để chuyển sang chuyển khoản.`, 503);
+  }
+  const cleanCode = typeof code === "string" ? code.trim().toUpperCase() : "";
+  const cleanPhone = typeof phone === "string" ? phone.replace(/\s/g, "") : "";
+  const order = CODE_PATTERN.test(cleanCode) && PHONE_PATTERN.test(cleanPhone)
+    ? await Order.findOne({ code: cleanCode, phone: cleanPhone })
+    : null;
+  if (!order) {
+    throw new AppError("Không tìm thấy đơn hàng.", 404);
+  }
+  if (!canPayOf(order, now)) {
+    throw new AppError(cannotPayReason(order, now), 409);
+  }
+  return gw.createUrl(order, order.amountDue(), { ipAddr, now }); // SEQ-03: amountDue() rồi createUrl(order, amount)
+};
+
+// ---------- Nhận kết quả từ cổng (CLS-04: handleResult(gateway, data); SEQ-03 giai đoạn 2) ----------
+
+// Cổng gọi máy chủ (VNPay IPN, ZaloPay callback): kiểm chữ ký (verify) rồi ghi nhận (recordResult). Chữ ký sai: ghi
+// cảnh báo, ném InvalidPaymentError "signature", không đọc gì trong CSDL.
+module.exports.handleResult = async (gateway, data, now = new Date()) => {
+  const gw = gatewayOf(gateway);
+  if (!gw || !gw.verify(data)) {
+    console.warn(`Từ chối kết quả ${gateway}: chữ ký không hợp lệ`);
+    throw new InvalidPaymentError("Chữ ký không hợp lệ", "signature");
+  }
+  return module.exports.recordResult(gw.parseResult(data), now);
+};
+
+// Trang kết quả sau khi khách quay về từ cổng (Return URL; PaymentPage.showResult()). CHỈ ĐỌC: tiền chỉ được ghi nhận
+// khi cổng gọi máy chủ (IPN/callback), vì trình duyệt khách có thể đóng giữa chừng hoặc tự gõ URL. Trả
+// { valid: false } nếu chữ ký sai; ngược lại { valid, result, order, payment } – payment là giao dịch đã ghi (nếu IPN
+// đã tới), để trang biết "đã ghi nhận" hay "đang chờ cổng xác nhận".
+module.exports.readReturn = async (gateway, data) => {
+  const gw = gatewayOf(gateway);
+  if (!gw || !gw.verifyReturn(data)) {
+    return { valid: false };
+  }
+  const result = gw.parseReturn(data);
+  const order = CODE_PATTERN.test(result.orderCode) ? await Order.findOne({ code: result.orderCode }) : null;
+  const payment = result.transactionCode ? await Payment.findOne({ transactionCode: result.transactionCode }) : null;
+  return { valid: true, result, order, payment };
 };
 
 // ---------- Ghi nhận kết quả giao dịch (bước 5–7 của handleResult; SEQ-03 giai đoạn 2) ----------

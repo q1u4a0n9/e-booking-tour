@@ -6,6 +6,10 @@
 jest.mock("../../services/email.service", () => ({ send: jest.fn().mockResolvedValue() }));
 
 const mongoose = require("mongoose");
+const crypto = require("crypto");
+const request = require("supertest");
+const app = require("../../app");
+const vnpay = require("../../services/vnpay.gateway");
 const City = require("../../models/city.model");
 const Category = require("../../models/category.model");
 const Tour = require("../../models/tour.model");
@@ -19,6 +23,22 @@ const URL = process.env.TEST_MONGO_URL;
 const DAY = 86400000;
 const MINUTE = 60000;
 const describeDb = URL ? describe : describe.skip;
+const SECRET = "TESTSECRETKEY0123456789ABCDEFGHIJ";
+
+// URL IPN như VNPay gọi: tham số vnp_* ký HMAC-SHA512 bằng chuỗi bí mật (giả) của website.
+const ipnUrl = (order, txnRef, amount = 7000000, extra = {}) => {
+  const params = {
+    vnp_Amount: String(amount * 100), vnp_BankCode: "NCB", vnp_OrderInfo: `Thanh toan don ${order.code}`, vnp_PayDate: "20261214100230",
+    vnp_ResponseCode: "00", vnp_TmnCode: "TESTTMN1", vnp_TransactionNo: "14700001", vnp_TransactionStatus: "00", vnp_TxnRef: txnRef, ...extra
+  };
+  return `/order/payment-vnpay-ipn?${new URLSearchParams({ ...params, vnp_SecureHash: vnpay.sign(SECRET, params) })}`;
+};
+
+// Body callback như máy chủ ZaloPay gửi: data là chuỗi JSON, mac = HMAC-SHA256(key2, data).
+const zaloCallback = (order, appTransId, amount = 7000000) => {
+  const data = JSON.stringify({ app_id: 2553, app_trans_id: appTransId, app_user: order.code, amount, server_time: Date.now() });
+  return { data, mac: crypto.createHmac("sha256", SECRET).update(data).digest("hex"), type: 1 };
+};
 
 jest.setTimeout(120000);
 
@@ -50,6 +70,9 @@ describeDb("Ghi nhận tiền với MongoDB replica set thật (SEQ-03)", () => 
   });
 
   beforeAll(async () => {
+    process.env.VNPAY_TMN_CODE = "TESTTMN1";
+    process.env.VNPAY_SECRET = SECRET;
+    Object.assign(process.env, { ZALOPAY_APPID: "2553", ZALOPAY_KEY1: "key1-gia", ZALOPAY_KEY2: SECRET });
     jest.spyOn(console, "warn").mockImplementation(() => {}); // cảnh báo "từ chối kết quả" là đúng ý trong các test này
     await mongoose.connect(URL, { dbName: `ebt_pay_${process.pid}_${Date.now()}` });
     await Promise.all([Order.init(), Departure.init(), Payment.init(), Tour.init()]); // tạo index (transactionCode unique...)
@@ -144,5 +167,67 @@ describeDb("Ghi nhận tiền với MongoDB replica set thật (SEQ-03)", () => 
     expect(after.paymentStatus).toBe("paid");
     expect(after.paidAmount).toBe(10000000);
     expect((await Payment.find({ orderId: order._id }).sort({ createdAt: 1 })).map((p) => p.kind)).toEqual(["deposit", "remaining"]);
+  });
+  test("IpnQuaHttp_KyDung00_GuiLap02_SaiSoTien04_SaiChuKy97", async () => {
+    // Arrange
+    const { order } = await heldOrder(10);
+    const forged = ipnUrl(order, `${order.code}-2`).replace(/vnp_SecureHash=[0-9a-f]+/, `vnp_SecureHash=${"0".repeat(128)}`);
+
+    // Act: lần lượt như VNPay gửi
+    const wrongSignature = await request(app).get(forged);
+    const wrongAmount = await request(app).get(ipnUrl(order, `${order.code}-3`, 10000000));
+    const first = await request(app).get(ipnUrl(order, `${order.code}-1`));
+    const again = await request(app).get(ipnUrl(order, `${order.code}-1`));
+
+    // Assert
+    expect(wrongSignature.body.RspCode).toBe("97");
+    expect(wrongAmount.body.RspCode).toBe("04");
+    expect(first.body).toEqual({ RspCode: "00", Message: "Confirm Success" });
+    expect(again.body).toEqual({ RspCode: "02", Message: "Order already confirmed" });
+    const after = await Order.findById(order._id);
+    expect(after.paidAmount).toBe(7000000);
+    expect(after.status).toBe("pending_confirm");
+    expect(await Payment.countDocuments({ orderId: order._id })).toBe(1);
+  });
+
+  test("IpnQuaHttpGuiLap3LanCungLucBoHenGioChay_DonNhatQuan", async () => {
+    // Arrange: đơn vừa quá hạn giữ chỗ
+    const { order, departure } = await heldOrder(-1);
+    const url = ipnUrl(order, `${order.code}-9`);
+
+    // Act
+    const [replies] = await Promise.all([
+      Promise.all([1, 2, 3].map(() => request(app).get(url))),
+      bookingService.expireHolds(new Date())
+    ]);
+
+    // Assert: mọi lần đều được trả lời 200 với mã VNPay hợp lệ; đơn hoặc đã thu tiền + giữ chỗ, hoặc hết hạn + trả chỗ
+    replies.forEach((res) => expect(["00", "02"]).toContain(res.body.RspCode));
+    const after = await Order.findById(order._id);
+    const stock = (await Departure.findById(departure._id)).stock;
+    if (after.status === "pending_confirm") {
+      expect(replies.filter((res) => res.body.RspCode === "00")).toHaveLength(1);
+      expect(after.paidAmount).toBe(7000000);
+      expect(stock).toBe(18);
+    } else {
+      expect(after.status).toBe("expired");
+      expect(after.paidAmount).toBe(0);
+      expect(stock).toBe(20);
+    }
+  });
+  test("CallbackZaloPayQuaHttp_GuiLapCungLuc_Mot1ConLai2", async () => {
+    // Arrange
+    const { order } = await heldOrder(10);
+    const body = zaloCallback(order, `261214_${order.code}_1`);
+
+    // Act: ZaloPay gọi lại cùng callback 3 lần cùng lúc
+    const replies = await Promise.all([1, 2, 3].map(() => request(app).post("/order/payment-zalopay-result").send(body)));
+
+    // Assert
+    expect(replies.map((res) => res.body.return_code).sort()).toEqual([1, 2, 2]);
+    const after = await Order.findById(order._id);
+    expect(after.paidAmount).toBe(7000000);
+    expect(after.paymentStatus).toBe("deposit");
+    expect(await Payment.countDocuments({ orderId: order._id, gateway: "zalopay" })).toBe(1);
   });
 });

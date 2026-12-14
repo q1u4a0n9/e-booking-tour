@@ -1,0 +1,81 @@
+//- Kết quả thanh toán (màn hình C8, UC05 bước 7, luồng 3a; lớp PaymentPage.showResult() trong CLS-03), chuyển từ
+//- FE-preview/payment-result.html + payment.js phần C8. Biến từ PaymentController: result (toPaymentResultView hoặc
+//- toPaymentErrorView). Trang mở được bằng URL cổng trả về nên không hiện họ tên, SĐT, email.
+extends ../layouts/default.pug
+include ../mixins/order.pug
+
+block head
+  if refreshUrl
+    //- Cổng báo thành công nhưng chưa gọi IPN/callback: tải lại sau 5 giây để thấy kết quả đã ghi nhận.
+    meta(http-equiv="refresh" content=`5;url=${refreshUrl}`)
+
+block main
+  .page-section
+    .container
+      .narrow
+        .box-panel.text-center
+          if result.state === "success"
+            .result-icon.is-ok
+              i.fa-solid.fa-check
+            h1.page-title.result-title Thanh toán thành công
+            if result.firstPayment
+              p.muted Đơn đã được ghi nhận. Nhân viên sẽ gọi xác nhận đơn trong giờ làm việc; email biên nhận đã được gửi.
+            else
+              p.muted Đã ghi nhận khoản thanh toán phần còn lại. Email biên nhận đã được gửi.
+          else if result.state === "waiting"
+            .result-icon.is-wait
+              i.fa-solid.fa-hourglass-half
+            h1.page-title.result-title Đang chờ cổng thanh toán xác nhận
+            if result.refresh
+              p.muted #{result.gateway} báo giao dịch thành công. Hệ thống đang chờ #{result.gateway} gửi xác nhận, trang tự tải lại sau vài giây.
+            else
+              p.muted Chưa nhận được xác nhận từ #{result.gateway}. Nếu tài khoản của bạn đã bị trừ tiền, vui lòng gọi #[b= settingWebsiteInfo.phone] và đọc mã giao dịch bên dưới để được kiểm tra.
+          else if result.state === "failed"
+            .result-icon.is-fail
+              i.fa-solid.fa-xmark
+            h1.page-title.result-title Giao dịch chưa thành công
+            p.muted #{result.message}.
+            if result.canPay && result.holdExpiresAt
+              p.muted Đơn vẫn được giữ chỗ đến #{fmt.dateTime(result.holdExpiresAt)}. Bạn có thể thanh toán lại.
+            else if result.canPay
+              p.muted Bạn có thể thanh toán lại.
+          else if result.state === "error"
+            .result-icon.is-fail
+              i.fa-solid.fa-triangle-exclamation
+            h1.page-title.result-title Chưa thanh toán được
+            p.muted= result.message
+          else
+            .result-icon.is-fail
+              i.fa-solid.fa-shield-halved
+            h1.page-title.result-title Kết quả không hợp lệ
+            p.muted Dữ liệu kết quả thanh toán không đúng chữ ký nên không được chấp nhận. Vui lòng tra cứu đơn để xem trạng thái thật.
+
+        if result.code
+          .box-panel
+            dl.kv
+              dt Mã đơn
+              dd.mono= result.code
+              if result.orderStatus
+                dt Trạng thái đơn
+                dd: +status-badge(result.orderStatus)
+                dt Thanh toán
+                dd: +status-badge(result.paymentStatus)
+              if result.transactionCode
+                dt Giao dịch
+                dd #{fmt.money(result.amount)} · #{result.gateway}#{result.kind ? ` · ${result.kind}` : ""} · #[span.mono= result.transactionCode]
+              if result.total
+                dt Đã trả
+                dd #{fmt.money(result.paid)} / #{fmt.money(result.total)}
+              if result.remainingDueDate
+                dt Còn lại
+                dd #{fmt.money(result.total - result.paid)}, hạn #{fmt.date(result.remainingDueDate)}
+            .actions.actions-gap
+              if result.canPay && result.state !== "success" && result.state !== "waiting"
+                a.btn.btn-primary(href=result.payUrl) Thanh toán lại
+              a.btn(class=result.canPay && result.state !== "success" ? "btn-outline" : "btn-primary" href=`/order/lookup?code=${result.code}`) Tra cứu đơn
+              a.btn.btn-light(href="/") Về trang chủ
+        else
+          .box-panel
+            .actions.is-center
+              a.btn.btn-primary(href="/order/lookup") Tra cứu đơn
+              a.btn.btn-light(href="/") Về trang chủ
