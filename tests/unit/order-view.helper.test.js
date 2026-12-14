@@ -105,3 +105,18 @@ describe("toOrderView – hạn trả phần còn lại, nút thanh toán và h�
     expect(view.cancelKind).toBeNull();
   });
 });
+
+describe("toOrderView – khoản sẽ được hoàn (R16)", () => {
+  test("toOrderView_CoYeuCauHoanChoHoan_CongSoTienChoHoan", () => {
+    // Arrange: tiền về khi đơn đã hết hạn mà hết chỗ
+    const expired = { ...order({ status: "expired" }), refunds: [{ amount: 21700000, status: "pending" }, { amount: 500000, status: "done" }] };
+
+    // Act + Assert
+    expect(toOrderView(expired, new Date("2026-12-13T05:00:00Z")).refundPending).toBe(21700000);
+  });
+
+  test("toOrderView_KhongCoYeuCauHoan_0", () => {
+    // Act + Assert
+    expect(toOrderView(order(), new Date("2026-12-12T05:00:00Z")).refundPending).toBe(0);
+  });
+});

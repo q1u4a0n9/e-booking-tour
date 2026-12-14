@@ -71,6 +71,8 @@ module.exports.toOrderView = (order, now = new Date()) => {
       ? (order.paymentStatus === "unpaid" ? "cancel" : "request")
       : null,
     departed,
+    // R16: số tiền đã nhận nhưng đơn không giữ được (hết hạn mà hết chỗ, đã hủy), kế toán đang chờ hoàn.
+    refundPending: (order.refunds || []).filter((refund) => refund.status === "pending").reduce((sum, refund) => sum + refund.amount, 0),
     passengers: (order.passengers || []).map((p) => ({
       fullName: p.fullName,
       type: labels.PASSENGER_TYPE[p.type],

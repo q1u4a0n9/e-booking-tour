@@ -7,11 +7,13 @@ const Order = require("../models/order.model");
 const Payment = require("../models/payment.model");
 const SettingWebsiteInfo = require("../models/setting-website-info.model");
 const emailService = require("./email.service");
+const departureService = require("./departure.service");
+const refundService = require("./refund.service");
 const AppError = require("../helpers/app-error.helper");
 const { renderEmail, siteUrl } = require("../helpers/email-template.helper");
 const fmt = require("../helpers/format.helper");
 const labels = require("../helpers/order-label.helper");
-const { paymentKindOf, canPayOf } = require("../helpers/booking.helper");
+const { paymentKindOf, canPayOf, amountDue } = require("../helpers/booking.helper");
 const { gatewayOf } = require("./payment-gateway");
 
 const DUPLICATE_KEY = 11000;
@@ -121,8 +123,9 @@ module.exports.readReturn = async (gateway, data) => {
 
 // result: kết quả ĐÃ kiểm chữ ký, đã đổi về dạng chung cho mọi cổng:
 //   { gateway: "vnpay" | "zalopay", orderCode, transactionCode, amount, success, paidAt }
-// Trả { outcome, order, payment }: outcome "paid" (đã ghi nhận), "duplicate" (cổng gửi lại kết quả đã ghi, luồng 5c),
-// "failed" (giao dịch thất bại / khách hủy: lưu lại, đơn giữ nguyên, luồng 3a). Không nhận: ném InvalidPaymentError.
+// Trả { outcome, order, payment }: outcome "paid" (đã ghi nhận), "refund" (tiền về khi đơn đã hết hạn mà hết chỗ, hoặc
+// đơn đã hủy: lưu giao dịch và tạo yêu cầu hoàn, R16), "duplicate" (cổng gửi lại kết quả đã ghi, luồng 5c), "failed"
+// (giao dịch thất bại / khách hủy: lưu lại, đơn giữ nguyên, luồng 3a). Không nhận: ném InvalidPaymentError.
 module.exports.recordResult = async (result, now = new Date()) => {
   const code = typeof result.orderCode === "string" ? result.orderCode.trim().toUpperCase() : "";
   const order = CODE_PATTERN.test(code) ? await Order.findOne({ code }) : null;
@@ -137,47 +140,104 @@ module.exports.recordResult = async (result, now = new Date()) => {
     return saveFailed(order, result);
   }
 
-  let paid;
+  let recorded;
   try {
-    paid = await inTransaction(async (session) => {
-      // Kiểm trùng lại TRONG transaction: lần gửi lặp tới cùng lúc đã qua bước exists ở trên, nhưng khi MongoDB cho
-      // chạy lại sau xung đột ghi thì lần này thấy giao dịch đã được lần kia lưu (không bị báo sai số tiền).
-      if (await Payment.exists({ transactionCode: result.transactionCode }).session(session)) {
-        return null;
+    try {
+      recorded = await inTransaction((session) => recordPaid(order._id, result, session, now));
+    } catch (error) {
+      if (!(error instanceof RefundNeededError)) {
+        throw error;
       }
-      // Đọc lại đơn TRONG transaction: số cần trả, trạng thái là của lúc ghi, không phải lúc nhận request.
-      const fresh = await Order.findOne({ _id: order._id }).session(session);
-      if (!["pending_payment", "pending_confirm", "confirmed"].includes(fresh.status)) {
-        throw reject(result, `Đơn đang ở trạng thái ${labels.ORDER_STATUS[fresh.status].text}, không nhận thanh toán`, "state");
-      }
-      const due = fresh.amountDue();
-      if (result.amount !== due) {
-        throw reject(result, `Số tiền ${fmt.money(result.amount)} khác số cần trả ${fmt.money(due)}`, "amount");
-      }
-      const kind = paymentKindOf(fresh);
-      const [payment] = await Payment.create([{
-        orderId: fresh._id, gateway: result.gateway, transactionCode: result.transactionCode, kind,
-        amount: result.amount, status: "success", paidAt: result.paidAt || now
-      }], { session });
-      const note = `Thanh toán ${fmt.money(result.amount)} qua ${labels.PAYMENT_METHOD[result.gateway]} (${labels.PAYMENT_KIND[kind].toLowerCase()}), mã giao dịch ${result.transactionCode}`;
-      if (!(await fresh.markPaid(result.amount, session, now, note))) {
-        // Không xảy ra khi đọc và ghi cùng một transaction; nếu có thì báo lỗi để cổng gửi lại sau.
-        throw new Error(`Đơn ${fresh.code} vừa đổi trạng thái, chưa ghi nhận được tiền`);
-      }
-      return { order: fresh, payment };
-    });
+      // R16, UC05 luồng 5b: lịch không còn đủ chỗ. Transaction trên đã bị hủy nên các dòng vừa giữ lại được cũng được
+      // trả; transaction mới chỉ lưu giao dịch (tiền đã về thật) và tạo yêu cầu hoàn cho kế toán.
+      recorded = await inTransaction((session) => recordRefund(order._id, result, session, now, error.message));
+    }
   } catch (error) {
     if (isDuplicate(error)) {
       return { outcome: "duplicate", order }; // hai lần gửi lặp tới cùng lúc: index unique chặn lần sau
     }
     throw error;
   }
-  if (!paid) {
+  if (!recorded) {
     return { outcome: "duplicate", order };
   }
 
-  await notifyPaid(paid.order, paid.payment); // UC05 bước 7: gửi SAU khi transaction xong, lỗi gửi thư không hủy giao dịch
-  return { outcome: "paid", ...paid };
+  // UC05 bước 7: gửi SAU khi transaction xong, lỗi gửi thư không hủy giao dịch.
+  await (recorded.outcome === "paid" ? notifyPaid(recorded.order, recorded.payment) : notifyRefund(recorded.order, recorded.payment));
+  return recorded;
+};
+
+// Tiền về mà đơn không nhận được nữa (R16): đơn đã hết hạn và lịch không còn đủ chỗ, hoặc đơn đã hủy. Lỗi nội bộ:
+// recordResult bắt rồi lưu giao dịch kèm yêu cầu hoàn tiền.
+class RefundNeededError extends Error {}
+
+// Số tiền đơn cần trả lúc còn "Chờ thanh toán": đơn đã hết hạn thì amountDue() là 0, nhưng tiền về trễ (R16) vẫn phải
+// đúng số khách được yêu cầu trả trước khi hết hạn (cọc 70% hoặc 100%, trừ phần đã ghi nhận).
+const dueBeforeExpiry = (order) => amountDue({
+  status: "pending_payment", paymentStatus: order.paymentStatus, paymentType: order.paymentType,
+  total: order.total, depositAmount: order.depositAmount, paidAmount: order.paidAmount
+});
+
+const savePayment = async (order, result, session, now) => {
+  const [payment] = await Payment.create([{
+    orderId: order._id, gateway: result.gateway, transactionCode: result.transactionCode, kind: paymentKindOf(order),
+    amount: result.amount, status: "success", paidAt: result.paidAt || now
+  }], { session });
+  return payment;
+};
+
+const paidNote = (result, payment) => `Thanh toán ${fmt.money(result.amount)} qua ${labels.PAYMENT_METHOD[result.gateway]} (${labels.PAYMENT_KIND[payment.kind].toLowerCase()}), mã giao dịch ${result.transactionCode}`;
+
+// Một lần chạy transaction ghi nhận tiền. null: giao dịch đã được lưu (gửi lặp).
+const recordPaid = async (orderId, result, session, now) => {
+  // Kiểm trùng lại TRONG transaction: lần gửi lặp tới cùng lúc đã qua bước exists ở recordResult, nhưng khi MongoDB cho
+  // chạy lại sau xung đột ghi thì lần này thấy giao dịch đã được lần kia lưu (không bị báo sai số tiền).
+  if (await Payment.exists({ transactionCode: result.transactionCode }).session(session)) {
+    return null;
+  }
+  // Đọc lại đơn TRONG transaction: số cần trả, trạng thái là của lúc ghi, không phải lúc nhận request.
+  const fresh = await Order.findOne({ _id: orderId }).session(session);
+  if (fresh.status === "cancelled") {
+    throw new RefundNeededError("Tiền về khi đơn đã hủy"); // R16: hoàn số đã nhận
+  }
+  if (!["pending_payment", "pending_confirm", "confirmed", "expired"].includes(fresh.status)) {
+    throw reject(result, `Đơn đang ở trạng thái ${labels.ORDER_STATUS[fresh.status].text}, không nhận thanh toán`, "state");
+  }
+  const due = fresh.status === "expired" ? dueBeforeExpiry(fresh) : fresh.amountDue();
+  if (result.amount !== due) {
+    throw reject(result, `Số tiền ${fmt.money(result.amount)} khác số cần trả ${fmt.money(due)}`, "amount");
+  }
+  let lateNote = "";
+  if (fresh.status === "expired") {
+    // R16, UC05 luồng 5b (SEQ-03 "reserve(item, session)"): đơn đã hết hạn và đã trả chỗ, thử giữ lại từng dòng bằng
+    // lệnh trừ có điều kiện như lúc đặt. Thiếu chỗ một dòng thì ném lỗi: MongoDB hủy cả transaction, các dòng đã giữ
+    // lại được trả về như cũ (không giữ một phần).
+    for (const item of fresh.items) {
+      if (!(await departureService.reserve(item, session, now))) {
+        throw new RefundNeededError(`Tiền về khi đơn đã hết hạn, lịch ${fmt.date(item.departureDate)} của tour "${item.tourName}" không còn đủ chỗ`);
+      }
+    }
+    lateNote = ". Tiền về sau khi đơn hết hạn: đã giữ lại được chỗ (R16)";
+  }
+  const payment = await savePayment(fresh, result, session, now);
+  if (!(await fresh.markPaid(result.amount, session, now, paidNote(result, payment) + lateNote))) {
+    // Không xảy ra khi đọc và ghi cùng một transaction; nếu có thì báo lỗi để cổng gửi lại sau.
+    throw new Error(`Đơn ${fresh.code} vừa đổi trạng thái, chưa ghi nhận được tiền`);
+  }
+  return { outcome: "paid", order: fresh, payment };
+};
+
+// Transaction lưu giao dịch và tạo yêu cầu hoàn toàn bộ số tiền vừa về (R16; RefundService.create(order, amount)).
+// Đơn giữ nguyên trạng thái ("Hết hạn" / "Đã hủy"); kế toán hoàn ở UC22 (GĐ7). null: giao dịch đã được lưu.
+const recordRefund = async (orderId, result, session, now, reason) => {
+  if (await Payment.exists({ transactionCode: result.transactionCode }).session(session)) {
+    return null;
+  }
+  const fresh = await Order.findOne({ _id: orderId }).session(session);
+  const payment = await savePayment(fresh, result, session, now);
+  const refund = await refundService.create(fresh, result.amount, session, `${paidNote(result, payment)}. ${reason}: tạo yêu cầu hoàn ${fmt.money(result.amount)} (R16)`, now);
+  console.warn(`Đơn ${fresh.code}: ${reason}, tạo yêu cầu hoàn ${result.amount}`);
+  return { outcome: "refund", order: fresh, payment, refund };
 };
 
 // Luồng 5a: ghi cảnh báo vào log máy chủ (mã giao dịch, đơn, lý do) rồi trả lỗi để controller từ chối, đơn không đổi.
@@ -214,6 +274,19 @@ const notifyPaid = async (order, payment) => {
     await Order.updateOne({ _id: order._id }, { $push: { history: { kind: "email", note: "Đã gửi email biên nhận thanh toán", createdAt: new Date() } } });
   } catch (error) {
     console.error(`Không gửi được email biên nhận đơn ${order.code}:`, error.message);
+  }
+};
+
+// Email báo đã nhận tiền nhưng sẽ hoàn lại (R16, UC10). Lỗi gửi chỉ ghi log.
+const notifyRefund = async (order, payment) => {
+  try {
+    const website = await SettingWebsiteInfo.current();
+    const subject = `Đơn ${order.code}: đã nhận tiền, sẽ hoàn lại`;
+    const html = renderEmail("payment-refund", { title: subject, order, payment, website, labels, fmt });
+    await emailService.send(order.email, subject, html);
+    await Order.updateOne({ _id: order._id }, { $push: { history: { kind: "email", note: "Đã gửi email báo sẽ hoàn tiền", createdAt: new Date() } } });
+  } catch (error) {
+    console.error(`Không gửi được email hoàn tiền đơn ${order.code}:`, error.message);
   }
 };
 

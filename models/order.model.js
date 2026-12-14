@@ -83,6 +83,8 @@ schema.plugin(auditPlugin); // kế thừa AuditableEntity: createdBy = nhân vi
 // Hành khách của đơn (quan hệ Order 1 – 0..* Passenger trong CLS-01): populate("passengers") đọc collection passengers
 // theo orderId, không lưu thêm gì trong đơn.
 schema.virtual("passengers", { ref: "Passenger", localField: "_id", foreignField: "orderId" });
+// Các khoản hoàn của đơn (Order 1 – 0..* Refund trong CLS-01), đọc collection refunds theo orderId.
+schema.virtual("refunds", { ref: "Refund", localField: "_id", foreignField: "orderId" });
 
 // Bản Thiết kế mục 2.4.
 schema.index({ code: 1 }, { unique: true });                       // tra cứu đơn, không trùng mã
