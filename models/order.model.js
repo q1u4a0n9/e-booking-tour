@@ -5,7 +5,7 @@
 const mongoose = require("mongoose");
 const auditPlugin = require("./plugins/audit.plugin");
 const { ORDER_STATUS, PAYMENT_STATUS, PAYMENT_METHOD, PAYMENT_TYPE, HISTORY_KIND, REMIND_CHANNEL, REMIND_RESULT } = require("../config/enum");
-const { lineTotal, orderTotal, amountDue, finalDueDateOf } = require("../helpers/booking.helper");
+const { lineTotal, orderTotal, amountDue, finalDueDateOf, paymentStatusOf } = require("../helpers/booking.helper");
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -125,6 +125,40 @@ schema.methods.expire = async function (session = null, now = new Date()) {
     return false;
   }
   this.status = "expired";
+  return true;
+};
+
+// Ghi nhận một khoản tiền đã thu (CLS-01: markPaid(amount); SEQ-03 bước "markPaid(amount)", UC05 bước 6).
+// - Cộng paidAmount, tính lại trạng thái thanh toán: đủ 70% là "Đã cọc", đủ tổng tiền là "Đã thanh toán" (R15).
+// - Lần trả ĐẦU (đơn "Chờ thanh toán", hoặc "Hết hạn" đã giữ lại được chỗ theo R16): đơn sang "Chờ xác nhận" và bỏ
+//   hạn giữ chỗ, nên Bộ hẹn giờ không còn chọn đơn này nữa.
+// Lệnh CÓ ĐIỀU KIỆN như expire(): chỉ ghi khi đơn VẪN đúng trạng thái, trạng thái thanh toán và số đã trả lúc đọc. Nếu
+// ExpireHoldJob vừa chuyển đơn sang "Hết hạn", hay một giao dịch khác vừa được ghi, điều kiện không khớp, không ghi
+// gì và trả false (người gọi đọc lại đơn rồi xử lý theo trạng thái mới), không bao giờ cộng tiền hai lần.
+// session: transaction của PaymentService (lưu Payment và đổi đơn cùng lúc). note: dòng lịch sử, ví dụ "Thanh toán
+// 9.800.000 ₫ qua VNPay (cọc 70%)". Trả true nếu đã ghi.
+schema.methods.markPaid = async function (amount, session = null, now = new Date(), note = "") {
+  if (!Number.isInteger(amount) || amount <= 0) {
+    throw new Error("Số tiền ghi nhận phải là số nguyên dương");
+  }
+  const paidAmount = this.paidAmount + amount;
+  const paymentStatus = paymentStatusOf(this, paidAmount);
+  const firstPayment = ["pending_payment", "expired"].includes(this.status) && paymentStatus !== "unpaid";
+  const set = { paymentStatus, paidAmount };
+  const history = { kind: "note", note, actorId: null, createdAt: now };
+  if (firstPayment) {
+    Object.assign(set, { status: "pending_confirm", holdExpiresAt: null });
+    Object.assign(history, { kind: "status", fromStatus: this.status, toStatus: "pending_confirm" });
+  }
+  const result = await this.constructor.updateOne(
+    { _id: this._id, status: this.status, paymentStatus: this.paymentStatus, paidAmount: this.paidAmount },
+    { $set: set, $push: { history } },
+    { session }
+  );
+  if (result.modifiedCount === 0) {
+    return false;
+  }
+  Object.assign(this, set);
   return true;
 };
 

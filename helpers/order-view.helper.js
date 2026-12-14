@@ -3,6 +3,7 @@
 const labels = require("./order-label.helper");
 const { legText } = require("./departure-row.helper");
 const fmt = require("./format.helper");
+const { canPayOf } = require("./booking.helper");
 
 // Che bớt số giấy tờ khi khách tra cứu (UC06, L6): chỉ hiện 3 số cuối, ví dụ "*********345".
 const maskId = (value) => (value ? `${"*".repeat(Math.max(0, value.length - 3))}${value.slice(-3)}` : "");
@@ -63,8 +64,8 @@ module.exports.toOrderView = (order, now = new Date()) => {
     remainingDueDate: order.paymentType === "deposit" ? order.remainingDueDate : null,
     finalDueDate,
     dueState,
-    // Nút "Thanh toán" (UC05, GĐ6 nối cổng): còn giữ chỗ, hoặc đã cọc và chưa qua hạn chót.
-    canPay: Boolean(holding || (dueState && dueState !== "over")),
+    // Nút "Thanh toán" (UC05): còn giữ chỗ, hoặc đã cọc và chưa qua hạn chót (cùng điều kiện PaymentService kiểm).
+    canPay: canPayOf(order, now),
     // Nút hủy (UC07, GĐ7 làm): đơn còn hiệu lực và tour chưa khởi hành.
     cancelKind: (holding || (active && !departed))
       ? (order.paymentStatus === "unpaid" ? "cancel" : "request")

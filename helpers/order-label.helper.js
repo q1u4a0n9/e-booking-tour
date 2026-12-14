@@ -20,6 +20,9 @@ module.exports.PAYMENT_METHOD = { vnpay: "VNPay", zalopay: "ZaloPay", bank: "Chu
 
 module.exports.PAYMENT_TYPE = { full: "Trả đủ", deposit: "Đặt cọc 70%" };
 
+// Khoản tiền của một giao dịch (PaymentKind).
+module.exports.PAYMENT_KIND = { deposit: "Cọc 70%", full: "Trả đủ", remaining: "Phần còn lại", transfer: "Chuyển từ đơn cũ" };
+
 module.exports.PASSENGER_TYPE = { adult: "Người lớn", child: "Trẻ em", baby: "Em bé" };
 
 module.exports.GENDER = { male: "Nam", female: "Nữ" };

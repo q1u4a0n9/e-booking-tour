@@ -25,6 +25,12 @@ module.exports = {
   HISTORY_KIND: ["status", "note", "email", "remind", "zalo"],
   // RemindChannel, RemindResult: nhân viên nhắc trả tiền qua kênh nào, khách trả lời ra sao (GĐ7).
   REMIND_CHANNEL: ["call", "zalo", "email", "sms"],
-  REMIND_RESULT: ["promise", "noanswer", "cancel", "other"]
-  // PaymentKind (deposit, full, remaining, transfer) để GĐ6 thêm cùng model Payment.
+  REMIND_RESULT: ["promise", "noanswer", "cancel", "other"],
+
+  // ---------- Thanh toán (GĐ6, bản Thiết kế mục 1.6, 2.3) ----------
+  // PaymentKind: khoản tiền là cọc 70%, trả đủ, phần còn lại sau khi cọc, hoặc số chuyển từ đơn cũ sang đơn mới khi
+  // bớt khách (UC29, không qua ngân hàng; quyết định 12/12).
+  PAYMENT_KIND: ["deposit", "full", "remaining", "transfer"],
+  // TransactionStatus: giao dịch thành công hoặc thất bại (khách hủy, thẻ bị từ chối...).
+  TRANSACTION_STATUS: ["success", "failed"]
 };
