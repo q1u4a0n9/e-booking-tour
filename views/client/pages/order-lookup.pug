@@ -1,7 +1,7 @@
 //- Tra cứu đơn (màn hình C10, UC06; lớp OrderLookupPage trong CLS-03), chuyển từ FE-preview/order-lookup.html + order-lookup.js.
 //- Form gửi mã đơn + SĐT bằng POST /order/lookup (SĐT không lên URL, Y20); đúng thì trang tải lại GET /order/lookup?code=
 //- và server render đơn. Biến từ OrderController.lookupPage: code, order, view (toOrderView), transfer, now.
-//- Nút "Thanh toán" mở trang thanh toán (GĐ6 nối cổng); nút hủy đơn (UC07) GĐ7 làm.
+//- Khối "Thanh toán" (UC05, chọn VNPay/ZaloPay, gồm trả phần còn lại cho đơn đã cọc); nút hủy đơn (UC07) GĐ7 làm.
 extends ../layouts/default.pug
 include ../mixins/order.pug
 
@@ -113,16 +113,16 @@ block main
                 .notice.notice-warn.notice-gap Tour đã khởi hành, không hủy online được.
               else if order.status === "pending_payment" && !view.holding
                 .notice.notice-warn.notice-gap Đơn đã quá hạn giữ chỗ, hệ thống sẽ chuyển sang "Hết hạn" và trả chỗ.
-              if view.canPay || view.cancelKind
+              if view.canPay
+                p.form-hint.notice-gap Thanh toán online ở khối #[a(href="#pay-box") Thanh toán] bên dưới#{transfer ? ", hoặc chuyển khoản theo thông tin bên dưới" : ""}.
+              if view.cancelKind
                 .actions.actions-gap
-                  if view.canPay
-                    - const gateway = order.paymentMethod === "zalopay" ? "zalopay" : "vnpay"
-                    a.btn.btn-primary(href=`/order/payment-${gateway}?code=${view.code}`)
-                      | Thanh toán online #{fmt.money(view.due)}
-                  if view.cancelKind
-                    button.btn.btn-danger(type="button" disabled title="Hủy đơn online sẽ có ở bản sau")= view.cancelKind === "cancel" ? "Hủy đơn" : "Gửi yêu cầu hủy"
-                if view.cancelKind
-                  p.form-hint Hủy đơn trên website đang được hoàn thiện. Cần hủy, vui lòng gọi #[b= settingWebsiteInfo.phone].
+                  button.btn.btn-danger(type="button" disabled title="Hủy đơn online sẽ có ở bản sau")= view.cancelKind === "cancel" ? "Hủy đơn" : "Gửi yêu cầu hủy"
+                p.form-hint Hủy đơn trên website đang được hoàn thiện. Cần hủy, vui lòng gọi #[b= settingWebsiteInfo.phone].
+
+            //- UC06 bước 4: nút "Thanh toán" (UC05) – đơn còn giữ chỗ, hoặc đã cọc chưa quá hạn chót (trả phần còn lại).
+            if view.canPay
+              +pay-box(view)
 
             if transfer
               .box-panel#bank-info

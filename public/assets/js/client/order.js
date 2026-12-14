@@ -22,3 +22,18 @@
     tick();
   });
 })();
+
+// Khối "Thanh toán" (PaymentPage.pay()): form gửi sang /order/payment-vnpay hoặc /order/payment-zalopay theo cổng khách
+// chọn. Chỉ đổi đường dẫn; số tiền do server tính.
+(function () {
+  document.querySelectorAll("form[data-pay-form]").forEach((form) => {
+    const update = () => {
+      const checked = form.querySelector("input[name=gateway]:checked");
+      if (checked) {
+        form.action = `/order/payment-${checked.value}`;
+      }
+    };
+    form.addEventListener("change", update);
+    update();
+  });
+})();

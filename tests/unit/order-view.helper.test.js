@@ -120,3 +120,23 @@ describe("toOrderView – khoản sẽ được hoàn (R16)", () => {
     expect(toOrderView(order(), new Date("2026-12-12T05:00:00Z")).refundPending).toBe(0);
   });
 });
+
+describe("toOrderView – khối Thanh toán (PaymentPage.pay())", () => {
+  test("toOrderView_DonChuyenKhoanChuaTra_CocVnpayTruoc", () => {
+    // Act
+    const view = toOrderView(order(), new Date("2026-12-12T05:00:00Z"));
+
+    // Assert
+    expect(view).toMatchObject({ canPay: true, payKind: "deposit", payKindText: "Đặt cọc 70%" });
+    expect(view.payGateways.map((g) => g.key)).toEqual(["vnpay", "zalopay"]);
+  });
+
+  test("toOrderView_DonZaloPayDaCoc_PhanConLaiZaloPayTruoc", () => {
+    // Act
+    const view = toOrderView(order({ paymentMethod: "zalopay", status: "pending_confirm", paymentStatus: "deposit", paidAmount: 21700000 }), new Date("2026-12-20T05:00:00Z"));
+
+    // Assert
+    expect(view).toMatchObject({ canPay: true, payKind: "remaining", payKindText: "Phần còn lại", due: 9300000 });
+    expect(view.payGateways[0].key).toBe("zalopay");
+  });
+});

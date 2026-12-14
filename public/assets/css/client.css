@@ -3396,3 +3396,6 @@ textarea.form-control { min-height: 84px; resize: vertical; }
 .order-meta { margin: 8px 0 0; }
 .lookup-form .just-validate-error-label { color: var(--color-price) !important; font-size: 12px; }
 .lookup-form .just-validate-error-field { border-color: var(--color-price); }
+/* GĐ6: khối Thanh toán online (C6) */
+.pay-choose { margin: 16px 0 8px; }
+.pay-form .form-hint { margin-top: 10px; }

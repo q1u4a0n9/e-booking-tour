@@ -114,6 +114,24 @@ describe("Trang đặt thành công, thanh toán online (UC04 bước 10; Y20)",
     expect(res.text).toContain("data-countdown=");
   });
 
+  test("GET_success_DonZaloPayConGiuCho_KhoiThanhToanZaloPayTruoc", async () => {
+    // Arrange: khách quay lại trang đặt thành công (ví dụ sau khi hủy trên cổng) trong hạn giữ chỗ
+    const order = fake({ paymentMethod: "zalopay", holdExpiresAt: new Date(Date.now() + 10 * 60000) });
+    const { agent } = await placed(order);
+    bookingService.lookup.mockResolvedValue(order);
+    bookingService.transferInfo.mockResolvedValue(null);
+
+    // Act
+    const res = await agent.get("/order/success?code=OD2612120417");
+
+    // Assert
+    expect(res.text).toContain("Đặt tour thành công");
+    expect(res.text).toContain("Thanh toán online");
+    expect(res.text).toContain('action="/order/payment-zalopay"');
+    expect(res.text.indexOf('value="zalopay"')).toBeLessThan(res.text.indexOf('value="vnpay"'));
+    expect(res.text).toContain("Thanh toán 3.500.000 ₫");
+  });
+
   test("GET_success_KhongCoCookie_ChuyenSangTraCuuDon", async () => {
     // Act: người khác đoán được mã đơn nhưng không phải trình duyệt đã đặt
     const res = await request(app).get("/order/success?code=OD2612120417");
@@ -209,6 +227,39 @@ describe("Tra cứu đơn /order/lookup (UC06; Y4, Y20)", () => {
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ code: "error", message: "Mã đơn hoặc số điện thoại không đúng." });
     expect(res.headers["set-cookie"]).toBeUndefined();
+  });
+
+  test("GET_DonDaCoc_KhoiThanhToanPhanConLaiChonCong", async () => {
+    // Arrange: UC06 bước 4 – nút "Thanh toán" cho đơn đã cọc (trả phần còn lại)
+    bookingService.lookup.mockResolvedValue(deposit());
+    bookingService.transferInfo.mockResolvedValue(null);
+    const agent = request.agent(app);
+    await agent.post("/order/lookup").send({ code: "OD2612123216", phone: "0933333333" });
+
+    // Act
+    const page = await agent.get("/order/lookup?code=OD2612123216");
+
+    // Assert: form GET sang PaymentController (VNPay trước vì đơn đặt bằng chuyển khoản), số tiền do server tính
+    expect(page.text).toContain('id="pay-box"');
+    expect(page.text).toContain("Thanh toán phần còn lại");
+    expect(page.text).toMatch(/<form class="pay-form" method="get" action="\/order\/payment-vnpay" data-pay-form/);
+    expect(page.text).toContain('name="code" value="OD2612123216"');
+    expect(page.text).toContain('value="zalopay"');
+    expect(page.text).toContain("Thanh toán 1.440.000 ₫");
+  });
+
+  test("GET_DonHetHan_KhongCoKhoiThanhToan", async () => {
+    // Arrange
+    bookingService.lookup.mockResolvedValue(new Order({ ...deposit().toObject(), status: "expired", paymentStatus: "unpaid", paidAmount: 0 }));
+    const agent = request.agent(app);
+    await agent.post("/order/lookup").send({ code: "OD2612123216", phone: "0933333333" });
+
+    // Act
+    const page = await agent.get("/order/lookup?code=OD2612123216");
+
+    // Assert
+    expect(page.text).toContain("Đơn đã hết hạn giữ chỗ");
+    expect(page.text).not.toContain('id="pay-box"');
   });
 
   test("POST_SdtLaObject_Bao400KhongTraCsdl", async () => {
